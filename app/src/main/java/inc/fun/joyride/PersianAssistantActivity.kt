@@ -683,22 +683,16 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                         val time = PersianCommandParameters.parseAlarmTime(command)
                         val hour = time?.first
                         val minute = time?.second ?: 0
-                        val hasDayPeriod = PersianIntentEngine.matchesAny(command, "صبح") ||
-                            PersianIntentEngine.matchesAny(command, "شب") ||
-                            PersianIntentEngine.matchesAny(command, "عصر") ||
-                            PersianIntentEngine.matchesAny(command, "ظهر")
-                        if (hour == null || hour !in 0..23 || minute !in 0..59) {
-                            say("زمان آلارم را واضح بگویید؛ مثلاً آلارم ساعت ۷:۳۰ صبح.")
-                        } else if (hour in 1..12 && !hasDayPeriod) {
-                            say("منظورتان ساعت $hour صبح است یا شب؟")
-                        } else {
-                            val finalHour = when {
-                                hour == 12 && (PersianIntentEngine.matchesAny(command, "شب") ||
-                                    PersianIntentEngine.matchesAny(command, "صبح")) -> 0
-                                hour in 1..11 && (PersianIntentEngine.matchesAny(command, "شب") ||
-                                    PersianIntentEngine.matchesAny(command, "عصر")) -> hour + 12
-                                else -> hour
+                        val finalHour = hour?.let {
+                            PersianCommandParameters.resolveAlarmHour(it, command)
+                        }
+                        if (hour == null || finalHour == null || minute !in 0..59) {
+                            if (hour in 1..12 && finalHour == null) {
+                                say("منظورتان ساعت $hour صبح است، ظهر است یا شب؟")
+                            } else {
+                                say("زمان آلارم را واضح بگویید؛ مثلاً آلارم ساعت ۷:۳۰ صبح.")
                             }
+                        } else {
                             val alarmIntent = Intent(AlarmClock.ACTION_SET_ALARM)
                                 .putExtra(AlarmClock.EXTRA_HOUR, finalHour)
                                 .putExtra(AlarmClock.EXTRA_MINUTES, minute)
