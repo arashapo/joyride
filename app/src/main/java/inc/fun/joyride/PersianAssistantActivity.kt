@@ -36,6 +36,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var listen: Button
     private lateinit var modelButton: Button
     private lateinit var planButton: Button
+    private lateinit var cancelPlanButton: Button
     private lateinit var bubbleButton: Button
     private lateinit var preferenceMemoryButton: Button
     private lateinit var conversationModeButton: Button
@@ -253,6 +254,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                         plannedSteps = emptyList()
                         plannedStepIndex = 0
                         planButton.visibility = View.GONE
+                        cancelPlanButton.visibility = View.GONE
                         transcript.text = "تاریخچه گفتگو پاک شد."
                         status.text = "حافظه گفتگو پاک شد."
                     }
@@ -301,6 +303,18 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { runNextPlannedStep() }
         }
         root.addView(planButton)
+        cancelPlanButton = Button(this).apply {
+            text = "لغو برنامه چندمرحله‌ای"
+            visibility = View.GONE
+            setOnClickListener {
+                plannedSteps = emptyList()
+                plannedStepIndex = 0
+                planButton.visibility = View.GONE
+                cancelPlanButton.visibility = View.GONE
+                status.text = "برنامه چندمرحله‌ای لغو شد؛ هیچ مرحله دیگری اجرا نمی‌شود."
+            }
+        }
+        root.addView(cancelPlanButton)
         root.addView(transcript)
         root.addView(help)
         setContentView(ScrollView(this).apply { addView(root) })
@@ -446,6 +460,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             plannedSteps = emptyList()
             plannedStepIndex = 0
             planButton.visibility = View.GONE
+            cancelPlanButton.visibility = View.GONE
         }
         val q = PersianIntentEngine.canonicalize(raw)
         if (q.isBlank()) { say("صدایی دریافت نکردم؛ دوباره بگویید."); return }
@@ -485,6 +500,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             plannedSteps = plan
             plannedStepIndex = 0
             planButton.visibility = View.VISIBLE
+            cancelPlanButton.visibility = View.VISIBLE
             planButton.text = "تأیید اجرای مرحله اول"
             status.text = "برنامه چندمرحله‌ای آماده است؛ هر مرحله جداگانه با تأیید شما اجرا می‌شود."
             transcript.text = plan.mapIndexed { index, step -> "${index + 1}. $step" }.joinToString("\n")
@@ -841,6 +857,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private fun runNextPlannedStep() {
         if (plannedStepIndex >= plannedSteps.size) {
             planButton.visibility = View.GONE
+            cancelPlanButton.visibility = View.GONE
             plannedSteps = emptyList()
             plannedStepIndex = 0
             status.text = "برنامه چندمرحله‌ای پایان یافت."
@@ -857,6 +874,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             plannedSteps = emptyList()
             plannedStepIndex = 0
             planButton.visibility = View.GONE
+            cancelPlanButton.visibility = View.GONE
         }
     }
 
