@@ -62,32 +62,30 @@ class LocalModelAssistant(private val context: Context) {
                         }
                     }
                     require(temporaryFile.length() > 0L) { "فایل مدل خالی است." }
-                    check(temporaryFile.renameTo(modelFile)) { "ذخیره فایل مدل در حافظه برنامه انجام نشد." }
                 } catch (error: Exception) {
                     temporaryFile.delete()
                     throw error
                 }
-                initializeModel(modelFile, onState)
+                installCandidateModel(temporaryFile, modelFile, onState)
             } catch (error: Exception) {
-                releaseLoadedModel()
                 main.post { onState("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
             }
         }
     }
 
-    private fun initializeModel(modelFile: File, onState: (String) -> Unit) {
-        try {
-            releaseLoadedModel()
-            val candidate = Engine(
-                EngineConfig(
-                    modelPath = modelFile.absolutePath,
-                    backend = Backend.CPU(),
-                    cacheDir = context.cacheDir.absolutePath
-                )
+    private data class LoadedModel(val engine: Engine, val conversation: Conversation)
+
+    private fun createCandidate(modelFile: File): LoadedModel {
+        val candidateEngine = Engine(
+            EngineConfig(
+                modelPath = modelFile.absolutePath,
+                backend = Backend.CPU(),
+                cacheDir = context.cacheDir.absolutePath
             )
-            candidate.initialize()
-            engine = candidate
-            conversation = candidate.createConversation(
+        )
+        try {
+            candidateEngine.initialize()
+            val candidateConversation = candidateEngine.createConversation(
                 ConversationConfig(
                     systemInstruction = Contents.of(
                         "تو یک دستیار فارسی‌زبان و محلی هستی. پاسخ‌ها را روشن و کوتاه بده. " +
@@ -96,9 +94,63 @@ class LocalModelAssistant(private val context: Context) {
                     )
                 )
             )
+            return LoadedModel(candidateEngine, candidateConversation)
+        } catch (error: Exception) {
+            runCatching { candidateEngine.close() }
+            throw error
+        }
+    }
+
+    private fun initializeModel(modelFile: File, onState: (String) -> Unit) {
+        try {
+            val candidate = createCandidate(modelFile)
+            val oldConversation = conversation
+            val oldEngine = engine
+            engine = candidate.engine
+            conversation = candidate.conversation
+            runCatching { oldConversation?.close() }
+            runCatching { oldEngine?.close() }
             main.post { onState("مدل هوش مصنوعی آفلاین آماده است.") }
         } catch (error: Exception) {
-            releaseLoadedModel()
+            main.post { onState("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
+        }
+    }
+
+    /**
+     * Validate and initialize the new model before replacing the saved model.
+     * A failed import keeps both the previous model file and loaded engine intact.
+     */
+    private fun installCandidateModel(temporaryFile: File, modelFile: File, onState: (String) -> Unit) {
+        var candidate: LoadedModel? = null
+        val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
+        try {
+            candidate = createCandidate(temporaryFile)
+            backupFile.delete()
+            val hadPreviousModel = modelFile.exists()
+            if (hadPreviousModel) {
+                check(modelFile.renameTo(backupFile)) { "پشتیبان‌گیری از مدل قبلی ممکن نشد." }
+            }
+            if (!temporaryFile.renameTo(modelFile)) {
+                if (hadPreviousModel) backupFile.renameTo(modelFile)
+                error("ذخیره مدل جدید انجام نشد.")
+            }
+
+            val oldConversation = conversation
+            val oldEngine = engine
+            engine = candidate.engine
+            conversation = candidate.conversation
+            candidate = null
+            runCatching { oldConversation?.close() }
+            runCatching { oldEngine?.close() }
+            backupFile.delete()
+            main.post { onState("مدل هوش مصنوعی آفلاین آماده است.") }
+        } catch (error: Exception) {
+            candidate?.let {
+                runCatching { it.conversation.close() }
+                runCatching { it.engine.close() }
+            }
+            if (backupFile.exists() && !modelFile.exists()) backupFile.renameTo(modelFile)
+            temporaryFile.delete()
             main.post { onState("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
         }
     }
