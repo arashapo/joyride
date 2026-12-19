@@ -21,6 +21,17 @@ class PersianAssistantCoreTest {
         assertEquals(PersianCommandUnderstanding.Operation.DISABLE, result.operation)
     }
 
+    @Test fun understandsPoliteEnableAndDisableRequests() {
+        assertEquals(
+            PersianCommandUnderstanding.Operation.ENABLE,
+            PersianCommandUnderstanding.understand("لطفاً بلوتوث رو روشن کنی").operation
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Operation.DISABLE,
+            PersianCommandUnderstanding.understand("لطفاً وای فای رو خاموش کنی").operation
+        )
+    }
+
     @Test fun understandsWifiSynonymsAndInformalSpeech() {
         val first = PersianCommandUnderstanding.understand("وایفای رو خاموشش کن")
         val second = PersianCommandUnderstanding.understand("اینترنت بی سیم رو وصل کن")
