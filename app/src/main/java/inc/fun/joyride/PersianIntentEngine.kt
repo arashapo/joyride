@@ -66,8 +66,8 @@ object PersianIntentEngine {
         text = text.split(" ").joinToString(" ") { wordVariants[it] ?: it }.trim()
         // Normalize attached colloquial verb suffixes after diacritics are removed.
         text = text.replace(
-            Regex("\\b(فعال|روشن|خاموش|قطع|وصل)\\s+ش(?=\\s|$)"),
-            "\$1"
+            Regex("\\b(فعال|روشن|خاموش|قطع|وصل)\\s*ش?(?=\\s|$)"),
+            "$1"
         )
         // Speech recognizers often attach the Persian object marker to the target.
         val attachedObjectTargets = listOf(
@@ -76,7 +76,7 @@ object PersianIntentEngine {
             "حالت پرواز", "دوربین", "آلارم", "تقویم", "تایمر", "نقشه"
         )
         attachedObjectTargets.forEach { target ->
-            text = text.replace(Regex("(${java.util.regex.Pattern.quote(target)})(?:رو|و)(?=\\s|$)"), "\$1 را")
+            text = text.replace(Regex("(${java.util.regex.Pattern.quote(target)})(?:رو|و)(?=\\s|$)"), "$1 را")
         }
         return text
     }
