@@ -40,6 +40,12 @@ object PersianCommandParameters {
             if (total > 86_400L - 1800L) return null
             total += 1800
             found = true
+        } else if (!halfHourAlreadyParsed &&
+            Regex("دقیقه\\s+و\\s+نیم").containsMatchIn(text)
+        ) {
+            if (total > 86_400L - 30L) return null
+            total += 30
+            found = true
         }
         if (!found) {
             val amount = Regex("\\d+").find(text)?.value?.toLongOrNull()
