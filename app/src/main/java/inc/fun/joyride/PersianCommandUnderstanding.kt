@@ -27,6 +27,12 @@ object PersianCommandUnderstanding {
         MUSIC("موسیقی", listOf("آهنگ", "موسیقی", "موزیک", "ترانه")),
         MAPS("نقشه", listOf("نقشه", "مسیریاب", "مپ", "گوگل مپس")),
         ALARM("آلارم", listOf("آلارم", "زنگ بیدارباش", "زنگ هشدار", "ساعت زنگ دار")),
+        PHONE("تلفن", listOf("تلفن", "تماس", "شماره گیر", "شماره گیری", "تماس تلفنی")),
+        MESSAGES("پیامک", listOf("پیامک", "اس ام اس", "sms", "پیام ها")),
+        CALENDAR("تقویم", listOf("تقویم", "رویداد", "قرار ملاقات")),
+        CONTACTS("مخاطبین", listOf("مخاطبین", "مخاطب", "دفترچه تلفن")),
+        FILES("فایل ها", listOf("فایل ها", "فایل های من", "مدیریت فایل", "فایل من")),
+        TIMER("تایمر", listOf("تایمر", "زمان سنج", "شمارش معکوس")),
         SETTINGS("تنظیمات", listOf("تنظیمات", "ستینگ", "settings"))
     }
 
@@ -64,8 +70,12 @@ object PersianCommandUnderstanding {
             Target.ALARM -> result.operation in setOf(
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
             )
-            Target.CAMERA, Target.MUSIC, Target.MAPS -> result.operation in setOf(
+            Target.CAMERA, Target.MUSIC, Target.MAPS, Target.PHONE,
+            Target.MESSAGES, Target.CALENDAR, Target.CONTACTS, Target.FILES -> result.operation in setOf(
                 Operation.OPEN, Operation.UNSPECIFIED
+            )
+            Target.TIMER -> result.operation in setOf(
+                Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
             )
             else -> result.operation in setOf(
                 Operation.ENABLE, Operation.DISABLE, Operation.OPEN, Operation.UNSPECIFIED
