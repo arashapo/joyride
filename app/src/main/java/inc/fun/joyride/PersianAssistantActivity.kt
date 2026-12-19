@@ -45,7 +45,6 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private var plannedStepIndex = 0
     private lateinit var localModel: LocalModelAssistant
     private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
-    private var overlayPermissionPrompted = false
     private var pendingAutoListen = false
     private var pendingContactAction: String? = null
     private var pendingSmsBody: String = ""
@@ -91,14 +90,13 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private fun startOrRequestFloatingBubble() {
         if (!isBubbleEnabled()) return
         if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
-            if (!overlayPermissionPrompted) {
-                overlayPermissionPrompted = true
-                status.text = "برای نمایش گوی شناور، اجازه نمایش روی برنامه‌ها را فعال کنید."
-                runCatching {
-                    startActivityForResult(
-                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName)), 43
-                    )
-                }
+            status.text = "برای نمایش گوی شناور، اجازه نمایش روی برنامه‌ها را فعال کنید."
+            runCatching {
+                startActivityForResult(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName)), 43
+                )
+            }.onFailure {
+                status.text = "صفحه اجازه نمایش روی برنامه‌ها باز نشد؛ از بخش دسترسی‌های برنامه آن را فعال کنید."
             }
             return
         }
