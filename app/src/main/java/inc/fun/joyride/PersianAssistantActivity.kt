@@ -47,6 +47,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
     private var overlayPermissionPrompted = false
     private var pendingAutoListen = false
+    private var pendingContactAction: String? = null
+    private var pendingSmsBody: String = ""
     private lateinit var conversationMemory: ConversationMemory
 
     override fun onCreate(savedInstanceState: Bundle?) {
