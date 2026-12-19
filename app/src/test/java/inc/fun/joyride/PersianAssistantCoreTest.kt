@@ -249,6 +249,28 @@ class PersianAssistantCoreTest {
         )
     }
 
+    @Test fun extractsPhoneNumbersFromPersianAndInternationalDigits() {
+        assertEquals("09123456789", PersianIntentEngine.extractPhoneNumber("به ۰۹۱۲۳۴۵۶۷۸۹ زنگ بزن"))
+        assertEquals("+14165550123", PersianIntentEngine.extractPhoneNumber("با +1 416 555 0123 تماس بگیر"))
+        assertEquals(null, PersianIntentEngine.extractPhoneNumber("به مادرم زنگ بزن"))
+    }
+
+    @Test fun onlyExtractsSmsTextAfterExplicitMarker() {
+        assertEquals("سلام حالت چطوره", PersianIntentEngine.extractExplicitMessageBody("به 09123456789 پیام بده: سلام حالت چطوره"))
+        assertEquals("", PersianIntentEngine.extractExplicitMessageBody("به 09123456789 پیام بده"))
+    }
+
+    @Test fun recognizesColloquialCallAndMessageCommands() {
+        assertEquals(
+            PersianCommandUnderstanding.Target.PHONE,
+            PersianCommandUnderstanding.understand("به مادرم زنگ بزن").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.MESSAGES,
+            PersianCommandUnderstanding.understand("به دوستم پیام بده").target
+        )
+    }
+
     @Test fun recognizesAppLaunchRequests() {
         assertTrue(PersianIntentEngine.isAppLaunchRequest("باز کن دوربین"))
         assertTrue(PersianIntentEngine.isAppLaunchRequest("دوربین را اجرا کن"))
