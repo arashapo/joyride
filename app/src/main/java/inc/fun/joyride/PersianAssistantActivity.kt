@@ -747,7 +747,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); say("صدای رسانه کاهش یافت") }
                 PersianIntentEngine.isAppLaunchRequest(command) -> {
                     var name = command
-                    val politePrefixes = listOf("لطفاً ", "لطفا ", "می شود ", "میشه ", "می توانی ", "میتوانی ")
+                    val politePrefixes = listOf(
+                        "لطفاً ", "لطفا ", "می شود ", "میشه ", "می توانی ", "میتوانی ",
+                        "برو تو ", "برو داخل "
+                    )
                     while (true) {
                         val prefix = politePrefixes.firstOrNull { name.startsWith(it) } ?: break
                         name = name.removePrefix(prefix).trimStart()
@@ -762,6 +765,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     while (true) {
                         val suffix = launchSuffixes.firstOrNull { name.endsWith(" $it") } ?: break
                         name = name.removeSuffix(" $suffix").trimEnd()
+                    }
+                    if (name.startsWith("وارد ") && name.endsWith(" شو")) {
+                        name = name.removePrefix("وارد ").removeSuffix(" شو").trim()
                     }
                     name = name.replace(Regex("(^|\\s)(?:لطفاً|لطفا)(?=\\s|$)"), " ")
                         .replace(Regex("\\s+(?:را|رو)\\s+"), " ")
