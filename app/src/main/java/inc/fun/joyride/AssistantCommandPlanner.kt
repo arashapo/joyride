@@ -19,9 +19,10 @@ object AssistantCommandPlanner {
         val q = PersianIntentEngine.canonicalize(raw)
         val isExplicitAction = PersianIntentEngine.isAppLaunchRequest(q) ||
             (PersianCommandUnderstanding.understand(raw).let { result ->
-                result.kind == PersianCommandUnderstanding.Kind.ACTION &&
-                    result.operation != PersianCommandUnderstanding.Operation.UNSPECIFIED &&
-                    PersianCommandUnderstanding.isCompatibleAction(result)
+                result.kind == PersianCommandUnderstanding.Kind.SEARCH ||
+                    (result.kind == PersianCommandUnderstanding.Kind.ACTION &&
+                        result.operation != PersianCommandUnderstanding.Operation.UNSPECIFIED &&
+                        PersianCommandUnderstanding.isCompatibleAction(result))
             }) ||
             listOf("عکس بگیر", "پخش کن", "تماس بگیر", "زنگ بزن", "پیام بده", "پیامک بده")
                 .any { PersianIntentEngine.containsPhrase(q, it) }
