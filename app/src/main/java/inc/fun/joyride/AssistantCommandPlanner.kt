@@ -10,7 +10,10 @@ object AssistantCommandPlanner {
     fun createPlan(raw: String): List<String>? {
         val steps = raw.split(separators).map { it.trim().trim(',', '،', ';', '؛', '.') }.filter { it.isNotBlank() }
         if (steps.size !in 2..4) return null
-        if (steps.any { PersianIntentEngine.isExplicitlyNegated(it) }) return null
+        if (steps.any {
+                PersianCommandUnderstanding.understand(it).kind ==
+                    PersianCommandUnderstanding.Kind.NEGATED
+            }) return null
         if (steps.any { !isSupportedStep(it) }) return null
         return steps
     }
@@ -29,7 +32,9 @@ object AssistantCommandPlanner {
         if (!isExplicitAction) return false
         return PersianIntentEngine.isAppLaunchRequest(q) ||
             listOf(
-                "وای فای", "وایفای", "wifi", "دیتای سیم کارت", "داده همراه", "اینترنت سیم کارت", "حالت پرواز", "موقعیت مکانی",
+                "وای فای", "وایفای", "wifi", "دیتای سیم کارت", "داده سیم کارت",
+                "اینترنت سیم کارت", "داده همراه", "دیتای همراه", "دیتای موبایل",
+                "اینترنت همراه", "داده موبایل", "حالت پرواز", "موقعیت مکانی",
                 "لوکیشن", "باتری", "ذخیره انرژی", "هات اسپات", "نقطه اتصال",
                 "زبان گوشی", "زبان دستگاه", "تاریخ", "ساعت گوشی",
                 "دسترسی پذیری", "مدیریت برنامه", "حریم خصوصی", "بلوتوث",
