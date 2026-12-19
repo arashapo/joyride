@@ -640,6 +640,24 @@ class PersianAssistantCoreTest {
         }
     }
 
+    @Test fun restoresBackupWhenInstalledModelIsEmpty() {
+        val directory = java.nio.file.Files.createTempDirectory("assistant-model-empty").toFile()
+        try {
+            val model = java.io.File(directory, "assistant-model.litertlm")
+            val temporary = java.io.File(directory, "assistant-model.litertlm.tmp")
+            val backup = java.io.File(directory, "assistant-model.litertlm.bak")
+            model.createNewFile()
+            backup.writeText("known-good-model")
+
+            assertTrue(LocalModelFileRecovery.recover(model, temporary, backup))
+
+            assertEquals("known-good-model", model.readText())
+            assertFalse(backup.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun keepsInstalledModelAndRemovesStaleImportArtifacts() {
         val directory = java.nio.file.Files.createTempDirectory("assistant-model-cleanup").toFile()
         try {
