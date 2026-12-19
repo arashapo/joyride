@@ -155,6 +155,76 @@ class LocalModelAssistant(private val context: Context) {
         }
     }
 
+    /**
+     * Uses the optional on-device model only as a semantic classifier.
+     * Its output is parsed into a strict allowlisted intent; it never supplies
+     * executable code, Android intents, package names, or arbitrary actions.
+     */
+    fun interpretCommand(userText: String, onResult: (PersianCommandUnderstanding.Result?) -> Unit) {
+        worker.execute {
+            val parsed = runCatching {
+                val activeEngine = engine ?: return@runCatching null
+                val classifier = activeEngine.createConversation(
+                    ConversationConfig(
+                        systemInstruction = Contents.of(
+                            "You are a Persian intent classifier, not an agent. " +
+                                "Never execute, suggest, or invent device actions. " +
+                                "Return one JSON object only. Allowed kind values: ACTION, QUESTION, AMBIGUOUS, NEGATED, UNKNOWN. " +
+                                "Allowed target values: WIFI, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, BRIGHTNESS, CAMERA, MUSIC, MAPS, ALARM, SETTINGS. " +
+                                "Allowed operation values: ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, ASK, UNSPECIFIED. " +
+                                "For ACTION, choose only one allowed target and operation. If multiple targets, use AMBIGUOUS. " +
+                                "If the sentence denies or forbids an action, use NEGATED. If uncertain or unsupported, use UNKNOWN. " +
+                                "Never output an arbitrary command, app package, URL, or code. " +
+                                "JSON schema: {\"kind\":\"UNKNOWN\",\"target\":\"\",\"operation\":\"UNSPECIFIED\",\"confidence\":0.0}"
+                        )
+                    )
+                )
+                try {
+                    val prompt = "متن فارسی کاربر را فقط از نظر منظور دسته‌بندی کن. هیچ فرمانی اجرا نکن.\nمتن: " +
+                        userText.take(600) +
+                        "\nفقط JSON مطابق schema برگردان."
+                    val output = classifier.sendMessage(prompt)?.toString().orEmpty()
+                    val json = Regex("\\{[\\s\\S]*?\\}").find(output)?.value ?: return@runCatching null
+                    val obj = org.json.JSONObject(json)
+                    val kind = runCatching {
+                        PersianCommandUnderstanding.Kind.valueOf(obj.optString("kind").uppercase())
+                    }.getOrNull() ?: return@runCatching null
+                    val confidence = obj.optDouble("confidence", 0.0).toFloat().coerceIn(0f, 1f)
+                    if (kind == PersianCommandUnderstanding.Kind.UNKNOWN) return@runCatching null
+                    val target = obj.optString("target").takeIf { it.isNotBlank() }?.let { value ->
+                        runCatching { PersianCommandUnderstanding.Target.valueOf(value.uppercase()) }.getOrNull()
+                    }
+                    val operation = runCatching {
+                        PersianCommandUnderstanding.Operation.valueOf(
+                            obj.optString("operation", "UNSPECIFIED").uppercase()
+                        )
+                    }.getOrDefault(PersianCommandUnderstanding.Operation.UNSPECIFIED)
+                    when (kind) {
+                        PersianCommandUnderstanding.Kind.ACTION -> {
+                            if (target == null || confidence < 0.82f) return@runCatching null
+                        }
+                        PersianCommandUnderstanding.Kind.QUESTION,
+                        PersianCommandUnderstanding.Kind.AMBIGUOUS,
+                        PersianCommandUnderstanding.Kind.NEGATED -> {
+                            if (confidence < 0.72f) return@runCatching null
+                        }
+                        else -> return@runCatching null
+                    }
+                    PersianCommandUnderstanding.Result(
+                        kind = kind,
+                        target = target,
+                        operation = operation,
+                        normalizedCommand = target?.canonical ?: PersianCommandUnderstanding.understand(userText).normalizedCommand,
+                        confidence = confidence
+                    )
+                } finally {
+                    runCatching { classifier.close() }
+                }
+            }.getOrNull()
+            main.post { onResult(parsed) }
+        }
+    }
+
     fun ask(prompt: String, onReply: (String?) -> Unit) {
         worker.execute {
             val answer = runCatching {
