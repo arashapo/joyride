@@ -10,7 +10,7 @@ object PersianCommandUnderstanding {
     enum class Operation { ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, ASK, UNSPECIFIED }
 
     enum class Target(val canonical: String, val phrases: List<String>) {
-        WIFI("وای فای", listOf("وای فای", "وایفای", "wifi", "wi fi", "وایرلس", "اینترنت بی سیم", "شبکه بی سیم", "اینترنت", "نت", "دیتای وای فای")),
+        WIFI("وای فای", listOf("وای فای", "وایفای", "wifi", "wi fi", "وایرلس", "اینترنت بی سیم", "شبکه بی سیم", "اینترنت بی سیم", "شبکه اینترنت بی سیم", "دیتای وای فای")),
         BLUETOOTH("بلوتوث", listOf("بلوتوث", "bluetooth", "دندونه آبی")),
         AIRPLANE("حالت پرواز", listOf("حالت پرواز", "پرواز")),
         LOCATION("موقعیت مکانی", listOf("موقعیت مکانی", "لوکیشن", "مکان گوشی", "جای من", "مکان یابی", "جی پی اس", "gps")),
@@ -103,6 +103,18 @@ object PersianCommandUnderstanding {
         }
         if (listOf("جستجو", "سرچ", "گوگل کن", "پیدا کن", "بگرد").any { PersianIntentEngine.containsPhrase(text, it) }) {
             return Result(Kind.SEARCH, normalizedCommand = text, confidence = 0.92f)
+        }
+        val hasGenericInternet = listOf("اینترنت", "نت", "دیتای گوشی", "اینترنت گوشی", "دیتای سیم کارت")
+            .any { PersianIntentEngine.containsPhrase(text, it) }
+        val hasConnectivityOperation = (enablePhrases + disablePhrases).any {
+            PersianIntentEngine.containsPhrase(text, it)
+        }
+        if (hasGenericInternet && hasConnectivityOperation) {
+            return Result(
+                Kind.AMBIGUOUS,
+                normalizedCommand = text,
+                clarification = "منظورتان وای فای است یا اینترنت سیم کارت؟"
+            )
         }
         val matches = Target.entries.flatMap { target ->
             target.phrases.filter { PersianIntentEngine.containsPhrase(text, it) }
