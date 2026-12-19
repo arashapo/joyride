@@ -17,8 +17,8 @@ object PersianCommandParameters {
     fun parseTimerSeconds(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
         if (text.isBlank()) return null
-        val numberPattern = "(\\\\d+|نیم|صفر|یک|اول|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|بیست|سی|چهل|پنجاه|شصت)"
-        val durationPattern = Regex(numberPattern + "\\\\s*(ساعت|دقیقه|ثانیه)")
+        val numberPattern = "(\\d+|نیم|صفر|یک|اول|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|بیست|سی|چهل|پنجاه|شصت)"
+        val durationPattern = Regex(numberPattern + "\\s*(ساعت|دقیقه|ثانیه)")
         var total = 0L
         var found = false
         durationPattern.findAll(text).forEach { match ->
@@ -32,14 +32,14 @@ object PersianCommandParameters {
             total += (amount * multiplier).toLong()
             found = true
         }
-        if (Regex("ساعت\\\\s+و\\\\s+نیم").containsMatchIn(text)) {
+        if (Regex("ساعت\\s+و\\s+نیم").containsMatchIn(text)) {
             total += 1800
             found = true
         }
         if (!found) {
-            val amount = Regex("\\\\d+").find(text)?.value?.toLongOrNull()
+            val amount = Regex("\\d+").find(text)?.value?.toLongOrNull()
                 ?: numbers.entries.firstOrNull { (word, _) ->
-                    Regex("(?<![\\\\p{L}])" + Regex.escape(word) + "(?![\\\\p{L}])").containsMatchIn(text)
+                    Regex("(?<![\\p{L}])" + Regex.escape(word) + "(?![\\p{L}])").containsMatchIn(text)
                 }?.value?.toLong()
                 ?: return null
             total = amount * 60L
