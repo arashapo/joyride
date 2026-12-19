@@ -465,6 +465,9 @@ class PersianAssistantCoreTest {
         assertFalse(help.contains("تماس رو روی بلندگو بذار"))
         assertTrue(help.contains("پخش مستقیم آهنگ هنوز پشتیبانی نمی‌شود"))
         assertTrue(help.contains("صفحه رسمی اندروید"))
+        assertTrue(help.contains("نمیخوام وای فای خاموش بشه"))
+        assertTrue(help.contains("بیست و پنج دقیقه"))
+        assertTrue(help.contains("به‌جای حدس‌زدن"))
     }
 
     @Test fun parsesSpokenPersianAlarmTimes() {
