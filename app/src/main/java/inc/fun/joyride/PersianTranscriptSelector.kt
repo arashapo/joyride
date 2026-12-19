@@ -40,9 +40,10 @@ object PersianTranscriptSelector {
         val bestScore = ranked.maxOf { it.score }
         // If ASR alternatives imply different actionable requests, do not choose
         // one merely because its phrase happens to score slightly higher.
-        val actionableSignatures = ranked.filter { it.score >= 80 }
-            .map { it.signature }.distinct()
-        if (actionableSignatures.size > 1) return null
+        val meaningful = ranked.filter { it.score > 0 }
+        if (meaningful.any { it.score >= 80 } &&
+            meaningful.map { it.signature }.distinct().size > 1
+        ) return null
         // If every alternative is unknown, their order is not evidence of intent.
         if (bestScore == 0) return null
         val best = ranked.filter { it.score == bestScore }
