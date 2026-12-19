@@ -74,16 +74,7 @@ class AssistantBubbleService : Service() {
                 setStroke((1.5f * resources.displayMetrics.density).toInt(), 0x99FFFFFF.toInt())
             }
             elevation = 12f * resources.displayMetrics.density
-            setOnClickListener {
-                try {
-                    pending.send()
-                } catch (_: PendingIntent.CanceledException) {
-                    val launch = Intent(this@AssistantBubbleService, PersianAssistantActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        .putExtra("AUTO_LISTEN", true)
-                    startActivity(launch)
-                }
-            }
+            setOnClickListener { openAssistant(pending) }
             contentDescription = "شروع دستیار صوتی"
         }
         val prefs = getSharedPreferences("assistant_bubble", MODE_PRIVATE)
@@ -122,7 +113,7 @@ class AssistantBubbleService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (dragged) prefs.edit().putInt("x", params.x).putInt("y", params.y).apply()
-                    else runCatching { pending.send() }
+                    else openAssistant(pending)
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> true
@@ -134,6 +125,17 @@ class AssistantBubbleService : Service() {
             bubble = view
         } catch (_: Exception) {
             bubble = null
+        }
+    }
+
+    private fun openAssistant(pending: PendingIntent) {
+        try {
+            pending.send()
+        } catch (_: PendingIntent.CanceledException) {
+            val launch = Intent(this, PersianAssistantActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("AUTO_LISTEN", true)
+            runCatching { startActivity(launch) }
         }
     }
 
