@@ -3,6 +3,7 @@ package inc.`fun`.joyride
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Bundle
@@ -31,14 +32,42 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var transcript: TextView
     private lateinit var listen: Button
     private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
+    private var overlayPermissionPrompted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
         buildUi()
+        startOrRequestFloatingBubble()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
         } else prepareRecognizer()
+        if (intent.getBooleanExtra("AUTO_LISTEN", false)) window.decorView.post { startListening() }
+    }
+
+    private fun startOrRequestFloatingBubble() {
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+            if (!overlayPermissionPrompted) {
+                overlayPermissionPrompted = true
+                status.text = "برای نمایش گوی شناور، اجازه نمایش روی برنامه‌ها را فعال کنید."
+                runCatching {
+                    startActivityForResult(
+                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName)), 43
+                    )
+                }
+            }
+            return
+        }
+        val serviceIntent = Intent(this, AssistantBubbleService::class.java)
+        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
+            val serviceIntent = Intent(this, AssistantBubbleService::class.java)
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
+        }
     }
 
     private fun buildUi() {
@@ -262,6 +291,13 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     @Deprecated("Handled for compatibility with the document picker result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 43) {
+            if (android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
+                startOrRequestFloatingBubble()
+                say("گوی شناور فعال شد. برای صحبت، روی آن بزنید.")
+            } else say("بدون اجازه نمایش روی برنامه‌ها، گوی شناور فعال نمی‌شود.")
+            return
+        }
         if (requestCode != 42) return
         val uri = if (resultCode == RESULT_OK) data?.data else null
         if (uri == null) {

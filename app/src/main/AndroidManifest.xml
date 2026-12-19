@@ -2,6 +2,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
 
     <queries>
         <intent>
@@ -33,6 +36,14 @@
         android:allowBackup="false"
         android:dataExtractionRules="@xml/backup"
         android:usesCleartextTraffic="false">
+        <service
+            android:name=".AssistantBubbleService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Floating shortcut for a user-invoked voice assistant; microphone starts only after the user taps the bubble."/>
+        </service>
         <activity
             android:name=".PersianAssistantActivity"
             android:exported="true">
