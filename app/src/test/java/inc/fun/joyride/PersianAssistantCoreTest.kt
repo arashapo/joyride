@@ -766,4 +766,18 @@ class PersianAssistantCoreTest {
         assertEquals(null, PersianCommandParameters.parseAlarmTime("ساعت بیست و پنج و نیم"))
     }
 
+
+
+    @Test fun recognizesLongPoliteAppLaunchRequests() {
+        val phrases = listOf(
+            "میشه تلگرام رو برام باز کنی؟",
+            "لطفاً میشه تلگرام رو برام باز کنی؟",
+            "میشه لطفا لطفاً تلگرام رو برام باز کنی؟",
+            "می‌تونی لطفاً دوربین رو اجرا کنی؟"
+        )
+        phrases.forEach { phrase ->
+            assertTrue(phrase, PersianIntentEngine.isAppLaunchRequest(phrase))
+        }
+    }
+
 }
