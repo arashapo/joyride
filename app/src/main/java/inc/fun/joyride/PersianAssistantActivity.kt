@@ -280,6 +280,14 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             transcript.text = plan.mapIndexed { index, step -> "${index + 1}. $step" }.joinToString("\n")
             return
         }
+        if (PersianIntentEngine.isInformationRequest(q)) {
+            askLocalModel(raw)
+            return
+        }
+        if (PersianIntentEngine.hasMultipleActionTargets(q)) {
+            say("چند موضوع متفاوت در فرمان شنیدم؛ لطفاً هر فرمان را جداگانه بگویید یا بین مراحل «و بعد» بگذارید.")
+            return
+        }
         try {
             when {
                 PersianIntentEngine.matchesAny(q, "وای فای") || PersianIntentEngine.matchesAny(q, "وایفای") || PersianIntentEngine.matchesAny(q, "wifi") ->
