@@ -9,7 +9,7 @@ A Persian-first, local Android voice assistant.
 - Local Persian phrase matching and command routing.
 - Opens Android settings, camera, clock, installed music apps, local audio picker, maps, web search and installed apps.
 - Media volume controls; direct brightness changes only after the user grants Android's special Modify System Settings permission.
-- A small floating assistant orb can stay above other apps after the user grants Android's overlay permission. Tapping it opens the assistant and starts a voice request.
+- A small floating assistant orb can stay above other apps after the user grants Android's overlay permission. Tapping it opens the assistant and starts a voice request. The user can disable or re-enable this shortcut from the assistant screen.
 - Explicitly sequenced multi-step commands can be split into up to four supported steps. Each step requires a separate user tap before it runs.
 - The microphone is not kept open in the background. Android restricts background microphone access; the orb is a tap-to-talk shortcut, not an always-listening wake-word engine.
 
@@ -46,3 +46,6 @@ The local language model answers general questions and uses recent local convers
 ## Conversation memory controls
 
 Recent conversation history is stored only in the app's private local preferences and is limited to 16 turns. The assistant screen includes a **پاک کردن حافظه گفتگو** action with a confirmation step. Clearing it removes the conversation history and any pending multi-step plan; it does not remove the separately imported local language model.
+
+
+The floating shortcut is enabled by default for the existing tap-to-talk flow, but can be turned off from the app. The service checks this saved preference before restarting, so a disabled shortcut is not automatically revived by Android service restart behavior.
