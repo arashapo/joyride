@@ -527,9 +527,16 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 PersianCommandUnderstanding.Operation.DECREASE -> "کاهش"
                 else -> "تنظیم"
             }
+            val detail = if (
+                understanding.target == PersianCommandUnderstanding.Target.VOLUME &&
+                understanding.operation == PersianCommandUnderstanding.Operation.SET
+            ) {
+                PersianCommandParameters.parseVolumePercent(understanding.normalizedCommand)
+                    ?.let { " روی $it درصد" }.orEmpty()
+            } else ""
             AlertDialog.Builder(this)
                 .setTitle("تأیید تغییر تنظیم")
-                .setMessage("آیا می‌خواهید $operationLabel $targetLabel انجام شود؟")
+                .setMessage("آیا می‌خواهید $operationLabel $targetLabel$detail انجام شود؟")
                 .setNegativeButton("لغو", null)
                 .setPositiveButton("تأیید") { _, _ ->
                     execute(raw, understanding, recordUser = false, fromPlan = fromPlan)
@@ -780,18 +787,26 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                         }
                         localModel.interpretCommand(raw, recentContext) { modelResult ->
                             when (modelResult?.kind) {
-                                PersianCommandUnderstanding.Kind.ACTION ->
+                                PersianCommandUnderstanding.Kind.ACTION -> {
+                                    val detail = if (
+                                        modelResult.target == PersianCommandUnderstanding.Target.VOLUME &&
+                                        modelResult.operation == PersianCommandUnderstanding.Operation.SET
+                                    ) {
+                                        PersianCommandParameters.parseVolumePercent(raw)
+                                            ?.let { "، روی $it درصد" }.orEmpty()
+                                    } else ""
                                     AlertDialog.Builder(this)
                                         .setTitle("تأیید برداشت دستیار")
                                         .setMessage(
                                             "برداشت من این است: ${modelResult.target?.canonical ?: "فرمان"}، " +
-                                                "${modelResult.operation.name}. آیا همین منظور شماست؟"
+                                                "${modelResult.operation.name}$detail. آیا همین منظور شماست؟"
                                         )
                                         .setNegativeButton("لغو", null)
                                         .setPositiveButton("تأیید") { _, _ ->
                                             execute(raw, modelResult, recordUser = false)
                                         }
                                         .show()
+                                }
                                 PersianCommandUnderstanding.Kind.QUESTION -> askLocalModel(raw)
                                 PersianCommandUnderstanding.Kind.AMBIGUOUS ->
                                     say("مدل هم چند برداشت ممکن تشخیص داد؛ لطفاً منظورتان را دقیق‌تر بگویید.")
