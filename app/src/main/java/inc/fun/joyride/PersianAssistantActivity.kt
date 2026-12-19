@@ -516,19 +516,19 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
 
                 understanding.target == PersianCommandUnderstanding.Target.WIFI ||
                     PersianIntentEngine.matchesAny(command, "وای فای") || PersianIntentEngine.matchesAny(command, "وایفای") || PersianIntentEngine.matchesAny(command, "wifi") ->
-                    openSettings(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, "تنظیمات اینترنت باز شد")
+                    openSettings(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, PersianCommandUnderstanding.settingsActionMessage(PersianCommandUnderstanding.Target.WIFI, understanding.operation))
                 understanding.target == PersianCommandUnderstanding.Target.AIRPLANE ||
                     PersianIntentEngine.matchesAny(command, "حالت پرواز") ->
-                    openSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS, "تنظیمات حالت پرواز باز شد")
+                    openSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS, PersianCommandUnderstanding.settingsActionMessage(PersianCommandUnderstanding.Target.AIRPLANE, understanding.operation))
                 understanding.target == PersianCommandUnderstanding.Target.LOCATION ||
                     PersianIntentEngine.matchesAny(command, "موقعیت مکانی") || PersianIntentEngine.matchesAny(command, "مکان گوشی") || PersianIntentEngine.matchesAny(command, "لوکیشن") ->
-                    openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS, "تنظیمات موقعیت مکانی باز شد")
+                    openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS, PersianCommandUnderstanding.settingsActionMessage(PersianCommandUnderstanding.Target.LOCATION, understanding.operation))
                 understanding.target == PersianCommandUnderstanding.Target.BATTERY ||
                     PersianIntentEngine.matchesAny(command, "باتری") || PersianIntentEngine.matchesAny(command, "ذخیره انرژی") ->
-                    openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, "تنظیمات باتری باز شد")
+                    openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, PersianCommandUnderstanding.settingsActionMessage(PersianCommandUnderstanding.Target.BATTERY, understanding.operation))
                 understanding.target == PersianCommandUnderstanding.Target.HOTSPOT ||
                     PersianIntentEngine.matchesAny(command, "هات اسپات") || PersianIntentEngine.matchesAny(command, "نقطه اتصال") ->
-                    openSettings(Settings.ACTION_WIRELESS_SETTINGS, "تنظیمات شبکه باز شد؛ بخش نقطه اتصال را انتخاب کنید")
+                    openSettings(Settings.ACTION_WIRELESS_SETTINGS, PersianCommandUnderstanding.settingsActionMessage(PersianCommandUnderstanding.Target.HOTSPOT, understanding.operation))
                 understanding.target == PersianCommandUnderstanding.Target.LANGUAGE ||
                     PersianIntentEngine.matchesAny(command, "زبان گوشی") || PersianIntentEngine.matchesAny(command, "زبان دستگاه") ->
                     openSettings(Settings.ACTION_LOCALE_SETTINGS, "تنظیمات زبان باز شد")
@@ -546,7 +546,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     openSettings(Settings.ACTION_PRIVACY_SETTINGS, "تنظیمات حریم خصوصی باز شد")
                 understanding.target == PersianCommandUnderstanding.Target.BLUETOOTH ||
                     PersianIntentEngine.matchesAny(command, "بلوتوث") ->
-                    launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "تنظیمات بلوتوث باز شد")
+                    launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), PersianCommandUnderstanding.settingsActionMessage(PersianCommandUnderstanding.Target.BLUETOOTH, understanding.operation))
                 understanding.target == PersianCommandUnderstanding.Target.SPEAKERPHONE -> {
                     say("تماس از برنامه تلفن مدیریت می‌شود و اندروید اجازه تغییر مطمئن مسیر صدای آن را از این برنامه نمی‌دهد. لطفاً دکمه بلندگو را در صفحه تماس بزنید.")
                 }
