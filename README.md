@@ -17,7 +17,7 @@ A Persian-first, local Android voice assistant.
 
 The app has no account system and does not contain ChatGPT/OpenAI sign-in code, login screens, authentication services, browser authentication, or account credentials. Launching the app opens the Persian assistant directly. No account login is required.
 
-The Internet permission is used only for the user's explicit web-search command. Speech recognition, phrase matching and speech output do not use an online AI service. No paid API or subscription is required.
+The app itself does not request Android's Internet permission. An explicit web-search command opens the user's external browser with a search URL; the browser handles network access. Speech recognition, phrase matching and speech output stay on-device. No paid API or subscription is required.
 
 ## Android limitations
 
