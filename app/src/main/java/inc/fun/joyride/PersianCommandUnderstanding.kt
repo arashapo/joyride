@@ -100,6 +100,25 @@ object PersianCommandUnderstanding {
         }
     }
 
+    private fun actionCore(text: String): String {
+        val actionMarkers = enablePhrases + disablePhrases + increasePhrases +
+            decreasePhrases + setPhrases + openPhrases
+        val actionEnd = actionMarkers.mapNotNull { marker ->
+            val index = text.indexOf(" $marker ")
+            if (index >= 0) index + marker.length + 2 else null
+        }.maxOrNull() ?: return text
+
+        val purposeMarkers = listOf(" تا ", " که ", " چون ", " زیرا ", " برای اینکه ", " برای استفاده از ", " به منظور ")
+        val cut = purposeMarkers.mapNotNull { marker ->
+            val index = text.indexOf(marker, startIndex = actionEnd)
+            if (index >= actionEnd) index else null
+        }.minOrNull() ?: return text
+        val tail = text.substring(cut + 1).trim()
+        // "تا آخر" is part of a volume/brightness command, not an explanation.
+        if (tail.startsWith("آخر ")) return text
+        return text.substring(0, cut).trim()
+    }
+
     fun understand(raw: String): Result {
         val text = PersianIntentEngine.canonicalize(raw)
         if (text.isBlank()) return Result(Kind.UNKNOWN)
@@ -113,13 +132,19 @@ object PersianCommandUnderstanding {
         if (listOf("جستجو", "سرچ", "گوگل کن", "پیدا کن", "بگرد").any { PersianIntentEngine.containsPhrase(text, it) }) {
             return Result(Kind.SEARCH, normalizedCommand = text, confidence = 0.92f)
         }
+
+        // Ignore subordinate purpose/explanation clauses when selecting the action target.
+        // Example: "موقعیت مکانی را روشن کن تا از نقشه استفاده کنم" is a LOCATION action,
+        // not a conflicting LOCATION + MAPS command. Clauses before the action (e.g.
+        // "برای ساعت هفت آلارم بذار") remain intact.
+        val commandText = actionCore(text)
         val hasGenericInternet = listOf("اینترنت", "نت", "دیتای گوشی", "اینترنت گوشی", "دیتای سیم کارت")
-            .any { PersianIntentEngine.containsPhrase(text, it) }
+            .any { PersianIntentEngine.containsPhrase(commandText, it) }
         val hasConnectivityOperation = (enablePhrases + disablePhrases).any {
-            PersianIntentEngine.containsPhrase(text, it)
+            PersianIntentEngine.containsPhrase(commandText, it)
         }
         val hasSpecificConnection = listOf("اینترنت بی سیم", "شبکه بی سیم", "هات اسپات", "اشتراک اینترنت", "نقطه اتصال")
-            .any { PersianIntentEngine.containsPhrase(text, it) }
+            .any { PersianIntentEngine.containsPhrase(commandText, it) }
         if (hasGenericInternet && hasConnectivityOperation && !hasSpecificConnection) {
             return Result(
                 Kind.AMBIGUOUS,
@@ -128,11 +153,11 @@ object PersianCommandUnderstanding {
             )
         }
         val matches = Target.entries.flatMap { target ->
-            target.phrases.filter { PersianIntentEngine.containsPhrase(text, it) }
+            target.phrases.filter { PersianIntentEngine.containsPhrase(commandText, it) }
                 .map { target to it }
         }
         val hasSpeakerRouting = listOf("بلندگو", "اسپیکر", "speakerphone")
-            .any { PersianIntentEngine.containsPhrase(text, it) }
+            .any { PersianIntentEngine.containsPhrase(commandText, it) }
         val relevantMatches = if (hasSpeakerRouting) {
             matches.filter { it.first != Target.PHONE && it.first != Target.VOLUME }
         } else matches
@@ -148,12 +173,12 @@ object PersianCommandUnderstanding {
             Result(Kind.APP_LAUNCH, normalizedCommand = text, confidence = 0.90f)
         } else Result(Kind.UNKNOWN, normalizedCommand = text)
         val operation = when {
-            enablePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.ENABLE
-            disablePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.DISABLE
-            increasePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.INCREASE
-            decreasePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.DECREASE
-            setPhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.SET
-            openPhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.OPEN
+            enablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.ENABLE
+            disablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DISABLE
+            increasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.INCREASE
+            decreasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DECREASE
+            setPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.SET
+            openPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.OPEN
             else -> Operation.UNSPECIFIED
         }
         val matchedPhrase = matches.first { it.first == target }.second
