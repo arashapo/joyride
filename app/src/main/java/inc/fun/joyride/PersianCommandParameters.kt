@@ -57,10 +57,10 @@ object PersianCommandParameters {
     fun resolveAlarmHour(hour: Int, input: String): Int? {
         if (hour !in 0..23) return null
         val text = PersianTextNormalizer.normalize(input)
-        val isMorning = PersianIntentEngine.matchesAny(text, "صبح")
-        val isNight = PersianIntentEngine.matchesAny(text, "شب")
-        val isAfternoon = PersianIntentEngine.matchesAny(text, "عصر")
-        val isNoon = PersianIntentEngine.matchesAny(text, "ظهر")
+        val isMorning = PersianIntentEngine.containsPhrase(text, "صبح")
+        val isNight = PersianIntentEngine.containsPhrase(text, "شب")
+        val isAfternoon = PersianIntentEngine.containsPhrase(text, "عصر")
+        val isNoon = PersianIntentEngine.containsPhrase(text, "ظهر")
         if (hour in 1..12 && !isMorning && !isNight && !isAfternoon && !isNoon) {
             return null
         }
