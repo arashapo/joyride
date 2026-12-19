@@ -605,6 +605,12 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     PersianIntentEngine.matchesAny(command, "روشنایی") ||
                     PersianIntentEngine.matchesAny(command, "نور صفحه") ->
                     when (understanding.operation) {
+                        PersianCommandUnderstanding.Operation.SET -> {
+                            val percent = PersianCommandParameters.parseVolumePercent(command)
+                            if (percent == null) {
+                                say("درصد روشنایی موردنظر را بگویید؛ مثلاً روشنایی را روی پنجاه درصد تنظیم کن.")
+                            } else setBrightnessPercent(percent)
+                        }
                         PersianCommandUnderstanding.Operation.INCREASE -> adjustBrightness(32)
                         PersianCommandUnderstanding.Operation.DECREASE -> adjustBrightness(-32)
                         else -> when {
@@ -898,6 +904,27 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         } else {
             "متن در صفحه پیامک آماده شد؛ قبل از ارسال، گیرنده و متن را بررسی کنید."
         })
+    }
+
+    private fun setBrightnessPercent(percent: Int) {
+        if (percent !in 0..100) {
+            say("درصد روشنایی باید بین صفر تا صد باشد.")
+            return
+        }
+        if (!Settings.System.canWrite(this)) {
+            val permissionIntent = Intent(
+                Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                android.net.Uri.parse("package:$packageName")
+            )
+            launch(permissionIntent, "برای تغییر مستقیم روشنایی، اجازه تنظیمات سیستم را فعال کنید.")
+            return
+        }
+        val value = ((percent * 255) + 50) / 100
+        if (Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, value)) {
+            say("روشنایی صفحه روی $percent درصد تنظیم شد.")
+        } else {
+            say("تغییر روشنایی انجام نشد.")
+        }
     }
 
     private fun adjustBrightness(delta: Int) {
