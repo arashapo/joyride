@@ -691,6 +691,44 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun pickContactFor(action: String) {
+        pendingContactAction = action
+        val picker = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
+        if (picker.resolveActivity(packageManager) != null) {
+            runCatching { startActivityForResult(picker, 45) }
+                .onFailure {
+                    pendingContactAction = null
+                    say("باز کردن فهرست مخاطبین ممکن نشد.")
+                }
+        } else {
+            pendingContactAction = null
+            launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS),
+                "مخاطب را در برنامه مخاطبین پیدا کنید؛ سپس دوباره فرمان بدهید.")
+        }
+    }
+
+    private fun confirmCall(number: String) {
+        AlertDialog.Builder(this)
+            .setTitle("تأیید شماره تماس")
+            .setMessage("شماره $number در شماره‌گیر باز شود؟ تماس بدون تأیید شما برقرار نمی‌شود.")
+            .setNegativeButton("انصراف", null)
+            .setPositiveButton("باز کردن شماره‌گیر") { _, _ ->
+                launch(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")),
+                    "شماره‌گیر باز شد؛ برای برقراری تماس خودتان دکمه تماس را بزنید.")
+            }
+            .show()
+    }
+
+    private fun openSmsComposer(number: String, body: String) {
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number"))
+        if (body.isNotBlank()) intent.putExtra("sms_body", body)
+        launch(intent, if (body.isBlank()) {
+            "صفحه پیامک باز شد؛ گیرنده و متن را بررسی کنید و فقط در صورت تمایل خودتان ارسال کنید."
+        } else {
+            "متن در صفحه پیامک آماده شد؛ قبل از ارسال، گیرنده و متن را بررسی کنید."
+        })
+    }
+
     private fun adjustBrightness(delta: Int) {
         if (!Settings.System.canWrite(this)) {
             val permissionIntent = Intent(
@@ -739,6 +777,36 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             } else {
                 status.text = "در حال واردکردن و آماده‌سازی مدل آفلاین…"
                 localModel.loadFromUri(modelUri) { message -> say(message) }
+            }
+            return
+        }
+        if (requestCode == 45) {
+            val action = pendingContactAction
+            pendingContactAction = null
+            val uri = if (resultCode == RESULT_OK) data?.data else null
+            if (uri == null || action == null) {
+                pendingSmsBody = ""
+                say("انتخاب مخاطب لغو شد.")
+                return
+            }
+            val number = runCatching {
+                contentResolver.query(
+                    uri,
+                    arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                    null, null, null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }.getOrNull()?.let { PersianIntentEngine.normalizePhoneNumber(it) }
+            if (number.isNullOrBlank()) {
+                pendingSmsBody = ""
+                say("شماره تلفن مخاطب خوانده نشد.")
+            } else if (action == "call") {
+                confirmCall(number)
+            } else {
+                val body = pendingSmsBody
+                pendingSmsBody = ""
+                openSmsComposer(number, body)
             }
             return
         }
