@@ -143,6 +143,24 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             when {
                 q.contains("وای فای") || q.contains("وایفای") || q.contains("wifi") ->
                     openSettings(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, "تنظیمات اینترنت باز شد")
+                q.contains("حالت پرواز") ->
+                    openSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS, "تنظیمات حالت پرواز باز شد")
+                q.contains("موقعیت مکانی") || q.contains("مکان گوشی") || q.contains("لوکیشن") ->
+                    openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS, "تنظیمات موقعیت مکانی باز شد")
+                q.contains("باتری") || q.contains("ذخیره انرژی") ->
+                    openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, "تنظیمات باتری باز شد")
+                q.contains("هات اسپات") || q.contains("نقطه اتصال") ->
+                    openSettings(Settings.ACTION_TETHER_SETTINGS, "تنظیمات نقطه اتصال باز شد")
+                q.contains("زبان گوشی") || q.contains("زبان دستگاه") ->
+                    openSettings(Settings.ACTION_LOCALE_SETTINGS, "تنظیمات زبان باز شد")
+                q.contains("تاریخ") || q.contains("ساعت گوشی") ->
+                    openSettings(Settings.ACTION_DATE_SETTINGS, "تنظیمات تاریخ و ساعت باز شد")
+                q.contains("دسترسی پذیری") || q.contains("دسترسی‌پذیری") ->
+                    openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS, "تنظیمات دسترسی‌پذیری باز شد")
+                q.contains("برنامه های نصب") || q.contains("مدیریت برنامه") ->
+                    openSettings(Settings.ACTION_APPLICATION_SETTINGS, "فهرست برنامه‌ها باز شد")
+                q.contains("حریم خصوصی") || q.contains("پرایوسی") ->
+                    openSettings(Settings.ACTION_PRIVACY_SETTINGS, "تنظیمات حریم خصوصی باز شد")
                 q.contains("بلوتوث") ->
                     launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "تنظیمات بلوتوث باز شد")
                 q.contains("تنظیمات صدا") || q.contains("صدا") && q.contains("تنظیم") ->
