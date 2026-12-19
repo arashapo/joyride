@@ -10,7 +10,7 @@ object PersianCommandUnderstanding {
     enum class Operation { ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, ASK, UNSPECIFIED }
 
     enum class Target(val canonical: String, val phrases: List<String>) {
-        WIFI("وای فای", listOf("وای فای", "وایفای", "wifi", "wi fi", "وایرلس", "اینترنت بی سیم", "شبکه بی سیم", "اینترنت بی سیم", "شبکه اینترنت بی سیم", "دیتای وای فای")),
+        WIFI("وای فای", listOf("وای فای", "وایفای", "wifi", "wi fi", "وایرلس", "اینترنت بی سیم", "شبکه بی سیم", "شبکه اینترنت بی سیم", "دیتای وای فای")),
         BLUETOOTH("بلوتوث", listOf("بلوتوث", "bluetooth", "دندونه آبی")),
         AIRPLANE("حالت پرواز", listOf("حالت پرواز", "پرواز")),
         LOCATION("موقعیت مکانی", listOf("موقعیت مکانی", "لوکیشن", "مکان گوشی", "جای من", "مکان یابی", "جی پی اس", "gps")),
@@ -109,7 +109,9 @@ object PersianCommandUnderstanding {
         val hasConnectivityOperation = (enablePhrases + disablePhrases).any {
             PersianIntentEngine.containsPhrase(text, it)
         }
-        if (hasGenericInternet && hasConnectivityOperation) {
+        val hasSpecificConnection = listOf("اینترنت بی سیم", "شبکه بی سیم", "هات اسپات", "اشتراک اینترنت", "نقطه اتصال")
+            .any { PersianIntentEngine.containsPhrase(text, it) }
+        if (hasGenericInternet && hasConnectivityOperation && !hasSpecificConnection) {
             return Result(
                 Kind.AMBIGUOUS,
                 normalizedCommand = text,
