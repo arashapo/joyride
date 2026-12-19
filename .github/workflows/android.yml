@@ -1,4 +1,4 @@
-name: Android debug build
+name: Android unit tests
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
     branches: [ main ]
 
 concurrency:
-  group: android-debug-${{ github.ref }}
+  group: android-tests-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -26,13 +26,5 @@ jobs:
         with:
           packages: "platform-tools"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
-      - name: Run unit tests and build debug APK
-        run: ./gradlew testDebugUnitTest assembleDebug
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: persian-assistant-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+      - name: Run unit tests only (no APK)
+        run: ./gradlew testDebugUnitTest
