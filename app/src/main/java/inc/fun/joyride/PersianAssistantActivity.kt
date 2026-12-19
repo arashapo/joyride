@@ -58,7 +58,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         localModel = LocalModelAssistant(this)
         pendingAutoListen = intent.getBooleanExtra("AUTO_LISTEN", false)
         buildUi()
-        localModel.loadExisting { message -> status.text = message }
+        localModel.loadExisting { message ->
+            if (!isFinishing && !isDestroyed) status.text = message
+        }
         startOrRequestFloatingBubble()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             prepareRecognizer()
@@ -896,7 +898,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 say("فایل مدل انتخاب نشد.")
             } else {
                 status.text = "در حال واردکردن و آماده‌سازی مدل آفلاین…"
-                localModel.loadFromUri(modelUri) { message -> say(message) }
+                localModel.loadFromUri(modelUri) { message ->
+                    if (!isFinishing && !isDestroyed) say(message)
+                }
             }
             return
         }
