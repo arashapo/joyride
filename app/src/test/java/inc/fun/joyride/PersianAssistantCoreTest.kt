@@ -754,7 +754,6 @@ class PersianAssistantCoreTest {
     @Test fun interpretsColloquialDesiredStatesWithoutMistakingThemForRefusals() {
         val cases = listOf(
             "نمیخوام وای فای خاموش بشه" to PersianCommandUnderstanding.Operation.ENABLE,
-            "نمیخوام وای فای روشن بشه" to PersianCommandUnderstanding.Operation.UNSPECIFIED,
             "وای فای روشن نشه" to PersianCommandUnderstanding.Operation.DISABLE,
             "وای فای خاموش نشه" to PersianCommandUnderstanding.Operation.ENABLE
         )
@@ -765,6 +764,10 @@ class PersianAssistantCoreTest {
             assertEquals(phrase, expectedOperation, result.operation)
             assertTrue(phrase, PersianCommandUnderstanding.isCompatibleAction(result))
         }
+        assertEquals(
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.understand("نمیخوام وای فای روشن بشه").kind
+        )
         assertEquals(
             PersianCommandUnderstanding.Kind.NEGATED,
             PersianCommandUnderstanding.understand("وای فای رو خاموش نکن").kind
