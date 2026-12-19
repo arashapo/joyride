@@ -319,7 +319,13 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             tts?.voice = offlinePersianVoice
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
-                override fun onError(utteranceId: String?) {}
+                override fun onError(utteranceId: String?) {
+                    if (continuousConversationEnabled && activityVisible) {
+                        window.decorView.postDelayed({
+                            if (continuousConversationEnabled && activityVisible) startListening()
+                        }, 500)
+                    }
+                }
                 override fun onDone(utteranceId: String?) {
                     if (continuousConversationEnabled && activityVisible) {
                         window.decorView.post {
