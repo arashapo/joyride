@@ -212,7 +212,7 @@ class LocalModelAssistant(private val context: Context) {
                         kind = kind,
                         target = target,
                         operation = operation,
-                        normalizedCommand = target?.canonical ?: PersianCommandUnderstanding.understand(userText).normalizedCommand,
+                        normalizedCommand = PersianIntentEngine.canonicalize(userText),
                         confidence = confidence
                     )
                     when (kind) {
