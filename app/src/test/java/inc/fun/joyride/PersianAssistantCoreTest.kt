@@ -1,0 +1,28 @@
+package inc.`fun`.joyride
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PersianAssistantCoreTest {
+    @Test fun normalizesArabicLettersAndDigits() {
+        assertEquals("کیفیت 123", PersianTextNormalizer.normalize("كیفيت ۱۲۳"))
+    }
+
+    @Test fun detectsExplicitNegation() {
+        assertTrue(PersianIntentEngine.isExplicitlyNegated("وای فای را خاموش نکن"))
+        assertFalse(PersianIntentEngine.isExplicitlyNegated("وای فای را خاموش کن"))
+    }
+
+    @Test fun extractsSearchQueryFromBothWordOrders() {
+        assertEquals("آب و هوا", PersianIntentEngine.extractSearchQuery("جستجو درباره آب و هوا"))
+        assertEquals("آب و هوا", PersianIntentEngine.extractSearchQuery("درباره آب و هوا جستجو کن"))
+    }
+
+    @Test fun recognizesAppLaunchRequests() {
+        assertTrue(PersianIntentEngine.isAppLaunchRequest("باز کن دوربین"))
+        assertTrue(PersianIntentEngine.isAppLaunchRequest("دوربین را اجرا کن"))
+        assertFalse(PersianIntentEngine.isAppLaunchRequest("دوربین"))
+    }
+}
