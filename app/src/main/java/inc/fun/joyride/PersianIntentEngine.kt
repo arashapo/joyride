@@ -131,9 +131,17 @@ object PersianIntentEngine {
 
     fun extractPhoneNumber(input: String): String? {
         val normalized = PersianTextNormalizer.normalize(input)
-        val match = Regex("""(?<![\w])\+?\d[\d\s()\-]{4,}\d(?![\w])""")
+        val match = Regex("""(?<![\w])\+?\d[\d\s()\-]{1,}\d(?![\w])""")
             .find(normalized)?.value ?: return null
-        return normalizePhoneNumber(match).takeIf { it.count { ch -> ch.isDigit() } >= 6 }
+        val number = normalizePhoneNumber(match)
+        val digitCount = number.count { it.isDigit() }
+        val explicitServiceNumberContext = listOf(
+            "شماره", "تماس بگیر", "تماس بگیرم", "تماس بگیرید",
+            "زنگ بزن", "زنگ بزنم", "زنگ بزنید", "تماس بزن"
+        ).any { containsPhrase(normalized, it) }
+        return number.takeIf {
+            digitCount >= 6 || (digitCount in 3..5 && explicitServiceNumberContext)
+        }
     }
 
     /** Only copies text after an explicit message-body marker; never guesses what to send. */
