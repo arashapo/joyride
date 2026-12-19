@@ -160,14 +160,24 @@ object PersianIntentEngine {
     fun extractExplicitMessageBody(input: String): String {
         // Preserve the user's exact message text; do not canonicalize the body.
         val raw = input.trim()
-        val explicitBodyMarkers = listOf("متن پیامک", "متن پیام", "با متن", "متن")
-        val explicitMarker = explicitBodyMarkers.mapNotNull { candidate ->
+        val actionMarkers = listOf("پیامک بده", "پیام بده")
+        val actionMatch = actionMarkers.mapNotNull { candidate ->
             raw.indexOf(candidate).takeIf { it >= 0 }?.let { it to candidate }
-        }.minByOrNull { it.first }?.second
-        val marker = explicitMarker ?: listOf("پیامک بده", "پیام بده")
-            .mapNotNull { candidate ->
-                raw.indexOf(candidate).takeIf { it >= 0 }?.let { it to candidate }
-            }.minByOrNull { it.first }?.second ?: return ""
+        }.minByOrNull { it.first }
+        val explicitMarkers = listOf("متن پیامک", "متن پیام", "با متن")
+        val explicitMatch = explicitMarkers.mapNotNull { candidate ->
+            raw.indexOf(candidate).takeIf { it >= 0 }?.let { it to candidate }
+        }.minByOrNull { it.first }
+        val standaloneText = raw.indexOf("متن").takeIf {
+            it >= 0 && (actionMatch == null || it < actionMatch.first)
+        }?.let { it to "متن" }
+        val marker = when {
+            explicitMatch != null && (actionMatch == null || explicitMatch.first > actionMatch.first) -> explicitMatch.second
+            actionMatch != null -> actionMatch.second
+            explicitMatch != null -> explicitMatch.second
+            standaloneText != null -> standaloneText.second
+            else -> return ""
+        }
         val markerIndex = raw.indexOf(marker)
         return raw.substring(markerIndex + marker.length)
             .replace(Regex("^[\\s:،؛,.-]+"), "")
