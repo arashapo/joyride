@@ -69,3 +69,14 @@ For unfamiliar Persian sentences, the optional local model receives only a short
 ### Floating assistant lifecycle
 
 The floating bubble is enabled by default on first launch. The app requests the Android "display over other apps" permission; after the user grants it, a foreground service owns the bubble independently of the assistant Activity. Dismissing the app from Recents does not intentionally stop this service, and the bubble position is saved locally and restored when Android recreates the service. The user can explicitly turn the bubble off in the assistant screen. Android force-stop, reboot before a boot-resume feature is configured, battery-management policies, and system/security screens can still prevent or hide overlays; the app does not bypass those Android controls.
+
+## Voice, natural-language, and communication improvements
+
+- Persian command matching includes common colloquial call and message phrases, Persian/Arabic digit normalization, and explicit phone-number parsing.
+- Calling a contact uses Android's contact picker without requesting broad contacts access. A call number is shown for confirmation and opened in the system dialer; the app does not place calls itself.
+- SMS opens the system messaging composer. Text is prefilled only when the user explicitly marks it (for example, `متن پیام: ...`); the user reviews and sends it.
+- The optional LiteRT-LM classifier is still user-supplied and runs locally. Its classification now preserves the original spoken phrase so phone numbers and other command details are not discarded. Model output is routed through the same allowlisted handlers and confirmation flow as deterministic commands.
+- Continuous on-device speech recognition retries after temporary no-match and timeout errors. If an offline Persian TTS voice is unavailable, the app does not silently switch to a network voice.
+- The floating bubble restores its saved position within the current screen bounds and uses a density-scaled drag threshold.
+
+Android restricts direct changes to some system toggles. For those controls, the assistant opens the relevant system settings panel rather than bypassing Android permissions or security restrictions.
