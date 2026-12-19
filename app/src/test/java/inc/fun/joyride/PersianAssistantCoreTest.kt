@@ -366,4 +366,44 @@ class PersianAssistantCoreTest {
         )
     }
 
+
+    @Test fun normalizesArabicDiacriticsAndColloquialContractions() {
+        assertEquals("سلام علیکم", PersianTextNormalizer.normalize("سَلام عَلَيْكُم"))
+        assertEquals("می خواهم اینترنت را قطع کنم", PersianIntentEngine.canonicalize("می‌خوام اینترنت رو قطع کنم"))
+        assertEquals("بلوتوث را روشن کن", PersianIntentEngine.canonicalize("بلوتوثو روشن کن"))
+    }
+
+    @Test fun understandsMoreColloquialVerbAndObjectForms() {
+        val active = PersianCommandUnderstanding.understand("میشه بلوتوث رو فعالش کنی")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, active.kind)
+        assertEquals(PersianCommandUnderstanding.Target.BLUETOOTH, active.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, active.operation)
+
+        val volume = PersianCommandUnderstanding.understand("صداشو کم کن")
+        assertEquals(PersianCommandUnderstanding.Target.VOLUME, volume.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DECREASE, volume.operation)
+    }
+
+    @Test fun prioritizesQuestionsOverNegativeQuestionWording() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.QUESTION,
+            PersianCommandUnderstanding.understand("چرا وای فای رو خاموش نکنم؟").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.understand("نمی خوام وای فای روشن بشه").kind
+        )
+    }
+
+    @Test fun speechSelectorRejectsDifferentOperationsOnSameTarget() {
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(listOf("بلوتوث رو روشن کن", "بلوتوث رو خاموش کن"))
+        )
+        assertEquals(
+            "میشه بلوتوث رو فعالش کنی",
+            PersianTranscriptSelector.select(listOf("یه چیزی بگو", "میشه بلوتوث رو فعالش کنی"))
+        )
+    }
+
 }
