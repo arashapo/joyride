@@ -458,6 +458,13 @@ class PersianAssistantCoreTest {
         assertTrue(PersianCommandLibrary.helpText().contains("تماس و ارتباط"))
         assertTrue(PersianCommandLibrary.helpText().contains("اتصال و شبکه"))
         assertTrue(PersianCommandLibrary.categories().size >= 6)
+        val help = PersianCommandLibrary.helpText()
+        assertFalse(help.contains("یک آهنگ پخش کن"))
+        assertFalse(help.contains("وایفای رو وصل کن"))
+        assertFalse(help.contains("بلوتوثو خاموش کن"))
+        assertFalse(help.contains("تماس رو روی بلندگو بذار"))
+        assertTrue(help.contains("پخش مستقیم آهنگ هنوز پشتیبانی نمی‌شود"))
+        assertTrue(help.contains("صفحه رسمی اندروید"))
     }
 
     @Test fun parsesSpokenPersianAlarmTimes() {
