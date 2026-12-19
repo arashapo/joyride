@@ -1,6 +1,6 @@
 package inc.`fun`.joyride
 
-/** Parses spoken Persian timer durations; rejects missing or over-24-hour values. */
+/** Parses bounded numeric and spoken Persian command parameters. */
 object PersianCommandParameters {
     private val numbers = mapOf(
         "صفر" to 0, "یک" to 1, "اول" to 1, "دو" to 2, "سه" to 3,
