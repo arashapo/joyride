@@ -67,8 +67,16 @@ object PersianCommandParameters {
         val periodCount = listOf(isMorning, isNight, isAfternoon, isNoon).count { it }
         if (periodCount > 1) return null
         if (hour in 1..12 && periodCount == 0) return null
+
+        // Reject contradictory combinations instead of silently preserving an
+        // impossible 24-hour value (for example, 19:00 in the morning).
+        if (hour in 13..23 && isMorning) return null
+        if (hour in 13..18 && isNight) return null
+        if (hour == 0 && periodCount > 0) return null
+
         return when {
-            hour == 12 && (isMorning || isNight) -> 0
+            hour == 12 && isNight -> 0
+            hour == 12 && isMorning -> null
             hour in 1..11 && (isNight || isAfternoon || isNoon) -> hour + 12
             else -> hour
         }
