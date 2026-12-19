@@ -550,4 +550,32 @@ class PersianAssistantCoreTest {
         }
     }
 
+    @Test fun rejectsOperationsThatTheSelectedTargetCannotPerform() {
+        val unsupportedCommands = listOf(
+            "تنظیمات گوشی رو خاموش کن",
+            "حریم خصوصی رو فعال کن",
+            "زبان گوشی رو بیشتر کن",
+            "وای فای رو بیشتر کن",
+            "تایمر رو خاموش کن",
+            "آلارم رو زیاد کن"
+        )
+        unsupportedCommands.forEach { command ->
+            val result = PersianCommandUnderstanding.understand(command)
+            assertEquals(command, PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertFalse("$command -> $result", PersianCommandUnderstanding.isCompatibleAction(result))
+        }
+
+        val supportedCommands = listOf(
+            "وای فای رو روشن کن",
+            "وارد تنظیمات گوشی شو",
+            "برای ساعت هفت آلارم تنظیم کن",
+            "تایمر پنج دقیقه تنظیم کن"
+        )
+        supportedCommands.forEach { command ->
+            val result = PersianCommandUnderstanding.understand(command)
+            assertEquals(command, PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertTrue("$command -> $result", PersianCommandUnderstanding.isCompatibleAction(result))
+        }
+    }
+
 }

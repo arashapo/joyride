@@ -94,9 +94,15 @@ object PersianCommandUnderstanding {
             Target.TIMER -> result.operation in setOf(
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
             )
-            else -> result.operation in setOf(
+            Target.WIFI, Target.BLUETOOTH, Target.AIRPLANE, Target.LOCATION,
+            Target.BATTERY, Target.HOTSPOT -> result.operation in setOf(
                 Operation.ENABLE, Operation.DISABLE, Operation.OPEN, Operation.UNSPECIFIED
             )
+            Target.LANGUAGE, Target.DATE_TIME, Target.ACCESSIBILITY,
+            Target.APPS, Target.PRIVACY, Target.SETTINGS -> result.operation in setOf(
+                Operation.OPEN, Operation.UNSPECIFIED
+            )
+            else -> false
         }
     }
 
