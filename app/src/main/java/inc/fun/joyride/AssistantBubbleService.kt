@@ -23,7 +23,7 @@ class AssistantBubbleService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (!getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", false)) {
+        if (!getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", true)) {
             stopSelf()
             return
         }
@@ -151,6 +151,12 @@ class AssistantBubbleService : Service() {
             return START_NOT_STICKY
         }
         return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Keep the foreground bubble service independent from the launcher task.
+        // Android may still stop it on force-stop, battery policy, or explicit user action.
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
