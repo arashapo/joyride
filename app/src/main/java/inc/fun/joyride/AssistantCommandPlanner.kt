@@ -17,6 +17,15 @@ object AssistantCommandPlanner {
 
     private fun isSupportedStep(raw: String): Boolean {
         val q = PersianIntentEngine.canonicalize(raw)
+        val isExplicitAction = PersianIntentEngine.isAppLaunchRequest(q) ||
+            (PersianCommandUnderstanding.understand(raw).let { result ->
+                result.kind == PersianCommandUnderstanding.Kind.ACTION &&
+                    result.operation != PersianCommandUnderstanding.Operation.UNSPECIFIED &&
+                    PersianCommandUnderstanding.isCompatibleAction(result)
+            }) ||
+            listOf("عکس بگیر", "پخش کن", "تماس بگیر", "زنگ بزن", "پیام بده", "پیامک بده")
+                .any { PersianIntentEngine.containsPhrase(q, it) }
+        if (!isExplicitAction) return false
         return PersianIntentEngine.isAppLaunchRequest(q) ||
             listOf(
                 "وای فای", "وایفای", "wifi", "حالت پرواز", "موقعیت مکانی",
