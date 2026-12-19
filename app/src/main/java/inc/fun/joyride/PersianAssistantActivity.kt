@@ -284,11 +284,15 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "assistant_reply")
     }
 
-    private fun execute(raw: String) {
+    private fun execute(
+        raw: String,
+        interpreted: PersianCommandUnderstanding.Result? = null,
+        recordUser: Boolean = true
+    ) {
         val q = PersianIntentEngine.canonicalize(raw)
         if (q.isBlank()) { say("صدایی دریافت نکردم؛ دوباره بگویید."); return }
-        conversationMemory.add("user", raw)
-        val understanding = PersianCommandUnderstanding.understand(raw)
+        if (recordUser) conversationMemory.add("user", raw)
+        val understanding = interpreted ?: PersianCommandUnderstanding.understand(raw)
         if (understanding.kind == PersianCommandUnderstanding.Kind.NEGATED) {
             say("متوجه شدم که نمی‌خواهید این کار انجام شود؛ هیچ تغییری اعمال نکردم.")
             return
@@ -347,11 +351,20 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "تنظیمات بلوتوث باز شد")
                 PersianIntentEngine.matchesAny(command, "تنظیمات صدا") || PersianIntentEngine.matchesAny(command, "صدا") && PersianIntentEngine.matchesAny(command, "تنظیم") ->
                     openSettings(Settings.Panel.ACTION_VOLUME, "تنظیمات صدا باز شد")
-                PersianIntentEngine.matchesAny(command, "روشنایی") || PersianIntentEngine.matchesAny(command, "نور صفحه") ->
-                    when {
-                        PersianIntentEngine.matchesAny(command, "زیاد") || PersianIntentEngine.matchesAny(command, "بیشتر") || PersianIntentEngine.matchesAny(command, "بالا") -> adjustBrightness(32)
-                        PersianIntentEngine.matchesAny(command, "کم") || PersianIntentEngine.matchesAny(command, "پایین") -> adjustBrightness(-32)
-                        else -> openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تنظیمات نمایشگر باز شد")
+                understanding.target == PersianCommandUnderstanding.Target.BRIGHTNESS ||
+                    PersianIntentEngine.matchesAny(command, "روشنایی") ||
+                    PersianIntentEngine.matchesAny(command, "نور صفحه") ->
+                    when (understanding.operation) {
+                        PersianCommandUnderstanding.Operation.INCREASE -> adjustBrightness(32)
+                        PersianCommandUnderstanding.Operation.DECREASE -> adjustBrightness(-32)
+                        else -> when {
+                            PersianIntentEngine.matchesAny(command, "زیاد") ||
+                                PersianIntentEngine.matchesAny(command, "بیشتر") ||
+                                PersianIntentEngine.matchesAny(command, "بالا") -> adjustBrightness(32)
+                            PersianIntentEngine.matchesAny(command, "کم") ||
+                                PersianIntentEngine.matchesAny(command, "پایین") -> adjustBrightness(-32)
+                            else -> openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تنظیمات نمایشگر باز شد")
+                        }
                     }
                 PersianIntentEngine.matchesAny(command, "تنظیمات") -> { startActivity(Intent(Settings.ACTION_SETTINGS)); say("تنظیمات باز شد") }
                 PersianIntentEngine.matchesAny(command, "دوربین") || PersianIntentEngine.matchesAny(command, "عکس بگیر") -> launch(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد")
@@ -405,7 +418,20 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 else -> {
                     if (understanding.kind == PersianCommandUnderstanding.Kind.UNKNOWN) {
-                        say("منظور جمله را با اطمینان تشخیص ندادم. می‌توانید کمی واضح‌تر بگویید یا سؤال‌تان را به شکل دیگری مطرح کنید.")
+                        status.text = "در حال تحلیل معنای جمله با مدل محلی…"
+                        localModel.interpretCommand(raw) { modelResult ->
+                            when (modelResult?.kind) {
+                                PersianCommandUnderstanding.Kind.ACTION ->
+                                    execute(raw, modelResult, recordUser = false)
+                                PersianCommandUnderstanding.Kind.QUESTION -> askLocalModel(raw)
+                                PersianCommandUnderstanding.Kind.AMBIGUOUS ->
+                                    say("مدل هم چند برداشت ممکن تشخیص داد؛ لطفاً منظورتان را دقیق‌تر بگویید.")
+                                PersianCommandUnderstanding.Kind.NEGATED ->
+                                    say("متوجه شدم که نمی‌خواهید این کار انجام شود؛ هیچ تغییری اعمال نکردم.")
+                                else ->
+                                    say("منظور جمله روشن نشد. برای فهم جمله‌های آزاد، باید مدل فارسی محلی سازگار را نصب و بارگذاری کنید؛ یا جمله را دقیق‌تر بگویید.")
+                            }
+                        }
                     } else askLocalModel(raw)
                 }
             }
