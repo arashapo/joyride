@@ -166,7 +166,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { status.text = "در حال بررسی فرمان…" }
-            override fun onError(error: Int) { status.text = "گفتار دریافت نشد؛ دوباره تلاش کنید." }
+            override fun onError(error: Int) {
+                status.text = "گفتار دریافت نشد؛ دوباره تلاش کنید."
+                if (pendingAutoListen) pendingAutoListen = false
+            }
             override fun onResults(results: Bundle?) {
                 val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 transcript.text = "فرمان: $phrase"
@@ -207,7 +210,6 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         conversationMemory.add("user", raw)
         if (PersianIntentEngine.isExplicitlyNegated(q)) {
             val reply = "درخواست شما شامل منع انجام این کار است؛ هیچ تغییری اعمال نکردم."
-            conversationMemory.add("assistant", reply)
             say(reply)
             return
         }
@@ -252,16 +254,15 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), "برنامه موسیقی باز شد")
                 q.contains("نقشه") || q.contains("مسیر") -> launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=")), "نقشه باز شد")
                 q.contains("جستجو") || q.contains("سرچ") || q.contains("گوگل") -> {
-                    val term = q.replaceFirst(Regex(".*?(جستجو|سرچ|گوگل)\\s*(درباره\\s*)?"), "").trim()
-                    val url = "https://www.google.com/search?q=" + java.net.URLEncoder.encode(term.ifBlank { raw }, "UTF-8")
+                    val term = PersianIntentEngine.extractSearchQuery(q).ifBlank { raw }
+                    val url = "https://www.google.com/search?q=" + java.net.URLEncoder.encode(term, "UTF-8")
                     launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)), "جستجوی اینترنت باز شد")
                 }
                 q.contains("صدای بیشتر") || q.contains("صدا رو زیاد") ->
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); say("صدای رسانه افزایش یافت") }
                 q.contains("صدای کمتر") || q.contains("صدا رو کم") ->
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); say("صدای رسانه کاهش یافت") }
-                q.startsWith("باز کن") || q.startsWith("اجرا کن") ||
-                    q.endsWith("باز کن") || q.endsWith("اجرا کن") -> {
+                PersianIntentEngine.isAppLaunchRequest(q) -> {
                     val name = when {
                         q.startsWith("باز کن") -> q.removePrefix("باز کن").trim()
                         q.startsWith("اجرا کن") -> q.removePrefix("اجرا کن").trim()
@@ -315,6 +316,31 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         runCatching { startActivityForResult(picker, 42) }
             .onFailure { say("انتخاب فایل صوتی ممکن نشد.") }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 41) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                prepareRecognizer()
+                if (pendingAutoListen) window.decorView.post { startListening() }
+            } else {
+                pendingAutoListen = false
+                status.text = "برای فرمان صوتی باید اجازه میکروفون را فعال کنید."
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        recognizer?.cancel()
+        recognizer?.destroy()
+        recognizer = null
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+        super.onDestroy()
     }
 
     @Deprecated("Handled for compatibility with the document picker result")
