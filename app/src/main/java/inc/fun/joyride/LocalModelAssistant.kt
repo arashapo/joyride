@@ -174,10 +174,6 @@ class LocalModelAssistant(private val context: Context) {
     }
 
     /**
-     * Validate and initialize the new model before replacing the saved model.
-     * A failed import keeps both the previous model file and loaded engine intact.
-     */
-    /**
      * Install the candidate at its final path before initializing it.
      * LiteRT may access modelPath lazily, so initializing from the temporary
      * filename and then renaming that file can leave the engine pointing at a
