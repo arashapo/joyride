@@ -122,10 +122,13 @@ object PersianIntentEngine {
 
     fun extractSearchQuery(normalizedText: String): String {
         val text = canonicalize(normalizedText)
-        val markers = listOf("جستجو کن", "جستجو", "جست و جو", "سرچ کن", "سرچ", "گوگل کن", "پیدا کن", "بگرد")
-        val paddedText = " $text "
-        val marker = markers.firstOrNull { paddedText.contains(" $it ") } ?: return ""
-        val markerIndex = text.indexOf(marker)
+        val markers = listOf("جستجو کن", "جست و جو کن", "سرچ کن", "گوگل کن", "جستجو", "جست و جو", "سرچ", "گوگل", "پیدا کن", "بگرد")
+        val markerMatch = markers.mapNotNull { candidate ->
+            text.indexOf(candidate).takeIf { it >= 0 }?.let { it to candidate }
+        }.minWithOrNull(compareBy<Pair<Int, String>> { it.first }.thenByDescending { it.second.length })
+            ?: return ""
+        val markerIndex = markerMatch.first
+        val marker = markerMatch.second
         val before = text.substring(0, markerIndex).trim()
         val after = text.substring(markerIndex + marker.length).trim()
         var query = if (after.isNotBlank()) after else before
