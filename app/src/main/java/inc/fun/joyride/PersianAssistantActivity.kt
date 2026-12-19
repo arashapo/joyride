@@ -509,6 +509,36 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
             return
         }
+        // Direct device-state changes require confirmation. A planned step's
+        // button tap and a model-inferred action's confirmation already count.
+        if (!fromPlan && interpreted == null &&
+            understanding.kind == PersianCommandUnderstanding.Kind.ACTION &&
+            understanding.target in setOf(
+                PersianCommandUnderstanding.Target.VOLUME,
+                PersianCommandUnderstanding.Target.BRIGHTNESS
+            ) &&
+            understanding.operation in setOf(
+                PersianCommandUnderstanding.Operation.INCREASE,
+                PersianCommandUnderstanding.Operation.DECREASE,
+                PersianCommandUnderstanding.Operation.SET
+            )
+        ) {
+            val targetLabel = understanding.target.canonical
+            val operationLabel = when (understanding.operation) {
+                PersianCommandUnderstanding.Operation.INCREASE -> "افزایش"
+                PersianCommandUnderstanding.Operation.DECREASE -> "کاهش"
+                else -> "تنظیم"
+            }
+            AlertDialog.Builder(this)
+                .setTitle("تأیید تغییر تنظیم")
+                .setMessage("آیا می‌خواهید $operationLabel $targetLabel انجام شود؟")
+                .setNegativeButton("لغو", null)
+                .setPositiveButton("تأیید") { _, _ ->
+                    execute(raw, understanding, recordUser = false, fromPlan = fromPlan)
+                }
+                .show()
+            return
+        }
         if (understanding.kind == PersianCommandUnderstanding.Kind.QUESTION) {
             askLocalModel(raw)
             return
