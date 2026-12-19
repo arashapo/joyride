@@ -520,6 +520,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             when {
 
+                understanding.target == PersianCommandUnderstanding.Target.MOBILE_DATA ||
+                    PersianIntentEngine.matchesAny(command, "دیتای سیم کارت", "داده سیم کارت", "اینترنت سیم کارت", "داده همراه", "دیتای همراه", "دیتای موبایل", "اینترنت همراه", "داده موبایل") ->
+                    openSettings(Settings.ACTION_DATA_USAGE_SETTINGS, PersianCommandUnderstanding.settingsActionMessage(PersianCommandUnderstanding.Target.MOBILE_DATA, understanding.operation))
                 understanding.target == PersianCommandUnderstanding.Target.WIFI ||
                     PersianIntentEngine.matchesAny(command, "وای فای") || PersianIntentEngine.matchesAny(command, "وایفای") || PersianIntentEngine.matchesAny(command, "wifi") ->
                     openSettings(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, PersianCommandUnderstanding.settingsActionMessage(PersianCommandUnderstanding.Target.WIFI, understanding.operation))
