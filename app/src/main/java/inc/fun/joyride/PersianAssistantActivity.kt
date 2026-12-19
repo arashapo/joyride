@@ -678,6 +678,18 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)), "جستجوی اینترنت باز شد")
                 }
                 understanding.target == PersianCommandUnderstanding.Target.VOLUME &&
+                    understanding.operation == PersianCommandUnderstanding.Operation.SET -> {
+                    val percent = PersianCommandParameters.parseVolumePercent(command)
+                    if (percent == null) {
+                        say("درصد صدای موردنظر را بگویید؛ مثلاً صدا را روی پنجاه درصد تنظیم کن.")
+                    } else {
+                        val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                        val targetVolume = ((percent * maxVolume) + 50) / 100
+                        audio.setStreamVolume(AudioManager.STREAM_MUSIC, targetVolume, AudioManager.FLAG_SHOW_UI)
+                        say("صدای رسانه روی $percent درصد تنظیم شد.")
+                    }
+                }
+                understanding.target == PersianCommandUnderstanding.Target.VOLUME &&
                     understanding.operation == PersianCommandUnderstanding.Operation.INCREASE ->
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); say("صدای رسانه افزایش یافت") }
                 understanding.target == PersianCommandUnderstanding.Target.VOLUME &&
