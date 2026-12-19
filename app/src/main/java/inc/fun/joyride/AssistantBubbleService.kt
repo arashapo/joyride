@@ -89,7 +89,7 @@ class AssistantBubbleService : Service() {
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.END
             val metrics = resources.displayMetrics
-            x = prefs.getInt("x", 18).coerceIn(0, (metrics.widthPixels - size).coerceAtLeast(0))
+            x = prefs.getInt("x", (18 * resources.displayMetrics.density).toInt()).coerceIn(0, (metrics.widthPixels - size).coerceAtLeast(0))
             y = prefs.getInt("y", (34 * resources.displayMetrics.density).toInt())
                 .coerceIn(0, (metrics.heightPixels - size).coerceAtLeast(0))
         }
@@ -111,8 +111,8 @@ class AssistantBubbleService : Service() {
                     if (kotlin.math.abs(dx) > 8f * resources.displayMetrics.density || kotlin.math.abs(dy) > 8f * resources.displayMetrics.density) dragged = true
                     if (dragged) {
                         val metrics = resources.displayMetrics
-                        params.x = (startX - dx.toInt()).coerceIn(0, metrics.widthPixels - size)
-                        params.y = (startY - dy.toInt()).coerceIn(0, metrics.heightPixels - size)
+                        params.x = (startX - dx.toInt()).coerceIn(0, (metrics.widthPixels - size).coerceAtLeast(0))
+                        params.y = (startY - dy.toInt()).coerceIn(0, (metrics.heightPixels - size).coerceAtLeast(0))
                         runCatching { windowManager?.updateViewLayout(view, params) }
                     }
                     true
