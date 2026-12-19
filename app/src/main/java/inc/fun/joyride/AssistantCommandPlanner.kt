@@ -6,7 +6,7 @@ package inc.`fun`.joyride
  */
 object AssistantCommandPlanner {
     private val separators = Regex(
-        """(?:\s*(?:،|,|؛|;)\s*|\s+)(?:(?:و\s+)?بعد(?:ش)?|(?:و\s+)?سپس|بعد\s+از\s+(?:اون|آن))\s+"""
+        """(?:\s*(?:،|,|؛|;)\s*|\s+)(?:(?:و\s+)?بعد\s+از\s+(?:اون|آن)|(?:و\s+)?سپس|(?:و\s+)?بعد(?:ش)?)\s+"""
     )
 
     fun createPlan(raw: String): List<String>? {
