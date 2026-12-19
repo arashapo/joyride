@@ -476,9 +476,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 understanding.target == PersianCommandUnderstanding.Target.MESSAGES ||
                     PersianIntentEngine.matchesAny(command, "پیامک") ||
-                    PersianIntentEngine.matchesAny(command, "اس ام اس") ->
+                    PersianIntentEngine.matchesAny(command, "اس ام اس") -> {
                     val recipient = Regex("""\+?\d[\d -]{4,}\d""").find(command)?.value?.replace(" ", "").orEmpty()
                     launch(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:$recipient")), "برنامه پیامک باز شد؛ متن و گیرنده را خودتان بررسی و ارسال کنید.")
+                }
                 understanding.target == PersianCommandUnderstanding.Target.CALENDAR ||
                     PersianIntentEngine.matchesAny(command, "تقویم") ->
                     launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "تقویم باز شد.")
@@ -540,7 +541,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                             say("منظورتان ساعت $hour صبح است یا شب؟")
                         } else {
                             val finalHour = when {
-                                hour == 12 && PersianIntentEngine.matchesAny(command, "شب") -> 0
+                                hour == 12 && (PersianIntentEngine.matchesAny(command, "شب") ||
+                                    PersianIntentEngine.matchesAny(command, "صبح")) -> 0
                                 hour in 1..11 && (PersianIntentEngine.matchesAny(command, "شب") ||
                                     PersianIntentEngine.matchesAny(command, "عصر")) -> hour + 12
                                 else -> hour
