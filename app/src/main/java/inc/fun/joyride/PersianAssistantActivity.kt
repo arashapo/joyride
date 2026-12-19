@@ -478,6 +478,19 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         val understanding = interpreted ?: PersianCommandUnderstanding.understand(raw)
+        // Split an explicitly sequenced request before treating its multiple
+        // targets as an ambiguous single command. Each step is still validated
+        // against the fixed allowlist and requires its own confirmation tap.
+        val plan = AssistantCommandPlanner.createPlan(raw)
+        if (plan != null) {
+            plannedSteps = plan
+            plannedStepIndex = 0
+            planButton.visibility = View.VISIBLE
+            planButton.text = "تأیید اجرای مرحله اول"
+            status.text = "برنامه چندمرحله‌ای آماده است؛ هر مرحله جداگانه با تأیید شما اجرا می‌شود."
+            transcript.text = plan.mapIndexed { index, step -> "${index + 1}. $step" }.joinToString("\n")
+            return
+        }
         if (understanding.kind == PersianCommandUnderstanding.Kind.NEGATED) {
             say("متوجه شدم که نمی‌خواهید این کار انجام شود؛ هیچ تغییری اعمال نکردم.")
             return
@@ -494,16 +507,6 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             } else {
                 say("این نوع عملیات برای هدف انتخاب‌شده پشتیبانی نمی‌شود؛ لطفاً فرمان دیگری بگویید.")
             }
-            return
-        }
-        val plan = AssistantCommandPlanner.createPlan(raw)
-        if (plan != null) {
-            plannedSteps = plan
-            plannedStepIndex = 0
-            planButton.visibility = View.VISIBLE
-            planButton.text = "تأیید اجرای مرحله اول"
-            status.text = "برنامه چندمرحله‌ای آماده است؛ هر مرحله جداگانه با تأیید شما اجرا می‌شود."
-            transcript.text = plan.mapIndexed { index, step -> "${index + 1}. $step" }.joinToString("\n")
             return
         }
         if (understanding.kind == PersianCommandUnderstanding.Kind.QUESTION) {
