@@ -366,6 +366,12 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     val url = "https://www.google.com/search?q=" + java.net.URLEncoder.encode(term, "UTF-8")
                     launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)), "جستجوی اینترنت باز شد")
                 }
+                understanding.target == PersianCommandUnderstanding.Target.VOLUME &&
+                    understanding.operation == PersianCommandUnderstanding.Operation.INCREASE ->
+                    { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); say("صدای رسانه افزایش یافت") }
+                understanding.target == PersianCommandUnderstanding.Target.VOLUME &&
+                    understanding.operation == PersianCommandUnderstanding.Operation.DECREASE ->
+                    { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); say("صدای رسانه کاهش یافت") }
                 PersianIntentEngine.matchesAny(command, "صدای بیشتر") || PersianIntentEngine.matchesAny(command, "صدا رو زیاد") ->
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); say("صدای رسانه افزایش یافت") }
                 PersianIntentEngine.matchesAny(command, "صدای کمتر") || PersianIntentEngine.matchesAny(command, "صدا رو کم") ->
