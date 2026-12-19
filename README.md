@@ -57,3 +57,11 @@ Voice transcripts pass through Persian text normalization and a structured inten
 If deterministic understanding cannot classify a sentence, an optional installed LiteRT-LM model may act as a **semantic classifier only**. Its JSON response is parsed into strict enums and a confidence threshold; unknown targets, low-confidence results, and arbitrary model-generated commands are rejected. The model cannot supply Android intents, package names, URLs, code, or executable instructions. Every accepted intent still goes through the app's fixed allowlisted Android handlers.
 
 Without a compatible local model loaded, the built-in Persian grammar still handles the supported phrase patterns, but open-ended or unfamiliar sentences may require clarification. No general-purpose language model is bundled in the APK.
+
+## Consent-based preference memory and voice conversation
+
+The app keeps short conversation history locally for continuity, and separately offers an opt-in **preference memory** that is off by default. The user must enable it and explicitly say phrases such as «یادت باشه ...» before a preference is stored. Saved preferences remain in app-private storage, are included only in local model context, and can be cleared separately from conversation history. No preference or conversation is uploaded by this app.
+
+An optional turn-taking voice conversation mode can be started and stopped from the assistant screen. When enabled, the app listens after its spoken reply while the assistant screen remains in the foreground. It stops listening when the activity is no longer visible. This is not an always-on background microphone or wake-word service.
+
+For unfamiliar Persian sentences, the optional local model receives only a short recent local conversation context and returns a constrained intent classification. Model-inferred actions require an explicit confirmation dialog and must pass target/operation compatibility checks before reaching the fixed Android action router.
