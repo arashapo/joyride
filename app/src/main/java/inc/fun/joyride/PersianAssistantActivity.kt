@@ -478,6 +478,16 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             say(understanding.clarification ?: "در جمله چند موضوع مختلف شنیدم؛ لطفاً فقط یکی را مشخص کنید.")
             return
         }
+        if (understanding.kind == PersianCommandUnderstanding.Kind.ACTION &&
+            !PersianCommandUnderstanding.isCompatibleAction(understanding)
+        ) {
+            if (understanding.target == PersianCommandUnderstanding.Target.SPEAKERPHONE) {
+                say("تغییر مسیر صدای تماس از این برنامه پشتیبانی نمی‌شود؛ لطفاً دکمه بلندگو را در صفحه تماس بزنید.")
+            } else {
+                say("این نوع عملیات برای هدف انتخاب‌شده پشتیبانی نمی‌شود؛ لطفاً فرمان دیگری بگویید.")
+            }
+            return
+        }
         val plan = AssistantCommandPlanner.createPlan(raw)
         if (plan != null) {
             plannedSteps = plan
