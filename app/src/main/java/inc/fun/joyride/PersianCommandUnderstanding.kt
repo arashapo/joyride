@@ -103,10 +103,14 @@ object PersianCommandUnderstanding {
     private fun actionCore(text: String): String {
         val actionMarkers = enablePhrases + disablePhrases + increasePhrases +
             decreasePhrases + setPhrases + openPhrases
-        val actionEnd = actionMarkers.mapNotNull { marker ->
+        val actionEnds = actionMarkers.mapNotNull { marker ->
             val index = text.indexOf(" $marker ")
             if (index >= 0) index + marker.length + 2 else null
-        }.maxOrNull() ?: return text
+        }.toMutableList()
+        val enterStart = text.indexOf("وارد ")
+        val enterEnd = if (enterStart >= 0) text.indexOf(" شو", enterStart) else -1
+        if (enterEnd > enterStart) actionEnds += enterEnd + " شو".length
+        val actionEnd = actionEnds.maxOrNull() ?: return text
 
         val purposeMarkers = listOf(" تا ", " که ", " چون ", " زیرا ", " برای اینکه ", " برای استفاده از ", " به منظور ")
         val cut = purposeMarkers.mapNotNull { marker ->
