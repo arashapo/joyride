@@ -122,7 +122,7 @@ object PersianIntentEngine {
 
     fun extractSearchQuery(normalizedText: String): String {
         // Match the command marker but keep the user's original query spelling (e.g. «آب»).
-        val text = normalizedText.trim().replace('\\u200c', ' ')
+        val text = normalizedText.trim().replace('\u200c', ' ')
         val markerRegex = Regex("""(?<!\S)(?:جستجو(?:\s+کن)?|جست\s+و\s+جو(?:\s+کن)?|سرچ(?:\s+کن)?|گوگل(?:\s+کن)?|پیدا\s+کن|بگرد)(?!\S)""")
         val marker = markerRegex.find(text) ?: return ""
         val before = text.substring(0, marker.range.first).trim()
