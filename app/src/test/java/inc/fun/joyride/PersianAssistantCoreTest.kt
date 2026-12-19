@@ -15,6 +15,12 @@ class PersianAssistantCoreTest {
         assertTrue(result.normalizedCommand.contains("وای فای"))
     }
 
+    @Test fun understandsNaturalInternetAndWifiPhrasing() {
+        val result = PersianCommandUnderstanding.understand("میشه اینترنت رو قطع کنی؟")
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, result.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, result.operation)
+    }
+
     @Test fun understandsWifiSynonymsAndInformalSpeech() {
         val first = PersianCommandUnderstanding.understand("وایفای رو خاموشش کن")
         val second = PersianCommandUnderstanding.understand("اینترنت بی سیم رو وصل کن")
