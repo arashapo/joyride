@@ -166,7 +166,11 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 q.contains("تنظیمات صدا") || q.contains("صدا") && q.contains("تنظیم") ->
                     openSettings(Settings.Panel.ACTION_VOLUME, "تنظیمات صدا باز شد")
                 q.contains("روشنایی") || q.contains("نور صفحه") ->
-                    openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تنظیم روشنایی باز شد")
+                    when {
+                        q.contains("زیاد") || q.contains("بیشتر") || q.contains("بالا") -> adjustBrightness(32)
+                        q.contains("کم") || q.contains("پایین") -> adjustBrightness(-32)
+                        else -> openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تنظیمات نمایشگر باز شد")
+                    }
                 q.contains("تنظیمات") -> { startActivity(Intent(Settings.ACTION_SETTINGS)); say("تنظیمات باز شد") }
                 q.contains("دوربین") || q.contains("عکس بگیر") -> launch(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد")
                 q.contains("آلارم") || q.contains("زنگ بیدارباش") -> launch(Intent(AlarmClock.ACTION_SHOW_ALARMS), "ساعت باز شد")
@@ -201,6 +205,28 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
         } catch (_: Exception) {
             say("اجرای فرمان ممکن نشد؛ ممکن است اندروید برای آن اجازه بخواهد.")
+        }
+    }
+
+    private fun adjustBrightness(delta: Int) {
+        if (!Settings.System.canWrite(this)) {
+            val permissionIntent = Intent(
+                Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                android.net.Uri.parse("package:$packageName")
+            )
+            launch(permissionIntent, "برای تغییر مستقیم روشنایی، اجازه تنظیمات سیستم را فعال کنید.")
+            return
+        }
+        val current = Settings.System.getInt(
+            contentResolver,
+            Settings.System.SCREEN_BRIGHTNESS,
+            128
+        )
+        val next = (current + delta).coerceIn(10, 255)
+        if (Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, next)) {
+            say(if (delta > 0) "روشنایی صفحه افزایش یافت." else "روشنایی صفحه کاهش یافت.")
+        } else {
+            say("تغییر روشنایی انجام نشد.")
         }
     }
 
