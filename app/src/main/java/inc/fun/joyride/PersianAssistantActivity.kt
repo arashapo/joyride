@@ -746,18 +746,24 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); say("صدای رسانه کاهش یافت") }
                 PersianIntentEngine.isAppLaunchRequest(command) -> {
                     var name = command
-                    listOf("لطفاً ", "لطفا ", "می شود ", "میشه ", "می توانی ", "میتوانی ")
-                        .firstOrNull { name.startsWith(it) }
-                        ?.let { name = name.removePrefix(it) }
-                    listOf(
+                    val politePrefixes = listOf("لطفاً ", "لطفا ", "می شود ", "میشه ", "می توانی ", "میتوانی ")
+                    while (true) {
+                        val prefix = politePrefixes.firstOrNull { name.startsWith(it) } ?: break
+                        name = name.removePrefix(prefix).trimStart()
+                    }
+                    val launchSuffixes = listOf(
                         "اجراش کنی لطفاً", "اجراش کنی لطفا", "اجرا کنی لطفاً", "اجرا کنی لطفا",
                         "بازش کنی لطفاً", "بازش کنی لطفا", "باز کنی لطفاً", "باز کنی لطفا",
                         "اجراش کنی", "اجرا کنی", "بازش کنی", "باز کنی",
                         "اجرا کن", "بازش کن", "باز کن", "بیار بالا",
                         "راهش بنداز", "راه بنداز"
-                    ).firstOrNull { name.endsWith(" $it") }
-                        ?.let { name = name.removeSuffix(" $it") }
-                    name = name.replace(Regex("\\s+(?:را|رو)\\s+"), " ")
+                    )
+                    while (true) {
+                        val suffix = launchSuffixes.firstOrNull { name.endsWith(" $it") } ?: break
+                        name = name.removeSuffix(" $suffix").trimEnd()
+                    }
+                    name = name.replace(Regex("(^|\\s)(?:لطفاً|لطفا)(?=\\s|$)"), " ")
+                        .replace(Regex("\\s+(?:را|رو)\\s+"), " ")
                         .replace(Regex("\\s+(?:برام|برای من)(?=\\s|$)"), "")
                         .removePrefix("برنامه ")
                         .trim()
