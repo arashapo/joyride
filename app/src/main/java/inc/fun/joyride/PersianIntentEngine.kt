@@ -67,8 +67,9 @@ object PersianIntentEngine {
         val after = text.substringAfter(marker).trim()
         val before = text.substringBefore(marker).trim()
         var query = if (after.isNotBlank()) after else before
-        listOf("درباره", "برای", "در مورد").forEach { prefix ->
-            if (query.startsWith("$prefix ")) query = query.removePrefix("$prefix ").trim()
+        listOf("درباره", "برای", "در مورد", "تو اینترنت", "در اینترنت", "توی اینترنت").forEach { phrase ->
+            if (query.startsWith("$phrase ")) query = query.removePrefix("$phrase ").trim()
+            if (query.endsWith(" $phrase")) query = query.removeSuffix(" $phrase").trim()
         }
         return query
     }
