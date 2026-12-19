@@ -28,6 +28,12 @@ class LocalModelAssistant(private val context: Context) {
     fun loadExisting(onState: (String) -> Unit) {
         worker.execute {
             val modelFile = File(context.filesDir, "assistant-model.litertlm")
+            val temporaryFile = File(context.filesDir, "assistant-model.litertlm.tmp")
+            val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
+            if (!LocalModelFileRecovery.recover(modelFile, temporaryFile, backupFile)) {
+                main.post { onState("بازیابی مدل قبلی از فایل پشتیبان ممکن نشد؛ فایل پشتیبان حذف نشده است.") }
+                return@execute
+            }
             if (!modelFile.isFile || modelFile.length() == 0L) {
                 main.post { onState("برای فعال‌کردن هوش مصنوعی محلی، فایل مدل را انتخاب کنید.") }
             } else if (modelFile.length() > maxModelBytes) {
