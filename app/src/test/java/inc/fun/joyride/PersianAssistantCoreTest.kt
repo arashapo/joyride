@@ -50,6 +50,27 @@ class PersianAssistantCoreTest {
         )
     }
 
+    @Test fun installedAppMatcherPrefersExactLabel() {
+        assertEquals(
+            InstalledAppMatcher.Result.Found("pkg.chat"),
+            InstalledAppMatcher.resolve("chat", listOf("pkg.chat" to "Chat", "pkg.chat.business" to "Chat Business"))
+        )
+    }
+
+    @Test fun installedAppMatcherRejectsAmbiguousPrefixes() {
+        assertEquals(
+            InstalledAppMatcher.Result.Ambiguous,
+            InstalledAppMatcher.resolve("chat", listOf("pkg.one" to "Chat One", "pkg.two" to "Chat Two"))
+        )
+    }
+
+    @Test fun installedAppMatcherDoesNotUseUnsafeSubstringMatches() {
+        assertEquals(
+            InstalledAppMatcher.Result.NotFound,
+            InstalledAppMatcher.resolve("gram", listOf("pkg.telegram" to "Telegram"))
+        )
+    }
+
     @Test fun recognizesAppLaunchRequests() {
         assertTrue(PersianIntentEngine.isAppLaunchRequest("باز کن دوربین"))
         assertTrue(PersianIntentEngine.isAppLaunchRequest("دوربین را اجرا کن"))
