@@ -20,8 +20,10 @@ object PersianTranscriptSelector {
                 PersianCommandUnderstanding.Kind.QUESTION -> "QUESTION"
                 PersianCommandUnderstanding.Kind.NEGATED -> "NEGATED"
                 PersianCommandUnderstanding.Kind.AMBIGUOUS -> "AMBIGUOUS"
-                PersianCommandUnderstanding.Kind.SEARCH -> "SEARCH"
-                PersianCommandUnderstanding.Kind.APP_LAUNCH -> "APP_LAUNCH"
+                PersianCommandUnderstanding.Kind.SEARCH ->
+                    "SEARCH:${PersianIntentEngine.extractSearchQuery(candidate)}"
+                PersianCommandUnderstanding.Kind.APP_LAUNCH ->
+                    "APP_LAUNCH:${PersianIntentEngine.canonicalize(candidate)}"
                 else -> "UNKNOWN"
             }
             val score = when (parsed.kind) {
@@ -36,8 +38,12 @@ object PersianTranscriptSelector {
             Ranked(candidate, signature, score)
         }
         val bestScore = ranked.maxOf { it.score }
+        // If ASR alternatives imply different actionable requests, do not choose
+        // one merely because its phrase happens to score slightly higher.
+        val actionableSignatures = ranked.filter { it.score >= 80 }
+            .map { it.signature }.distinct()
+        if (actionableSignatures.size > 1) return null
         // If every alternative is unknown, their order is not evidence of intent.
-        // Ask the user to repeat instead of executing an arbitrary first transcript.
         if (bestScore == 0) return null
         val best = ranked.filter { it.score == bestScore }
         if (best.map { it.signature }.distinct().size > 1) return null
