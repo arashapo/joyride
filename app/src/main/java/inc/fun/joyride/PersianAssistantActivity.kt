@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.net.Uri
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Bundle
 import android.provider.AlarmClock
 import android.provider.ContactsContract
@@ -43,6 +44,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private var plannedSteps: List<String> = emptyList()
     private var plannedStepIndex = 0
     private lateinit var localModel: LocalModelAssistant
+    private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
     private var overlayPermissionPrompted = false
     private var pendingAutoListen = false
     private var pendingContactAction: String? = null
