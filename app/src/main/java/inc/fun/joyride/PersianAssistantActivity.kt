@@ -318,31 +318,6 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             .onFailure { say("انتخاب فایل صوتی ممکن نشد.") }
     }
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 41) {
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-                prepareRecognizer()
-                if (pendingAutoListen) window.decorView.post { startListening() }
-            } else {
-                pendingAutoListen = false
-                status.text = "برای فرمان صوتی باید اجازه میکروفون را فعال کنید."
-            }
-        }
-    }
-
-    override fun onDestroy() {
-        recognizer?.cancel()
-        recognizer?.destroy()
-        recognizer = null
-        tts?.stop()
-        tts?.shutdown()
-        tts = null
-        super.onDestroy()
-    }
-
     @Deprecated("Handled for compatibility with the document picker result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -386,18 +361,24 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 41 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            prepareRecognizer()
-            if (pendingAutoListen) window.decorView.post { startListening() }
-        } else if (requestCode == 41) {
-            pendingAutoListen = false
-            say("برای فرمان صوتی باید اجازه میکروفون بدهید.")
+        if (requestCode == 41) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                prepareRecognizer()
+                if (pendingAutoListen) window.decorView.post { startListening() }
+            } else {
+                pendingAutoListen = false
+                say("برای فرمان صوتی باید اجازه میکروفون بدهید.")
+            }
         }
     }
 
     override fun onDestroy() {
+        recognizer?.cancel()
         recognizer?.destroy()
+        recognizer = null
+        tts?.stop()
         tts?.shutdown()
+        tts = null
         super.onDestroy()
     }
 }
