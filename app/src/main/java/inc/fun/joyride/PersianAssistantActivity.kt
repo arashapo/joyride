@@ -193,7 +193,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     val name = when {
                         q.startsWith("باز کن") -> q.removePrefix("باز کن").trim()
                         q.startsWith("اجرا کن") -> q.removePrefix("اجرا کن").trim()
-                        else -> q.removeSuffix("اجرا کن").removeSuffix("باز کن")
+                        else -> q.removeSuffix("اجرا کن").removeSuffix("باز کن").trim()
                             .removeSuffix("را").removePrefix("برنامه").trim()
                     }
                     if (name.isBlank()) {
