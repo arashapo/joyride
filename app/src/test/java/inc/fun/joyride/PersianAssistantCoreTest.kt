@@ -509,6 +509,12 @@ class PersianAssistantCoreTest {
         assertEquals(PersianCommandUnderstanding.Target.SETTINGS, result.target)
         assertEquals(PersianCommandUnderstanding.Operation.OPEN, result.operation)
         assertTrue(PersianCommandUnderstanding.isCompatibleAction(result))
+
+        val explained = PersianCommandUnderstanding.understand(
+            "وارد تنظیمات گوشی شو تا گزینه‌ها رو بررسی کنم"
+        )
+        assertEquals(PersianCommandUnderstanding.Target.SETTINGS, explained.target)
+        assertEquals(PersianCommandUnderstanding.Operation.OPEN, explained.operation)
     }
 
     @Test fun understandsAtLeastTwentyLongNaturalPersianCommands() {
