@@ -122,13 +122,13 @@ object PersianIntentEngine {
 
     fun extractSearchQuery(normalizedText: String): String {
         val text = canonicalize(normalizedText)
-        val markerRegex = Regex("""(?<!\\S)(?:جستجو(?:\\s+کن)?|جست\\s+و\\s+جو(?:\\s+کن)?|سرچ(?:\\s+کن)?|گوگل(?:\\s+کن)?|پیدا\\s+کن|بگرد)(?!\\S)""")
+        val markerRegex = Regex("""(?<!\\S)(?:جستجو(?:\s+کن)?|جست\s+و\s+جو(?:\s+کن)?|سرچ(?:\s+کن)?|گوگل(?:\s+کن)?|پیدا\s+کن|بگرد)(?!\\S)""")
         val marker = markerRegex.find(text) ?: return ""
         val before = text.substring(0, marker.range.first).trim()
         val after = text.substring(marker.range.last + 1).trim()
         var query = if (after.isNotBlank()) after else before
-        query = query.replace(Regex("""^(?:درباره|در مورد|برای|تو اینترنت|در اینترنت|توی اینترنت)\\s+"""), "")
-        query = query.replace(Regex("""\\s+(?:درباره|در مورد|برای|تو اینترنت|در اینترنت|توی اینترنت)$"""), "")
+        query = query.replace(Regex("""^(?:درباره|در مورد|برای|تو اینترنت|در اینترنت|توی اینترنت)\s+"""), "")
+        query = query.replace(Regex("""\s+(?:درباره|در مورد|برای|تو اینترنت|در اینترنت|توی اینترنت)$"""), "")
         return query.trim()
     }
 
