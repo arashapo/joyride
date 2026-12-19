@@ -20,6 +20,15 @@ class PersianAssistantCoreTest {
         assertEquals("آب و هوا", PersianIntentEngine.extractSearchQuery("درباره آب و هوا جستجو کن"))
     }
 
+    @Test fun plansOnlySupportedMultiStepCommands() {
+        assertEquals(
+            listOf("باز کن دوربین", "بلوتوث را باز کن"),
+            AssistantCommandPlanner.createPlan("باز کن دوربین و بعد بلوتوث را باز کن")
+        )
+        assertEquals(null, AssistantCommandPlanner.createPlan("وای فای را خاموش نکن و بعد بلوتوث"))
+        assertEquals(null, AssistantCommandPlanner.createPlan("کار ناشناخته و بعد بلوتوث"))
+    }
+
     @Test fun recognizesAppLaunchRequests() {
         assertTrue(PersianIntentEngine.isAppLaunchRequest("باز کن دوربین"))
         assertTrue(PersianIntentEngine.isAppLaunchRequest("دوربین را اجرا کن"))
