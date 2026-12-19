@@ -164,7 +164,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 q.contains("باتری") || q.contains("ذخیره انرژی") ->
                     openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, "تنظیمات باتری باز شد")
                 q.contains("هات اسپات") || q.contains("نقطه اتصال") ->
-                    openSettings(Settings.ACTION_TETHER_SETTINGS, "تنظیمات نقطه اتصال باز شد")
+                    openSettings(Settings.ACTION_WIRELESS_SETTINGS, "تنظیمات شبکه باز شد؛ بخش نقطه اتصال را انتخاب کنید")
                 q.contains("زبان گوشی") || q.contains("زبان دستگاه") ->
                     openSettings(Settings.ACTION_LOCALE_SETTINGS, "تنظیمات زبان باز شد")
                 q.contains("تاریخ") || q.contains("ساعت گوشی") ->
