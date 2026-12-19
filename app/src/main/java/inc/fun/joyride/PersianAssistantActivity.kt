@@ -34,6 +34,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var listen: Button
     private lateinit var modelButton: Button
     private lateinit var planButton: Button
+    private lateinit var bubbleButton: Button
     private var plannedSteps: List<String> = emptyList()
     private var plannedStepIndex = 0
     private lateinit var localModel: LocalModelAssistant
@@ -70,7 +71,11 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun isBubbleEnabled(): Boolean =
+        getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", true)
+
     private fun startOrRequestFloatingBubble() {
+        if (!isBubbleEnabled()) return
         if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
             if (!overlayPermissionPrompted) {
                 overlayPermissionPrompted = true
@@ -89,7 +94,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onResume() {
         super.onResume()
-        if (android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
+        if (isBubbleEnabled() && (android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))) {
             val serviceIntent = Intent(this, AssistantBubbleService::class.java)
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
         }
@@ -137,6 +142,24 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(title)
         root.addView(status)
         root.addView(listen)
+        bubbleButton = Button(this).apply {
+            text = if (isBubbleEnabled()) "خاموش کردن گوی شناور" else "فعال کردن گوی شناور"
+            setOnClickListener {
+                val enabled = !isBubbleEnabled()
+                getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE)
+                    .edit().putBoolean("enabled", enabled).apply()
+                if (enabled) {
+                    bubbleButton.text = "خاموش کردن گوی شناور"
+                    startOrRequestFloatingBubble()
+                    status.text = "درخواست فعال‌سازی گوی شناور ثبت شد."
+                } else {
+                    stopService(Intent(this@PersianAssistantActivity, AssistantBubbleService::class.java))
+                    bubbleButton.text = "فعال کردن گوی شناور"
+                    status.text = "گوی شناور خاموش شد؛ دستیار از داخل برنامه در دسترس است."
+                }
+            }
+        }
+        root.addView(bubbleButton)
         modelButton = Button(this).apply {
             text = "🧠 انتخاب مدل هوش مصنوعی آفلاین"
             setOnClickListener {
