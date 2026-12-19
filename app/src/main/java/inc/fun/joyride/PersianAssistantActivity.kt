@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.View
@@ -36,6 +37,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var planButton: Button
     private lateinit var bubbleButton: Button
     private lateinit var preferenceMemoryButton: Button
+    private lateinit var conversationModeButton: Button
+    private var continuousConversationEnabled = false
+    private var activityVisible = false
     private var plannedSteps: List<String> = emptyList()
     private var plannedStepIndex = 0
     private lateinit var localModel: LocalModelAssistant
@@ -95,6 +99,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onResume() {
         super.onResume()
+        activityVisible = true
+        if (continuousConversationEnabled && recognizer != null) {
+            window.decorView.post { if (continuousConversationEnabled) startListening() }
+        }
         if (isBubbleEnabled() && (android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))) {
             val serviceIntent = Intent(this, AssistantBubbleService::class.java)
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
@@ -143,6 +151,25 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(title)
         root.addView(status)
         root.addView(listen)
+        conversationModeButton = Button(this).apply {
+            text = "شروع گفتگوی صوتی پیوسته"
+            setOnClickListener {
+                continuousConversationEnabled = !continuousConversationEnabled
+                text = if (continuousConversationEnabled) {
+                    "توقف گفتگوی صوتی پیوسته"
+                } else {
+                    "شروع گفتگوی صوتی پیوسته"
+                }
+                if (continuousConversationEnabled) {
+                    status.text = "گفتگوی پیوسته فعال است؛ برای توقف، همین دکمه را بزنید."
+                    startListening()
+                } else {
+                    recognizer?.cancel()
+                    status.text = "گفتگوی پیوسته متوقف شد."
+                }
+            }
+        }
+        root.addView(conversationModeButton)
         bubbleButton = Button(this).apply {
             text = if (isBubbleEnabled()) "خاموش کردن گوی شناور" else "فعال کردن گوی شناور"
             setOnClickListener {
@@ -249,6 +276,17 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         if (offlinePersianVoice != null) {
             tts?.voice = offlinePersianVoice
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onError(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) {
+                    if (continuousConversationEnabled && activityVisible) {
+                        window.decorView.post {
+                            if (continuousConversationEnabled && activityVisible) startListening()
+                        }
+                    }
+                }
+            })
         } else {
             tts?.shutdown()
             tts = null
@@ -480,7 +518,17 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                         localModel.interpretCommand(raw) { modelResult ->
                             when (modelResult?.kind) {
                                 PersianCommandUnderstanding.Kind.ACTION ->
-                                    execute(raw, modelResult, recordUser = false)
+                                    AlertDialog.Builder(this)
+                                        .setTitle("تأیید برداشت دستیار")
+                                        .setMessage(
+                                            "برداشت من این است: ${modelResult.target?.canonical ?: "فرمان"}، " +
+                                                "${modelResult.operation.name}. آیا همین منظور شماست؟"
+                                        )
+                                        .setNegativeButton("لغو", null)
+                                        .setPositiveButton("تأیید") { _, _ ->
+                                            execute(raw, modelResult, recordUser = false)
+                                        }
+                                        .show()
                                 PersianCommandUnderstanding.Kind.QUESTION -> askLocalModel(raw)
                                 PersianCommandUnderstanding.Kind.AMBIGUOUS ->
                                     say("مدل هم چند برداشت ممکن تشخیص داد؛ لطفاً منظورتان را دقیق‌تر بگویید.")
@@ -623,7 +671,14 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    override fun onPause() {
+        activityVisible = false
+        recognizer?.cancel()
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        continuousConversationEnabled = false
         recognizer?.cancel()
         recognizer?.destroy()
         recognizer = null
