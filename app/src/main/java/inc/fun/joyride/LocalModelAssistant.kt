@@ -25,8 +25,15 @@ class LocalModelAssistant(private val context: Context) {
     private var closed = false
     private val maxModelBytes = 500_000_000L
 
+    companion object {
+        // Activity recreation can create a second assistant instance while an
+        // earlier import is still running. Serialize access to the shared files.
+        private val modelStorageLock = Any()
+    }
+
     fun loadExisting(onState: (String) -> Unit) {
         worker.execute {
+            synchronized(modelStorageLock) {
             val modelFile = File(context.filesDir, "assistant-model.litertlm")
             val temporaryFile = File(context.filesDir, "assistant-model.litertlm.tmp")
             val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
@@ -52,11 +59,13 @@ class LocalModelAssistant(private val context: Context) {
             } else {
                 initializeModel(modelFile, onState)
             }
+            }
         }
     }
 
     fun loadFromUri(uri: Uri, onState: (String) -> Unit) {
         worker.execute {
+            synchronized(modelStorageLock) {
             try {
                 val modelFile = File(context.filesDir, "assistant-model.litertlm")
                 val temporaryFile = File(context.filesDir, "assistant-model.litertlm.tmp")
@@ -88,6 +97,7 @@ class LocalModelAssistant(private val context: Context) {
                 installCandidateModel(temporaryFile, modelFile, onState)
             } catch (error: Exception) {
                 main.post { onState("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
+            }
             }
         }
     }
