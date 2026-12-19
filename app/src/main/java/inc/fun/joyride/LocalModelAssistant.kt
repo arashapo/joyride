@@ -201,9 +201,18 @@ class LocalModelAssistant(private val context: Context) {
                             obj.optString("operation", "UNSPECIFIED").uppercase()
                         )
                     }.getOrDefault(PersianCommandUnderstanding.Operation.UNSPECIFIED)
+                    val candidate = PersianCommandUnderstanding.Result(
+                        kind = kind,
+                        target = target,
+                        operation = operation,
+                        normalizedCommand = target?.canonical ?: PersianCommandUnderstanding.understand(userText).normalizedCommand,
+                        confidence = confidence
+                    )
                     when (kind) {
                         PersianCommandUnderstanding.Kind.ACTION -> {
-                            if (target == null || confidence < 0.82f) return@runCatching null
+                            if (confidence < 0.82f ||
+                                !PersianCommandUnderstanding.isCompatibleAction(candidate)
+                            ) return@runCatching null
                         }
                         PersianCommandUnderstanding.Kind.QUESTION,
                         PersianCommandUnderstanding.Kind.AMBIGUOUS,
@@ -212,13 +221,7 @@ class LocalModelAssistant(private val context: Context) {
                         }
                         else -> return@runCatching null
                     }
-                    PersianCommandUnderstanding.Result(
-                        kind = kind,
-                        target = target,
-                        operation = operation,
-                        normalizedCommand = target?.canonical ?: PersianCommandUnderstanding.understand(userText).normalizedCommand,
-                        confidence = confidence
-                    )
+                    candidate
                 } finally {
                     runCatching { classifier.close() }
                 }
