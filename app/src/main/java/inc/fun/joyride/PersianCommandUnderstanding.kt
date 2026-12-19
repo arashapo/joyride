@@ -79,7 +79,7 @@ object PersianCommandUnderstanding {
         val target = result.target ?: return false
         return when (target) {
             Target.VOLUME -> result.operation in setOf(
-                Operation.INCREASE, Operation.DECREASE, Operation.OPEN, Operation.UNSPECIFIED
+                Operation.INCREASE, Operation.DECREASE, Operation.SET, Operation.OPEN, Operation.UNSPECIFIED
             )
             // The app can explain how to use the in-call UI, but cannot route call audio itself.
             Target.SPEAKERPHONE -> false
