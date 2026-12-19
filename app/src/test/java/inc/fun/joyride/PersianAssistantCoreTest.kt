@@ -15,6 +15,17 @@ class PersianAssistantCoreTest {
         assertFalse(PersianIntentEngine.isExplicitlyNegated("وای فای را خاموش کن"))
     }
 
+    @Test fun recognizesInformationRequestsWithoutOpeningDeviceSettings() {
+        assertTrue(PersianIntentEngine.isInformationRequest("بلوتوث چیست؟"))
+        assertTrue(PersianIntentEngine.isInformationRequest("تفاوت وای فای و بلوتوث را توضیح بده"))
+        assertFalse(PersianIntentEngine.isInformationRequest("بلوتوث را روشن کن"))
+    }
+
+    @Test fun detectsMultipleDeviceTargetsBeforeExecutingOne() {
+        assertTrue(PersianIntentEngine.hasMultipleActionTargets("وای فای و بلوتوث را روشن کن"))
+        assertFalse(PersianIntentEngine.hasMultipleActionTargets("وای فای را روشن کن"))
+    }
+
     @Test fun extractsSearchQueryFromBothWordOrders() {
         assertEquals("آب و هوا", PersianIntentEngine.extractSearchQuery("جستجو درباره آب و هوا"))
         assertEquals("آب و هوا", PersianIntentEngine.extractSearchQuery("درباره آب و هوا جستجو کن"))
