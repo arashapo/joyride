@@ -11,16 +11,27 @@ object PersianCommandParameters {
         "سی" to 30, "چهل" to 40, "پنجاه" to 50, "شصت" to 60
     )
 
-    private fun numberValue(value: String): Long? =
-        value.toLongOrNull() ?: numbers[value]?.toLong()
+    private fun numberValue(value: String): Long? {
+        value.toLongOrNull()?.let { return it }
+        numbers[value]?.toLong()?.let { return it }
+        val parts = value.split(" و ")
+        if (parts.size != 2) return null
+        val tens = numbers[parts[0]] ?: return null
+        val units = numbers[parts[1]] ?: return null
+        if (tens !in 20..90 || tens % 10 != 0 || units !in 1..9) return null
+        return (tens + units).toLong()
+    }
 
     /** Parses a spoken alarm clock time; the caller must resolve AM/PM when needed. */
     fun parseAlarmTime(input: String): Pair<Int, Int>? {
         val text = PersianTextNormalizer.normalize(input)
         val numberWords = numbers.keys.sortedByDescending { it.length }
             .joinToString("|") { Regex.escape(it) }
+        val unitWords = listOf("یک", "اول", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه")
+            .joinToString("|") { Regex.escape(it) }
+        val spokenNumber = "(?:(?:$numberWords)(?:\\s+و\\s+(?:$unitWords))?)"
         val pattern = Regex(
-            """(?<![\p{L}\d])(?:ساعت\s*)?(\d{1,2}|$numberWords)(?::(\d{1,2}))?(?![\p{L}\d])"""
+            """(?<![\p{L}\d])(?:ساعت\s*)?(\d{1,2}|$spokenNumber)(?::(\d{1,2}))?(?![\p{L}\d])"""
         )
         val match = pattern.find(text) ?: return null
         val hour = numberValue(match.groupValues[1])?.toInt() ?: return null

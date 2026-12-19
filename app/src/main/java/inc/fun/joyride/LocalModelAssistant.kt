@@ -30,6 +30,10 @@ class LocalModelAssistant(private val context: Context) {
             val modelFile = File(context.filesDir, "assistant-model.litertlm")
             if (!modelFile.isFile || modelFile.length() == 0L) {
                 main.post { onState("برای فعال‌کردن هوش مصنوعی محلی، فایل مدل را انتخاب کنید.") }
+            } else if (modelFile.length() > maxModelBytes) {
+                main.post {
+                    onState("مدل ذخیره‌شده بیش از سقف ۵۰۰ مگابایت است؛ برای استفاده، یک مدل سازگار کوچک‌تر وارد کنید. فایل قبلی حذف نشده است.")
+                }
             } else {
                 initializeModel(modelFile, onState)
             }
