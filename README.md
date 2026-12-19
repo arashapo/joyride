@@ -8,7 +8,7 @@ A Persian-first, local Android voice assistant.
 - Offline Persian text-to-speech only. No network voice fallback.
 - Local Persian phrase matching and command routing.
 - Opens Android settings (including Wi-Fi and mobile-data settings), camera, clock, installed music apps, local audio picker, maps, web search, installed apps, dialer, messaging composer, calendar, contacts, document picker and timer setup. Calls and messages are never sent automatically; the user reviews and confirms them in the target app.
-- Media volume increase/decrease and explicit percentage setting; direct brightness changes only after the user grants Android's special Modify System Settings permission.
+- Media volume increase/decrease and explicit percentage setting; screen brightness can be increased/decreased or set to a percentage after the user grants Android's special Modify System Settings permission.
 - The floating assistant orb is enabled by default on first launch and requests Android overlay permission. Tapping it opens the assistant and starts a voice request. The user can disable it in the app.
 - Explicitly sequenced multi-step commands can be split into up to four supported steps. Each step requires a separate user tap before it runs.
 - The microphone permission is requested only when the user starts voice input (or taps the explicitly enabled orb). The microphone is not kept open in the background. Android restricts background microphone access; this is not an always-listening wake-word engine.
