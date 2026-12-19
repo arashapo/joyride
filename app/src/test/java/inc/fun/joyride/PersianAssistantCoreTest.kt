@@ -594,7 +594,8 @@ class PersianAssistantCoreTest {
             Triple(PersianCommandUnderstanding.Target.BLUETOOTH, PersianCommandUnderstanding.Operation.DISABLE, "بلوتوث"),
             Triple(PersianCommandUnderstanding.Target.AIRPLANE, PersianCommandUnderstanding.Operation.ENABLE, "حالت پرواز"),
             Triple(PersianCommandUnderstanding.Target.LOCATION, PersianCommandUnderstanding.Operation.DISABLE, "موقعیت مکانی"),
-            Triple(PersianCommandUnderstanding.Target.HOTSPOT, PersianCommandUnderstanding.Operation.ENABLE, "نقطه اتصال")
+            Triple(PersianCommandUnderstanding.Target.HOTSPOT, PersianCommandUnderstanding.Operation.ENABLE, "نقطه اتصال"),
+            Triple(PersianCommandUnderstanding.Target.MOBILE_DATA, PersianCommandUnderstanding.Operation.DISABLE, "داده همراه")
         )
         cases.forEach { (target, operation, option) ->
             val message = PersianCommandUnderstanding.settingsActionMessage(target, operation)
