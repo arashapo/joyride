@@ -15,8 +15,26 @@ object PersianTranscriptSelector {
         data class Ranked(val text: String, val signature: String, val score: Int)
         val ranked = candidates.map { candidate ->
             val parsed = PersianCommandUnderstanding.understand(candidate)
+            val actionParameter = when (parsed.target) {
+                PersianCommandUnderstanding.Target.VOLUME,
+                PersianCommandUnderstanding.Target.BRIGHTNESS ->
+                    PersianCommandParameters.parseVolumePercent(candidate)
+                        ?.toString() ?: PersianIntentEngine.canonicalize(candidate)
+                PersianCommandUnderstanding.Target.ALARM -> {
+                    val time = PersianCommandParameters.parseAlarmTime(candidate)
+                    if (time == null) PersianIntentEngine.canonicalize(candidate) else {
+                        val hour = PersianCommandParameters.resolveAlarmHour(time.first, candidate)
+                        "${hour ?: "ambiguous"}:${time.second}"
+                    }
+                }
+                PersianCommandUnderstanding.Target.TIMER ->
+                    PersianCommandParameters.parseTimerSeconds(candidate)
+                        ?.toString() ?: PersianIntentEngine.canonicalize(candidate)
+                else -> ""
+            }
             val signature = when (parsed.kind) {
-                PersianCommandUnderstanding.Kind.ACTION -> "ACTION:${parsed.target}:${parsed.operation}"
+                PersianCommandUnderstanding.Kind.ACTION ->
+                    "ACTION:${parsed.target}:${parsed.operation}:$actionParameter"
                 PersianCommandUnderstanding.Kind.QUESTION -> "QUESTION"
                 PersianCommandUnderstanding.Kind.NEGATED -> "NEGATED"
                 PersianCommandUnderstanding.Kind.AMBIGUOUS -> "AMBIGUOUS"
