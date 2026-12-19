@@ -1,0 +1,213 @@
+package inc.`fun`.joyride
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.os.Bundle
+import android.provider.AlarmClock
+import android.provider.Settings
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import java.util.Locale
+
+/**
+ * Offline intent router. Speech recognition is supplied by Android's installed
+ * recognition service; intent matching and command execution remain on-device.
+ */
+class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
+    private var recognizer: SpeechRecognizer? = null
+    private var tts: TextToSpeech? = null
+    private lateinit var status: TextView
+    private lateinit var transcript: TextView
+    private lateinit var listen: Button
+    private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        tts = TextToSpeech(this, this)
+        buildUi()
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
+        } else prepareRecognizer()
+    }
+
+    private fun buildUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(28, 48, 28, 28)
+            setBackgroundColor(0xFF101827.toInt())
+        }
+        val title = TextView(this).apply {
+            text = "همراه فارسی"
+            textSize = 30f
+            setTextColor(0xFFFFFFFF.toInt())
+            gravity = Gravity.CENTER
+        }
+        status = TextView(this).apply {
+            text = "دستیار محلی آماده است"
+            textSize = 16f
+            setTextColor(0xFF9CC7FF.toInt())
+            gravity = Gravity.CENTER
+            setPadding(0, 18, 0, 24)
+        }
+        listen = Button(this).apply {
+            text = "🎙 شروع فرمان صوتی"
+            textSize = 18f
+            setOnClickListener { startListening() }
+        }
+        transcript = TextView(this).apply {
+            text = "فرمان‌های فارسی را بگویید یا از دکمه استفاده کنید."
+            textSize = 17f
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(8, 24, 8, 24)
+        }
+        val help = TextView(this).apply {
+            text = "نمونه: وای‌فای، بلوتوث، تنظیمات، دوربین، ساعت، آهنگ، جستجوی اینترنت، صدای بیشتر، باز کردن نقشه"
+            textSize = 14f
+            setTextColor(0xFFB8C4D8.toInt())
+            setPadding(8, 16, 8, 16)
+        }
+        root.addView(title)
+        root.addView(status)
+        root.addView(listen)
+        root.addView(transcript)
+        root.addView(help)
+        setContentView(ScrollView(this).apply { addView(root) })
+    }
+
+    override fun onInit(result: Int) {
+        if (result == TextToSpeech.SUCCESS) tts?.language = Locale("fa", "IR")
+    }
+
+    private fun prepareRecognizer() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            status.text = "سرویس تشخیص گفتار اندروید نصب یا فعال نیست."
+            return
+        }
+        recognizer = if (android.os.Build.VERSION.SDK_INT >= 31 &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+        } else SpeechRecognizer.createSpeechRecognizer(this)
+        recognizer?.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { status.text = "گوش می‌دهم…" }
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { status.text = "در حال بررسی فرمان…" }
+            override fun onError(error: Int) { status.text = "گفتار دریافت نشد؛ دوباره تلاش کنید." }
+            override fun onResults(results: Bundle?) {
+                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                transcript.text = "فرمان: $phrase"
+                execute(phrase)
+            }
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+    }
+
+    private fun startListening() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
+            return
+        }
+        if (recognizer == null) prepareRecognizer()
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        }
+        runCatching { recognizer?.startListening(intent) }
+            .onFailure { status.text = "شروع تشخیص گفتار ممکن نشد." }
+    }
+
+    private fun say(message: String) {
+        status.text = message
+        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "assistant_reply")
+    }
+
+    private fun execute(raw: String) {
+        val q = raw.lowercase(Locale.ROOT).replace("ي", "ی").replace("ك", "ک")
+            .replace("‌", " ").trim()
+        try {
+            when {
+                q.contains("وای فای") || q.contains("وایفای") || q.contains("wifi") ->
+                    openSettings(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, "تنظیمات اینترنت باز شد")
+                q.contains("بلوتوث") ->
+                    openSettings(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, "پنل اتصال باز شد؛ بلوتوث را انتخاب کنید")
+                q.contains("تنظیمات صدا") || q.contains("صدا") && q.contains("تنظیم") ->
+                    openSettings(Settings.Panel.ACTION_VOLUME, "تنظیمات صدا باز شد")
+                q.contains("روشنایی") || q.contains("نور صفحه") ->
+                    openSettings(Settings.Panel.ACTION_BRIGHTNESS, "تنظیم روشنایی باز شد")
+                q.contains("تنظیمات") -> { startActivity(Intent(Settings.ACTION_SETTINGS)); say("تنظیمات باز شد") }
+                q.contains("دوربین") || q.contains("عکس بگیر") -> launch(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد")
+                q.contains("آلارم") || q.contains("زنگ بیدارباش") -> launch(Intent(AlarmClock.ACTION_SHOW_ALARMS), "ساعت باز شد")
+                q.contains("آهنگ") || q.contains("موسیقی") || q.contains("موزیک") ->
+                    launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), "برنامه موسیقی باز شد")
+                q.contains("نقشه") || q.contains("مسیر") -> launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=")), "نقشه باز شد")
+                q.contains("جستجو") || q.contains("سرچ") || q.contains("گوگل") -> {
+                    val term = q.substringAfter("جستجو", q.substringAfter("سرچ", "")).trim()
+                    val url = "https://www.google.com/search?q=" + java.net.URLEncoder.encode(term.ifBlank { raw }, "UTF-8")
+                    launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)), "جستجوی اینترنت باز شد")
+                }
+                q.contains("صدای بیشتر") || q.contains("صدا رو زیاد") ->
+                    { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); say("صدای رسانه افزایش یافت") }
+                q.contains("صدای کمتر") || q.contains("صدا رو کم") ->
+                    { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); say("صدای رسانه کاهش یافت") }
+                q.startsWith("باز کن") || q.startsWith("اجرا کن") -> {
+                    val name = q.removePrefix("باز کن").removePrefix("اجرا کن").trim()
+                    val pm = packageManager
+                    val match = pm.getInstalledApplications(PackageManager.GET_META_DATA).firstOrNull {
+                        pm.getApplicationLabel(it).toString().lowercase(Locale.ROOT).contains(name)
+                    }
+                    val intent = match?.let { pm.getLaunchIntentForPackage(it.packageName) }
+                    if (intent != null) launch(intent, "برنامه اجرا شد") else say("برنامه موردنظر پیدا نشد")
+                }
+                else -> say("این فرمان هنوز پشتیبانی نمی‌شود. از نمونه فرمان‌ها استفاده کنید.")
+            }
+        } catch (_: Exception) {
+            say("اجرای فرمان ممکن نشد؛ ممکن است اندروید برای آن اجازه بخواهد.")
+        }
+    }
+
+    private fun openSettings(action: String, message: String) {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            startActivity(Intent(action))
+            say(message)
+        } else {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+            say("تنظیمات باز شد")
+        }
+    }
+
+    private fun launch(intent: Intent, message: String) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (intent.resolveActivity(packageManager) != null) {
+            startActivity(intent)
+            say(message)
+        } else say("برنامه مناسب روی گوشی پیدا نشد.")
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 41 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) prepareRecognizer()
+        else if (requestCode == 41) say("برای فرمان صوتی باید اجازه میکروفون بدهید.")
+    }
+
+    override fun onDestroy() {
+        recognizer?.destroy()
+        tts?.shutdown()
+        super.onDestroy()
+    }
+}
