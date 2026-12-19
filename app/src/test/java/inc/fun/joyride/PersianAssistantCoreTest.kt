@@ -218,6 +218,8 @@ class PersianAssistantCoreTest {
     @Test fun recognizesAppLaunchRequests() {
         assertTrue(PersianIntentEngine.isAppLaunchRequest("باز کن دوربین"))
         assertTrue(PersianIntentEngine.isAppLaunchRequest("دوربین را اجرا کن"))
+        assertTrue(PersianIntentEngine.isAppLaunchRequest("تلگرام رو بیار بالا"))
+        assertTrue(PersianIntentEngine.isAppLaunchRequest("برو تو تلگرام"))
         assertFalse(PersianIntentEngine.isAppLaunchRequest("دوربین"))
     }
 }
