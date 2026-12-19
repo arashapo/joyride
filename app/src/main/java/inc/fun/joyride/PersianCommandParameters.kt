@@ -23,6 +23,9 @@ object PersianCommandParameters {
         return (tens + units).toLong()
     }
 
+    private fun hasPeriod(text: String, period: String): Boolean =
+        PersianIntentEngine.containsPhrase(text, period)
+
     /** Parses a spoken alarm clock time; the caller must resolve AM/PM when needed. */
     fun parseAlarmTime(input: String): Pair<Int, Int>? {
         val text = PersianTextNormalizer.normalize(input)
@@ -57,16 +60,16 @@ object PersianCommandParameters {
     fun resolveAlarmHour(hour: Int, input: String): Int? {
         if (hour !in 0..23) return null
         val text = PersianTextNormalizer.normalize(input)
-        val isMorning = PersianIntentEngine.containsPhrase(text, "صبح")
-        val isNight = PersianIntentEngine.containsPhrase(text, "شب")
-        val isAfternoon = PersianIntentEngine.containsPhrase(text, "عصر")
-        val isNoon = PersianIntentEngine.containsPhrase(text, "ظهر")
-        if (hour in 1..12 && !isMorning && !isNight && !isAfternoon && !isNoon) {
-            return null
-        }
+        val isMorning = PersianCommandParameters.hasPeriod(text, "صبح")
+        val isNight = PersianCommandParameters.hasPeriod(text, "شب")
+        val isAfternoon = PersianCommandParameters.hasPeriod(text, "عصر")
+        val isNoon = PersianCommandParameters.hasPeriod(text, "ظهر")
+        val periodCount = listOf(isMorning, isNight, isAfternoon, isNoon).count { it }
+        if (periodCount > 1) return null
+        if (hour in 1..12 && periodCount == 0) return null
         return when {
             hour == 12 && (isMorning || isNight) -> 0
-            hour in 1..11 && (isAfternoon || isNoon) -> hour + 12
+            hour in 1..11 && (isNight || isAfternoon || isNoon) -> hour + 12
             else -> hour
         }
     }
