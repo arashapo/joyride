@@ -411,4 +411,21 @@ class PersianAssistantCoreTest {
         assertEquals(PersianCommandUnderstanding.Target.WIFI, wifi.target)
     }
 
+
+    @Test fun understandsInCallSpeakerphoneCommandsInNaturalPersian() {
+        val cases = listOf(
+            "بلندگو رو فعال کن" to PersianCommandUnderstanding.Operation.ENABLE,
+            "تماس رو بذار روی اسپیکر" to PersianCommandUnderstanding.Operation.ENABLE,
+            "صدا رو از بلندگو پخش کن" to PersianCommandUnderstanding.Operation.ENABLE,
+            "بلندگو رو خاموش کن" to PersianCommandUnderstanding.Operation.DISABLE
+        )
+        cases.forEach { (phrase, operation) ->
+            val result = PersianCommandUnderstanding.understand(phrase)
+            assertEquals(phrase, PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertEquals(phrase, PersianCommandUnderstanding.Target.SPEAKERPHONE, result.target)
+            assertEquals(phrase, operation, result.operation)
+            assertTrue(phrase, PersianCommandUnderstanding.isCompatibleAction(result))
+        }
+    }
+
 }
