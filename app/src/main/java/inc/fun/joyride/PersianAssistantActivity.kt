@@ -145,7 +145,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 q.contains("وای فای") || q.contains("وایفای") || q.contains("wifi") ->
                     openSettings(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, "تنظیمات اینترنت باز شد")
                 q.contains("بلوتوث") ->
-                    openSettings(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, "پنل اتصال باز شد؛ بلوتوث را انتخاب کنید")
+                    launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "تنظیمات بلوتوث باز شد")
                 q.contains("تنظیمات صدا") || q.contains("صدا") && q.contains("تنظیم") ->
                     openSettings(Settings.Panel.ACTION_VOLUME, "تنظیمات صدا باز شد")
                 q.contains("روشنایی") || q.contains("نور صفحه") ->
@@ -157,7 +157,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), "برنامه موسیقی باز شد")
                 q.contains("نقشه") || q.contains("مسیر") -> launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=")), "نقشه باز شد")
                 q.contains("جستجو") || q.contains("سرچ") || q.contains("گوگل") -> {
-                    val term = q.substringAfter("جستجو", q.substringAfter("سرچ", "")).trim()
+                    val term = q.replaceFirst(Regex(".*?(جستجو|سرچ|گوگل)\\s*(درباره\\s*)?"), "").trim()
                     val url = "https://www.google.com/search?q=" + java.net.URLEncoder.encode(term.ifBlank { raw }, "UTF-8")
                     launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)), "جستجوی اینترنت باز شد")
                 }
