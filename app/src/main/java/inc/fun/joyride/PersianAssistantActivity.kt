@@ -462,6 +462,45 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                             else -> openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تنظیمات نمایشگر باز شد")
                         }
                     }
+                understanding.target == PersianCommandUnderstanding.Target.PHONE ||
+                    PersianIntentEngine.matchesAny(command, "تماس") ||
+                    PersianIntentEngine.matchesAny(command, "شماره گیر") -> {
+                    val number = Regex("""\\+?\\d[\\d -]{4,}\\d""").find(command)?.value?.replace(" ", "")
+                    val dialIntent = Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:${number.orEmpty()}"))
+                    launch(dialIntent, if (number.isNullOrBlank()) "شماره‌گیر باز شد؛ تماس را خودتان تأیید کنید." else "شماره‌گیر با شماره واردشده باز شد؛ تماس را خودتان تأیید کنید.")
+                }
+                understanding.target == PersianCommandUnderstanding.Target.MESSAGES ||
+                    PersianIntentEngine.matchesAny(command, "پیامک") ||
+                    PersianIntentEngine.matchesAny(command, "اس ام اس") ->
+                    launch(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")), "برنامه پیامک باز شد؛ پیام را خودتان بررسی و ارسال کنید.")
+                understanding.target == PersianCommandUnderstanding.Target.CALENDAR ||
+                    PersianIntentEngine.matchesAny(command, "تقویم") ->
+                    launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "تقویم باز شد.")
+                understanding.target == PersianCommandUnderstanding.Target.CONTACTS ||
+                    PersianIntentEngine.matchesAny(command, "مخاطبین") ->
+                    launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS), "مخاطبین باز شد.")
+                understanding.target == PersianCommandUnderstanding.Target.FILES ||
+                    PersianIntentEngine.matchesAny(command, "مدیریت فایل") -> {
+                    val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }
+                    launch(picker, "انتخاب‌گر فایل باز شد.")
+                }
+                understanding.target == PersianCommandUnderstanding.Target.TIMER ||
+                    PersianIntentEngine.matchesAny(command, "تایمر") -> {
+                    val amount = Regex("""\\d+""").find(command)?.value?.toIntOrNull()
+                    if (amount == null || amount <= 0) {
+                        say("مدت تایمر را همراه با عدد بگویید؛ مثلاً تایمر ۵ دقیقه.")
+                    } else {
+                        val multiplier = if (PersianIntentEngine.matchesAny(command, "ثانیه")) 1 else 60
+                        val seconds = (amount * multiplier).coerceAtMost(86400)
+                        val timerIntent = Intent(AlarmClock.ACTION_SET_TIMER)
+                            .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
+                            .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                        launch(timerIntent, "صفحه تنظیم تایمر باز شد؛ زمان را تأیید کنید.")
+                    }
+                }
                 PersianIntentEngine.matchesAny(command, "تنظیمات") -> { startActivity(Intent(Settings.ACTION_SETTINGS)); say("تنظیمات باز شد") }
                 PersianIntentEngine.matchesAny(command, "دوربین") || PersianIntentEngine.matchesAny(command, "عکس بگیر") -> launch(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد")
                 PersianIntentEngine.matchesAny(command, "آلارم") || PersianIntentEngine.matchesAny(command, "زنگ بیدارباش") -> launch(Intent(AlarmClock.ACTION_SHOW_ALARMS), "ساعت باز شد")
