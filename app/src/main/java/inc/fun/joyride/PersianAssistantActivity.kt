@@ -702,20 +702,20 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 PersianIntentEngine.matchesAny(command, "صدای کمتر") || PersianIntentEngine.matchesAny(command, "صدا رو کم") ->
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); say("صدای رسانه کاهش یافت") }
                 PersianIntentEngine.isAppLaunchRequest(command) -> {
-                    val name = when {
-                        command.startsWith("باز کن ") -> command.removePrefix("باز کن ").trim()
-                        command.startsWith("اجرا کن ") -> command.removePrefix("اجرا کن ").trim()
-                        command.startsWith("برو تو ") -> command.removePrefix("برو تو ").trim()
-                        command.startsWith("برو داخل ") -> command.removePrefix("برو داخل ").trim()
-                        command.startsWith("برنامه ") -> command.removePrefix("برنامه ").trim()
-                            .removeSuffix(" اجرا کن").removeSuffix(" باز کن")
-                            .removeSuffix(" بازش کن").removeSuffix(" بیار بالا")
-                            .removeSuffix(" راه بنداز").trim()
-                        else -> listOf("اجرا کن", "باز کن", "بازش کن", "بیار بالا", "راه بنداز")
-                            .firstOrNull { command.endsWith(" $it") }
-                            ?.let { command.removeSuffix(" $it").trim() }
-                            ?: command
-                    }.removeSuffix(" را").removeSuffix(" رو").trim()
+                    var name = command
+                    listOf("لطفاً ", "لطفا ", "می شود ", "میشه ", "می توانی ", "میتوانی ")
+                        .firstOrNull { name.startsWith(it) }
+                        ?.let { name = name.removePrefix(it) }
+                    listOf(
+                        "اجراش کنی", "اجرا کنی", "بازش کنی", "باز کنی",
+                        "اجرا کن", "بازش کن", "باز کن", "بیار بالا",
+                        "راهش بنداز", "راه بنداز"
+                    ).firstOrNull { name.endsWith(" $it") }
+                        ?.let { name = name.removeSuffix(" $it") }
+                    name = name.replace(Regex("\\s+(?:را|رو)\\s+"), " ")
+                        .replace(Regex("\\s+(?:برام|برای من)\\s+"), " ")
+                        .removePrefix("برنامه ")
+                        .trim()
                     if (name.isBlank()) {
                         say("نام برنامه را هم بگویید.")
                         return
