@@ -88,8 +88,10 @@ class AssistantBubbleService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.END
-            x = prefs.getInt("x", 18)
+            val metrics = resources.displayMetrics
+            x = prefs.getInt("x", 18).coerceIn(0, (metrics.widthPixels - size).coerceAtLeast(0))
             y = prefs.getInt("y", (34 * resources.displayMetrics.density).toInt())
+                .coerceIn(0, (metrics.heightPixels - size).coerceAtLeast(0))
         }
         var downX = 0f
         var downY = 0f
@@ -106,7 +108,7 @@ class AssistantBubbleService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
-                    if (kotlin.math.abs(dx) > 8f || kotlin.math.abs(dy) > 8f) dragged = true
+                    if (kotlin.math.abs(dx) > 8f * resources.displayMetrics.density || kotlin.math.abs(dy) > 8f * resources.displayMetrics.density) dragged = true
                     if (dragged) {
                         val metrics = resources.displayMetrics
                         params.x = (startX - dx.toInt()).coerceIn(0, metrics.widthPixels - size)
