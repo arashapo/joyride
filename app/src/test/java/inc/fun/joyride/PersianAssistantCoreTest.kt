@@ -278,4 +278,45 @@ class PersianAssistantCoreTest {
         assertTrue(PersianIntentEngine.isAppLaunchRequest("برو تو تلگرام"))
         assertFalse(PersianIntentEngine.isAppLaunchRequest("دوربین"))
     }
+
+    @Test fun recognizesAdditionalColloquialWifiRequests() {
+        val off = PersianCommandUnderstanding.understand("نت رو قطع کن")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, off.kind)
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, off.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, off.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(off))
+
+        val on = PersianCommandUnderstanding.understand("اینترنت بی سیم رو وصل کن")
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, on.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, on.operation)
+    }
+
+    @Test fun rejectsModelLikeActionsWithIncompatiblePhoneAndMessageOperations() {
+        assertFalse(PersianCommandUnderstanding.isCompatibleAction(
+            PersianCommandUnderstanding.Result(
+                PersianCommandUnderstanding.Kind.ACTION,
+                PersianCommandUnderstanding.Target.PHONE,
+                PersianCommandUnderstanding.Operation.DISABLE
+            )
+        ))
+        assertFalse(PersianCommandUnderstanding.isCompatibleAction(
+            PersianCommandUnderstanding.Result(
+                PersianCommandUnderstanding.Kind.ACTION,
+                PersianCommandUnderstanding.Target.MESSAGES,
+                PersianCommandUnderstanding.Operation.ENABLE
+            )
+        ))
+    }
+
+    @Test fun keepsPhoneAndSmsTargetsDistinctForColloquialRequests() {
+        assertEquals(
+            PersianCommandUnderstanding.Target.PHONE,
+            PersianCommandUnderstanding.understand("به مادرم زنگ بزن").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.MESSAGES,
+            PersianCommandUnderstanding.understand("به مادرم پیام بده").target
+        )
+    }
+
 }
