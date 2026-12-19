@@ -39,8 +39,14 @@ object PersianCommandUnderstanding {
         val clarification: String? = null
     )
 
-    private val enablePhrases = listOf("روشن کن", "فعال کن", "وصل کن", "راه بنداز", "بزن روشن شه", "روشنش کن")
-    private val disablePhrases = listOf("خاموش کن", "غیرفعال کن", "قطع کن", "ببند", "از کار بنداز", "خاموشش کن")
+    private val enablePhrases = listOf(
+        "روشن کن", "روشن کنی", "فعال کن", "فعال کنی", "وصل کن", "وصل کنی",
+        "وصل شو", "متصل شو", "راه بنداز", "بزن روشن شه", "روشنش کن"
+    )
+    private val disablePhrases = listOf(
+        "خاموش کن", "خاموش کنی", "غیرفعال کن", "غیرفعال کنی", "قطع کن", "قطع کنی",
+        "ببند", "ببندی", "از کار بنداز", "خاموشش کن", "خاموشش کنی"
+    )
     private val increasePhrases = listOf("زیاد کن", "بیشتر کن", "ببر بالا", "بلندتر کن", "افزایش بده")
     private val decreasePhrases = listOf("کم کن", "کمتر کن", "بیار پایین", "آروم تر کن", "کاهش بده")
     private val openPhrases = listOf("باز کن", "بازش کن", "باز کنی", "بازش کنی", "اجرا کن", "نشون بده", "برو به")
