@@ -33,3 +33,10 @@ Requirements: JDK 21, Android SDK 36, Android Build Tools 36.0.0.
 APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 MIT License. Original Joyride project by fun.inc; this branch contains the standalone Persian assistant.
+
+
+## Optional on-device language model
+
+A compatible `.litertlm` language model can be imported from the assistant screen with **انتخاب مدل هوش مصنوعی آفلاین**. The model is copied to app-private storage and loaded locally with LiteRT-LM on the CPU. It is not bundled in the APK and is not downloaded automatically. After the first import, the app attempts to load the saved model on later launches. The model file may be hundreds of megabytes; the user chooses whether to provide it. No account, API key, subscription, or cloud inference is used.
+
+The local language model answers general questions and uses recent local conversation context. Android actions still use a conservative on-device command allowlist; model-generated text is never executed as a device command. A compatible model file is a separate user-provided requirement.
