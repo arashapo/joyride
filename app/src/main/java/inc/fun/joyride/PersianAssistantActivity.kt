@@ -713,8 +713,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     ).firstOrNull { name.endsWith(" $it") }
                         ?.let { name = name.removeSuffix(" $it") }
                     name = name.replace(Regex("\\s+(?:را|رو)\\s+"), " ")
-                        .replace(Regex("\\s+(?:برام|برای من)\\s+"), " ")
+                        .replace(Regex("\\s+(?:برام|برای من)(?=\\s|$)"), "")
                         .removePrefix("برنامه ")
+                        .trim()
                         .removeSuffix(" را")
                         .removeSuffix(" رو")
                         .trim()
