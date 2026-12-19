@@ -585,6 +585,28 @@ class PersianAssistantCoreTest {
         }
     }
 
+    @Test fun settingsFeedbackNeverClaimsProtectedTogglesWereChanged() {
+        val cases = listOf(
+            Triple(PersianCommandUnderstanding.Target.WIFI, PersianCommandUnderstanding.Operation.ENABLE, "وای فای"),
+            Triple(PersianCommandUnderstanding.Target.BLUETOOTH, PersianCommandUnderstanding.Operation.DISABLE, "بلوتوث"),
+            Triple(PersianCommandUnderstanding.Target.AIRPLANE, PersianCommandUnderstanding.Operation.ENABLE, "حالت پرواز"),
+            Triple(PersianCommandUnderstanding.Target.LOCATION, PersianCommandUnderstanding.Operation.DISABLE, "موقعیت مکانی"),
+            Triple(PersianCommandUnderstanding.Target.HOTSPOT, PersianCommandUnderstanding.Operation.ENABLE, "نقطه اتصال")
+        )
+        cases.forEach { (target, operation, option) ->
+            val message = PersianCommandUnderstanding.settingsActionMessage(target, operation)
+            assertTrue(message.contains("خودتان تغییر دهید"))
+            assertTrue(message.contains(option))
+        }
+        assertEquals(
+            "تنظیمات بلوتوث باز شد.",
+            PersianCommandUnderstanding.settingsActionMessage(
+                PersianCommandUnderstanding.Target.BLUETOOTH,
+                PersianCommandUnderstanding.Operation.OPEN
+            )
+        )
+    }
+
     @Test fun rejectsModelProposedSpeakerphoneAndUnsupportedOperations() {
         val speaker = PersianCommandUnderstanding.understand("تماس رو بذار روی بلندگو")
         assertEquals(PersianCommandUnderstanding.Target.SPEAKERPHONE, speaker.target)
