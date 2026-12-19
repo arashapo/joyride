@@ -31,6 +31,15 @@ object PersianCommandParameters {
         val unitWords = listOf("یک", "اول", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه")
             .joinToString("|") { Regex.escape(it) }
         val spokenNumber = "(?:(?:$numberWords)(?:\\s+و\\s+(?:$unitWords))?)"
+        val halfHourPattern = Regex(
+            """(?<![\p{L}\d])(?:ساعت\s*)?(\d{1,2}|$spokenNumber)\s+و\s+نیم(?![\p{L}\d])"""
+        )
+        val halfHourMatch = halfHourPattern.find(text)
+        if (halfHourMatch != null) {
+            val halfHour = numberValue(halfHourMatch.groupValues[1])?.toInt() ?: return null
+            if (halfHour !in 0..23) return null
+            return halfHour to 30
+        }
         val pattern = Regex(
             """(?<![\p{L}\d])(?:ساعت\s*)?(\d{1,2}|$spokenNumber)(?::(\d{1,2}))?(?![\p{L}\d])"""
         )
