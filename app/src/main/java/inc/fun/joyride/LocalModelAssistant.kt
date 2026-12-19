@@ -194,7 +194,6 @@ class LocalModelAssistant(private val context: Context) {
                 previousModelMoved = true
             }
             if (!temporaryFile.renameTo(modelFile)) {
-                if (previousModelMoved) backupFile.renameTo(modelFile)
                 error("ذخیره مدل جدید در مسیر نهایی انجام نشد.")
             }
 
