@@ -174,7 +174,7 @@ class LocalModelAssistant(private val context: Context) {
                             "You are a Persian intent classifier, not an agent. " +
                                 "Never execute, suggest, or invent device actions. " +
                                 "Return one JSON object only. Allowed kind values: ACTION, QUESTION, AMBIGUOUS, NEGATED, UNKNOWN. " +
-                                "Allowed target values: WIFI, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, BRIGHTNESS, CAMERA, MUSIC, MAPS, ALARM, SETTINGS. " +
+                                "Allowed target values: WIFI, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, BRIGHTNESS, CAMERA, MUSIC, MAPS, ALARM, PHONE, MESSAGES, CALENDAR, CONTACTS, FILES, TIMER, SETTINGS. " +
                                 "Allowed operation values: ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, ASK, UNSPECIFIED. " +
                                 "For ACTION, choose only one allowed target and operation. If multiple targets, use AMBIGUOUS. " +
                             "APPS means opening installed-app management only; never use APPS to launch a named app. " +
