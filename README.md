@@ -10,6 +10,7 @@ A Persian-first, local Android voice assistant.
 - Opens Android settings, camera, clock, installed music apps, local audio picker, maps, web search and installed apps.
 - Media volume controls; direct brightness changes only after the user grants Android's special Modify System Settings permission.
 - A small floating assistant orb can stay above other apps after the user grants Android's overlay permission. Tapping it opens the assistant and starts a voice request.
+- Explicitly sequenced multi-step commands can be split into up to four supported steps. Each step requires a separate user tap before it runs.
 - The microphone is not kept open in the background. Android restricts background microphone access; the orb is a tap-to-talk shortcut, not an always-listening wake-word engine.
 
 ## Sign-in and privacy
