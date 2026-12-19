@@ -477,7 +477,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 understanding.target == PersianCommandUnderstanding.Target.MESSAGES ||
                     PersianIntentEngine.matchesAny(command, "پیامک") ||
                     PersianIntentEngine.matchesAny(command, "اس ام اس") ->
-                    launch(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")), "برنامه پیامک باز شد؛ پیام را خودتان بررسی و ارسال کنید.")
+                    val recipient = Regex("""\+?\d[\d -]{4,}\d""").find(command)?.value?.replace(" ", "").orEmpty()
+                    launch(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:$recipient")), "برنامه پیامک باز شد؛ متن و گیرنده را خودتان بررسی و ارسال کنید.")
                 understanding.target == PersianCommandUnderstanding.Target.CALENDAR ||
                     PersianIntentEngine.matchesAny(command, "تقویم") ->
                     launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "تقویم باز شد.")
@@ -522,7 +523,38 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 PersianIntentEngine.matchesAny(command, "تنظیمات") -> { startActivity(Intent(Settings.ACTION_SETTINGS)); say("تنظیمات باز شد") }
                 PersianIntentEngine.matchesAny(command, "دوربین") || PersianIntentEngine.matchesAny(command, "عکس بگیر") -> launch(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد")
-                PersianIntentEngine.matchesAny(command, "آلارم") || PersianIntentEngine.matchesAny(command, "زنگ بیدارباش") -> launch(Intent(AlarmClock.ACTION_SHOW_ALARMS), "ساعت باز شد")
+                understanding.target == PersianCommandUnderstanding.Target.ALARM ||
+                    PersianIntentEngine.matchesAny(command, "آلارم") ||
+                    PersianIntentEngine.matchesAny(command, "زنگ بیدارباش") -> {
+                    if (understanding.operation == PersianCommandUnderstanding.Operation.SET) {
+                        val time = Regex("""ساعت\s*(\d{1,2})(?::(\d{2}))?""").find(command)
+                        val hour = time?.groupValues?.getOrNull(1)?.toIntOrNull()
+                        val minute = time?.groupValues?.getOrNull(2)?.takeIf { it.isNotBlank() }?.toIntOrNull() ?: 0
+                        val hasDayPeriod = PersianIntentEngine.matchesAny(command, "صبح") ||
+                            PersianIntentEngine.matchesAny(command, "شب") ||
+                            PersianIntentEngine.matchesAny(command, "عصر") ||
+                            PersianIntentEngine.matchesAny(command, "ظهر")
+                        if (hour == null || hour !in 0..23 || minute !in 0..59) {
+                            say("زمان آلارم را واضح بگویید؛ مثلاً آلارم ساعت ۷:۳۰ صبح.")
+                        } else if (hour in 1..12 && !hasDayPeriod) {
+                            say("منظورتان ساعت $hour صبح است یا شب؟")
+                        } else {
+                            val finalHour = when {
+                                hour == 12 && PersianIntentEngine.matchesAny(command, "شب") -> 0
+                                hour in 1..11 && (PersianIntentEngine.matchesAny(command, "شب") ||
+                                    PersianIntentEngine.matchesAny(command, "عصر")) -> hour + 12
+                                else -> hour
+                            }
+                            val alarmIntent = Intent(AlarmClock.ACTION_SET_ALARM)
+                                .putExtra(AlarmClock.EXTRA_HOUR, finalHour)
+                                .putExtra(AlarmClock.EXTRA_MINUTES, minute)
+                                .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                            launch(alarmIntent, "صفحه تنظیم آلارم باز شد؛ زمان را تأیید کنید.")
+                        }
+                    } else {
+                        launch(Intent(AlarmClock.ACTION_SHOW_ALARMS), "فهرست آلارم‌ها باز شد.")
+                    }
+                }
                 PersianIntentEngine.matchesAny(command, "پخش آهنگ") || PersianIntentEngine.matchesAny(command, "آهنگ پخش کن") || PersianIntentEngine.matchesAny(command, "یک آهنگ بگذار") ->
                     chooseAudio()
                 PersianIntentEngine.matchesAny(command, "آهنگ") || PersianIntentEngine.matchesAny(command, "موسیقی") || PersianIntentEngine.matchesAny(command, "موزیک") ->
