@@ -210,6 +210,14 @@ class PersianAssistantCoreTest {
             listOf("باز کن دوربین", "تقویم رو باز کن"),
             AssistantCommandPlanner.createPlan("باز کن دوربین بعد از اون تقویم رو باز کن")
         )
+        assertEquals(
+            listOf("دوربین رو باز کن", "بلوتوث رو روشن کن"),
+            AssistantCommandPlanner.createPlan("اول دوربین رو باز کن، بعدش بلوتوث رو روشن کن")
+        )
+        assertEquals(
+            listOf("تقویم رو باز کن", "تنظیمات رو باز کن"),
+            AssistantCommandPlanner.createPlan("در ابتدا تقویم رو باز کن؛ سپس تنظیمات رو باز کن")
+        )
         assertEquals(null, AssistantCommandPlanner.createPlan("دوربین و بلوتوث را روشن کن"))
         assertEquals(null, AssistantCommandPlanner.createPlan("بلوتوث بعدش دوربین"))
     }
