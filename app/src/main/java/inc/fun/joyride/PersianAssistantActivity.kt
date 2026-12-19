@@ -170,6 +170,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 q.contains("تنظیمات") -> { startActivity(Intent(Settings.ACTION_SETTINGS)); say("تنظیمات باز شد") }
                 q.contains("دوربین") || q.contains("عکس بگیر") -> launch(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد")
                 q.contains("آلارم") || q.contains("زنگ بیدارباش") -> launch(Intent(AlarmClock.ACTION_SHOW_ALARMS), "ساعت باز شد")
+                q.contains("پخش آهنگ") || q.contains("آهنگ پخش کن") || q.contains("یک آهنگ بگذار") ->
+                    chooseAudio()
                 q.contains("آهنگ") || q.contains("موسیقی") || q.contains("موزیک") ->
                     launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), "برنامه موسیقی باز شد")
                 q.contains("نقشه") || q.contains("مسیر") -> launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=")), "نقشه باز شد")
@@ -200,6 +202,31 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         } catch (_: Exception) {
             say("اجرای فرمان ممکن نشد؛ ممکن است اندروید برای آن اجازه بخواهد.")
         }
+    }
+
+    private fun chooseAudio() {
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+        }
+        runCatching { startActivityForResult(picker, 42) }
+            .onFailure { say("انتخاب فایل صوتی ممکن نشد.") }
+    }
+
+    @Deprecated("Handled for compatibility with the document picker result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 42) return
+        val uri = if (resultCode == RESULT_OK) data?.data else null
+        if (uri == null) {
+            say("فایلی انتخاب نشد.")
+            return
+        }
+        launch(
+            Intent(Intent.ACTION_VIEW).setDataAndType(uri, "audio/*")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+            "در حال بازکردن آهنگ"
+        )
     }
 
     private fun openSettings(action: String, message: String) {
