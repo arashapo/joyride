@@ -57,8 +57,8 @@ object PersianCommandParameters {
     fun parseTimerSeconds(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
         if (text.isBlank()) return null
-        val numberPattern = "(\\d+|نیم|صفر|یک|اول|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود|صد)"
-        val durationPattern = Regex(numberPattern + "\\s*(ساعت|دقیقه|ثانیه)")
+        val numberAtom = "(?:\\d+|نیم|صفر|یک|اول|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود|صد)"
+        val durationPattern = Regex("($numberAtom(?:\\\\s+و\\\\s+$numberAtom)?)\\\\s*(ساعت|دقیقه|ثانیه)")
         var total = 0L
         var found = false
         durationPattern.findAll(text).forEach { match ->
