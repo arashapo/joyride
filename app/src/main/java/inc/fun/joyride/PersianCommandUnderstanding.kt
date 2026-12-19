@@ -21,7 +21,8 @@ object PersianCommandUnderstanding {
         ACCESSIBILITY("دسترسی پذیری", listOf("دسترسی پذیری", "دسترسی‌پذیری")),
         APPS("مدیریت برنامه", listOf("برنامه های نصب", "مدیریت برنامه", "اپلیکیشن ها")),
         PRIVACY("حریم خصوصی", listOf("حریم خصوصی", "پرایوسی")),
-        VOLUME("صدا", listOf("صدای بیشتر", "صدای کمتر", "صدا", "ولوم", "بلندی صدا", "صدای گوشی", "صدای رسانه", "صداشو", "صداتو")),\n        SPEAKERPHONE("بلندگوی تماس", listOf("بلندگو", "بلندگوی تماس", "اسپیکر تماس", "اسپیکر", "حالت بلندگو", "روی بلندگو", "بلندگوی گوشی", "speakerphone")),
+        VOLUME("صدا", listOf("صدای بیشتر", "صدای کمتر", "صدا", "ولوم", "بلندی صدا", "صدای گوشی", "صدای رسانه", "صداشو", "صداتو")),
+        SPEAKERPHONE("بلندگوی تماس", listOf("بلندگو", "بلندگوی تماس", "اسپیکر تماس", "اسپیکر", "حالت بلندگو", "روی بلندگو", "بلندگوی گوشی", "speakerphone")),
         BRIGHTNESS("روشنایی", listOf("روشنایی", "نور صفحه", "نور نمایشگر")),
         CAMERA("دوربین", listOf("دوربین", "کمرا", "camera")),
         MUSIC("موسیقی", listOf("آهنگ", "موسیقی", "موزیک", "ترانه")),
@@ -72,7 +73,8 @@ object PersianCommandUnderstanding {
             Target.VOLUME -> result.operation in setOf(
                 Operation.INCREASE, Operation.DECREASE, Operation.OPEN, Operation.UNSPECIFIED
             )
-            Target.SPEAKERPHONE -> result.operation in setOf(Operation.ENABLE, Operation.DISABLE, Operation.UNSPECIFIED)\n            Target.BRIGHTNESS -> result.operation in setOf(
+            Target.SPEAKERPHONE -> result.operation in setOf(Operation.ENABLE, Operation.DISABLE, Operation.UNSPECIFIED)
+            Target.BRIGHTNESS -> result.operation in setOf(
                 Operation.INCREASE, Operation.DECREASE, Operation.OPEN, Operation.UNSPECIFIED
             )
             Target.ALARM -> result.operation in setOf(
