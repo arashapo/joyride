@@ -687,7 +687,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                             PersianCommandParameters.resolveAlarmHour(it, command)
                         }
                         if (hour == null || finalHour == null || minute !in 0..59) {
-                            if (hour in 1..12 && finalHour == null) {
+                            if (hour != null && hour in 1..12 && finalHour == null) {
                                 say("منظورتان ساعت $hour صبح است، ظهر است یا شب؟")
                             } else {
                                 say("زمان آلارم را واضح بگویید؛ مثلاً آلارم ساعت ۷:۳۰ صبح.")
