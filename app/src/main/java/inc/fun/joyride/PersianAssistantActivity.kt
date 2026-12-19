@@ -2,6 +2,7 @@ package inc.`fun`.joyride
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.net.Uri
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -148,6 +149,25 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         root.addView(modelButton)
+        val clearMemoryButton = Button(this).apply {
+            text = "پاک کردن حافظه گفتگو"
+            setOnClickListener {
+                AlertDialog.Builder(this@PersianAssistantActivity)
+                    .setTitle("پاک کردن حافظه گفتگو")
+                    .setMessage("فقط تاریخچه محلی گفتگو پاک می‌شود؛ فایل مدل و تنظیمات برنامه باقی می‌مانند.")
+                    .setNegativeButton("انصراف", null)
+                    .setPositiveButton("پاک کن") { _, _ ->
+                        conversationMemory.clear()
+                        plannedSteps = emptyList()
+                        plannedStepIndex = 0
+                        planButton.visibility = View.GONE
+                        transcript.text = "تاریخچه گفتگو پاک شد."
+                        status.text = "حافظه گفتگو پاک شد."
+                    }
+                    .show()
+            }
+        }
+        root.addView(clearMemoryButton)
         planButton = Button(this).apply {
             text = "تأیید اجرای مرحله بعد"
             visibility = View.GONE
