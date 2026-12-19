@@ -33,16 +33,33 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var listen: Button
     private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
     private var overlayPermissionPrompted = false
+    private var pendingAutoListen = false
+    private lateinit var conversationMemory: ConversationMemory
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
+        conversationMemory = ConversationMemory(this)
+        pendingAutoListen = intent.getBooleanExtra("AUTO_LISTEN", false)
         buildUi()
         startOrRequestFloatingBubble()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
         } else prepareRecognizer()
-        if (intent.getBooleanExtra("AUTO_LISTEN", false)) window.decorView.post { startListening() }
+        if (pendingAutoListen && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            window.decorView.post { startListening() }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("AUTO_LISTEN", false)) {
+            pendingAutoListen = true
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                window.decorView.post { startListening() }
+            } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
+        }
     }
 
     private fun startOrRequestFloatingBubble() {
@@ -164,6 +181,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         if (recognizer == null) prepareRecognizer()
+        if (recognizer == null) { say("تشخیص گفتار آفلاین روی گوشی آماده نیست."); return }
+        pendingAutoListen = false
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
@@ -176,12 +195,20 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun say(message: String) {
         status.text = message
+        if (::conversationMemory.isInitialized) conversationMemory.add("assistant", message)
         tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "assistant_reply")
     }
 
     private fun execute(raw: String) {
-        val q = raw.lowercase(Locale.ROOT).replace("ي", "ی").replace("ك", "ک")
-            .replace("‌", " ").trim()
+        val q = PersianTextNormalizer.normalize(raw)
+        if (q.isBlank()) { say("صدایی دریافت نکردم؛ دوباره بگویید."); return }
+        conversationMemory.add("user", raw)
+        if (PersianIntentEngine.isExplicitlyNegated(q)) {
+            val reply = "درخواست شما شامل منع انجام این کار است؛ هیچ تغییری اعمال نکردم."
+            conversationMemory.add("assistant", reply)
+            say(reply)
+            return
+        }
         try {
             when {
                 q.contains("وای فای") || q.contains("وایفای") || q.contains("wifi") ->
@@ -331,8 +358,13 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 41 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) prepareRecognizer()
-        else if (requestCode == 41) say("برای فرمان صوتی باید اجازه میکروفون بدهید.")
+        if (requestCode == 41 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            prepareRecognizer()
+            if (pendingAutoListen) window.decorView.post { startListening() }
+        } else if (requestCode == 41) {
+            pendingAutoListen = false
+            say("برای فرمان صوتی باید اجازه میکروفون بدهید.")
+        }
     }
 
     override fun onDestroy() {
