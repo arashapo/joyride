@@ -224,17 +224,31 @@ class LocalModelAssistant(private val context: Context) {
                 runCatching { it.conversation.close() }
                 runCatching { it.engine.close() }
             }
-            // Keep a failed candidate separate and restore the previous model.
-            if (candidateInstalled && modelFile.exists()) {
-                if (failedFile.exists()) failedFile.delete()
-                modelFile.renameTo(failedFile)
-            }
-            if (backupFile.exists() && !modelFile.exists()) {
-                backupFile.renameTo(modelFile)
+            // Restore the old model only through checked file operations. Never
+            // report recovery as successful if a stale failed-file blocks the move.
+            val restoredPrevious = if (backupFile.isFile) {
+                LocalModelFileRecovery.restoreBackupAfterLoadFailure(
+                    modelFile, backupFile, failedFile
+                )
+            } else {
+                if (candidateInstalled && modelFile.exists()) {
+                    if (failedFile.exists() && !failedFile.delete()) {
+                        false
+                    } else {
+                        modelFile.renameTo(failedFile)
+                    }
+                } else {
+                    true
+                }
             }
             if (temporaryFile.exists()) temporaryFile.delete()
             main.post {
-                onState("مدل جدید بارگذاری نشد؛ نسخه قبلی حفظ یا بازیابی شد. ${error.message ?: "خطای ناشناخته"}")
+                val recoveryMessage = if (restoredPrevious) {
+                    "نسخه قبلی بازیابی شد."
+                } else {
+                    "بازیابی خودکار کامل نشد؛ فایل پشتیبان و فایل‌های باقی‌مانده حذف نشده‌اند."
+                }
+                onState("مدل جدید بارگذاری نشد؛ $recoveryMessage ${error.message ?: "خطای ناشناخته"}")
             }
         }
     }
