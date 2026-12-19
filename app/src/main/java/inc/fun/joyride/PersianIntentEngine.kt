@@ -123,7 +123,8 @@ object PersianIntentEngine {
     fun extractSearchQuery(normalizedText: String): String {
         val text = canonicalize(normalizedText)
         val markers = listOf("جستجو کن", "جستجو", "جست و جو", "سرچ کن", "سرچ", "گوگل کن", "پیدا کن", "بگرد")
-        val marker = markers.firstOrNull { text.contains(" $it ") } ?: return ""
+        val paddedText = " $text "
+        val marker = markers.firstOrNull { paddedText.contains(" $it ") } ?: return ""
         val markerIndex = text.indexOf(marker)
         val before = text.substring(0, markerIndex).trim()
         val after = text.substring(markerIndex + marker.length).trim()
@@ -157,14 +158,15 @@ object PersianIntentEngine {
 
     /** Only copies text after an explicit message-body marker; never guesses what to send. */
     fun extractExplicitMessageBody(input: String): String {
-        val text = canonicalize(input)
-        val markers = listOf("متن پیام", "متن پیامک", "با متن", "پیام بده", "پیامک بده", "متن")
+        // Preserve the user's exact message text; do not canonicalize the body.
+        val raw = input.trim()
+        val markers = listOf("متن پیامک", "متن پیام", "پیامک بده", "پیام بده", "با متن", "متن")
         val marker = markers.mapNotNull { candidate ->
-            text.indexOf(candidate).takeIf { it >= 0 }?.let { it to candidate }
+            raw.indexOf(candidate).takeIf { it >= 0 }?.let { it to candidate }
         }.minByOrNull { it.first }?.second ?: return ""
-        val markerIndex = text.indexOf(marker)
-        return text.substring(markerIndex + marker.length)
-            .replace(Regex("^[\\s:،؛-]+"), "")
+        val markerIndex = raw.indexOf(marker)
+        return raw.substring(markerIndex + marker.length)
+            .replace(Regex("^[\\s:،؛,.-]+"), "")
             .trim()
     }
 
