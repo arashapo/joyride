@@ -7,7 +7,7 @@ A Persian-first, local Android voice assistant.
 - Persian speech recognition through Android's on-device recognition API only. No online recognition fallback.
 - Offline Persian text-to-speech only. No network voice fallback.
 - Local Persian phrase matching and command routing.
-- Opens Android settings, camera, clock, installed music apps, local audio picker, maps, web search and installed apps.
+- Opens Android settings, camera, clock, installed music apps, local audio picker, maps, web search, installed apps, dialer, messaging composer, calendar, contacts, document picker and timer setup. Calls and messages are never sent automatically; the user reviews and confirms them in the target app.
 - Media volume controls; direct brightness changes only after the user grants Android's special Modify System Settings permission.
 - A small floating assistant orb can stay above other apps after the user grants Android's overlay permission. Tapping it opens the assistant and starts a voice request. The user can disable or re-enable this shortcut from the assistant screen.
 - Explicitly sequenced multi-step commands can be split into up to four supported steps. Each step requires a separate user tap before it runs.
@@ -52,7 +52,7 @@ The floating shortcut is enabled by default for the existing tap-to-talk flow, b
 
 ## Persian language understanding
 
-Voice transcripts pass through Persian text normalization and a structured intent layer before the Android action router. The intent layer extracts a supported target (for example Wi-Fi, Bluetooth, location, brightness, volume, camera, music, maps or alarms), an operation (enable/disable/open/increase/decrease), and a request kind (action/question/search/negation/ambiguity). It recognizes common colloquial forms such as «نت رو قطع کن», «اینترنت بی‌سیم رو وصل کن», and polite requests such as «میشه ... رو خاموش کنی؟».
+Voice transcripts pass through Persian text normalization and a structured intent layer before the Android action router. The intent layer extracts a supported target (for example Wi-Fi, Bluetooth, location, brightness, volume, camera, music, maps, alarms, phone, messages, calendar, contacts, files or timers), an operation (enable/disable/open/increase/decrease), and a request kind (action/question/search/negation/ambiguity). It recognizes common colloquial forms such as «نت رو قطع کن», «اینترنت بی‌سیم رو وصل کن», and polite requests such as «میشه ... رو خاموش کنی؟».
 
 If deterministic understanding cannot classify a sentence, an optional installed LiteRT-LM model may act as a **semantic classifier only**. Its JSON response is parsed into strict enums and a confidence threshold; unknown targets, low-confidence results, and arbitrary model-generated commands are rejected. The model cannot supply Android intents, package names, URLs, code, or executable instructions. Every accepted intent still goes through the app's fixed allowlisted Android handlers.
 
