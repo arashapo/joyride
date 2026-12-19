@@ -1,0 +1,94 @@
+package inc.`fun`.joyride
+
+/**
+ * Converts varied Persian wording into a small, typed intent before any
+ * device action is considered. It never executes actions and never trusts
+ * model-generated text.
+ */
+object PersianCommandUnderstanding {
+    enum class Kind { ACTION, QUESTION, SEARCH, APP_LAUNCH, NEGATED, AMBIGUOUS, UNKNOWN }
+    enum class Operation { ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, ASK, UNSPECIFIED }
+
+    enum class Target(val canonical: String, val phrases: List<String>) {
+        WIFI("وای فای", listOf("وای فای", "وایفای", "wifi", "wi fi", "وایرلس", "اینترنت بی سیم", "شبکه بی سیم", "نت")),
+        BLUETOOTH("بلوتوث", listOf("بلوتوث", "bluetooth")),
+        AIRPLANE("حالت پرواز", listOf("حالت پرواز", "پرواز")),
+        LOCATION("موقعیت مکانی", listOf("موقعیت مکانی", "لوکیشن", "مکان گوشی", "جای من")),
+        BATTERY("باتری", listOf("باتری", "شارژ", "ذخیره انرژی")),
+        HOTSPOT("هات اسپات", listOf("هات اسپات", "نقطه اتصال", "اشتراک اینترنت")),
+        LANGUAGE("زبان گوشی", listOf("زبان گوشی", "زبان دستگاه")),
+        DATE_TIME("تاریخ", listOf("تاریخ", "ساعت گوشی")),
+        ACCESSIBILITY("دسترسی پذیری", listOf("دسترسی پذیری", "دسترسی‌پذیری")),
+        APPS("مدیریت برنامه", listOf("برنامه های نصب", "مدیریت برنامه", "اپلیکیشن ها")),
+        PRIVACY("حریم خصوصی", listOf("حریم خصوصی", "پرایوسی")),
+        VOLUME("صدا", listOf("صدای بیشتر", "صدای کمتر", "صدا", "ولوم", "بلندی صدا")),
+        BRIGHTNESS("روشنایی", listOf("روشنایی", "نور صفحه", "نور نمایشگر")),
+        CAMERA("دوربین", listOf("دوربین", "کمرا", "camera")),
+        MUSIC("موسیقی", listOf("آهنگ", "موسیقی", "موزیک", "ترانه")),
+        MAPS("نقشه", listOf("نقشه", "مسیریاب", "مپ", "گوگل مپس")),
+        ALARM("آلارم", listOf("آلارم", "زنگ بیدارباش", "زنگ هشدار", "ساعت زنگ دار")),
+        SETTINGS("تنظیمات", listOf("تنظیمات", "ستینگ", "settings"))
+    }
+
+    data class Result(
+        val kind: Kind,
+        val target: Target? = null,
+        val operation: Operation = Operation.UNSPECIFIED,
+        val normalizedCommand: String = "",
+        val confidence: Float = 0f,
+        val clarification: String? = null
+    )
+
+    private val enablePhrases = listOf("روشن کن", "فعال کن", "وصل کن", "راه بنداز", "بزن روشن شه", "روشنش کن")
+    private val disablePhrases = listOf("خاموش کن", "غیرفعال کن", "قطع کن", "ببند", "از کار بنداز", "خاموشش کن")
+    private val increasePhrases = listOf("زیاد کن", "بیشتر کن", "ببر بالا", "بلندتر کن", "افزایش بده")
+    private val decreasePhrases = listOf("کم کن", "کمتر کن", "بیار پایین", "آروم تر کن", "کاهش بده")
+    private val openPhrases = listOf("باز کن", "بازش کن", "اجرا کن", "نشون بده", "برو به")
+
+    fun understand(raw: String): Result {
+        val text = PersianIntentEngine.canonicalize(raw)
+        if (text.isBlank()) return Result(Kind.UNKNOWN)
+
+        if (PersianIntentEngine.isExplicitlyNegated(text)) {
+            return Result(Kind.NEGATED, normalizedCommand = text, clarification = "این جمله شامل منع انجام فرمان است.")
+        }
+        if (PersianIntentEngine.isInformationRequest(text)) {
+            return Result(Kind.QUESTION, normalizedCommand = text, confidence = 0.96f)
+        }
+        if (listOf("جستجو", "سرچ", "گوگل کن", "پیدا کن", "بگرد").any { PersianIntentEngine.containsPhrase(text, it) }) {
+            return Result(Kind.SEARCH, normalizedCommand = text, confidence = 0.92f)
+        }
+        if (PersianIntentEngine.isAppLaunchRequest(text)) {
+            return Result(Kind.APP_LAUNCH, normalizedCommand = text, confidence = 0.90f)
+        }
+
+        val matches = Target.entries.flatMap { target ->
+            target.phrases.filter { PersianIntentEngine.containsPhrase(text, it) }
+                .map { target to it }
+        }
+        val matchedTargets = matches.map { it.first }.distinct()
+        if (matchedTargets.size > 1) {
+            return Result(
+                Kind.AMBIGUOUS,
+                normalizedCommand = text,
+                clarification = "در جمله چند موضوع مختلف وجود دارد؛ منظورتان کدام‌یک است؟"
+            )
+        }
+        val target = matchedTargets.singleOrNull() ?: return Result(Kind.UNKNOWN, normalizedCommand = text)
+        val operation = when {
+            enablePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.ENABLE
+            disablePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.DISABLE
+            increasePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.INCREASE
+            decreasePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.DECREASE
+            openPhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.OPEN
+            else -> Operation.UNSPECIFIED
+        }
+        val matchedPhrase = matches.first { it.first == target }.second
+        val canonical = text.replace(matchedPhrase, target.canonical)
+        val confidence = when {
+            operation != Operation.UNSPECIFIED -> 0.94f
+            else -> 0.78f
+        }
+        return Result(Kind.ACTION, target, operation, canonical, confidence)
+    }
+}
