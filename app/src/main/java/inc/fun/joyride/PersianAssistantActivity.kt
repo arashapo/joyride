@@ -274,7 +274,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     if (enabled) {
                         "حافظه ترجیحات محلی فعال شد. فقط مواردی را که صریحاً می‌گویید به خاطر بسپارم ذخیره می‌کنم."
                     } else {
-                        "حافظه ترجیحات خاموش شد. اطلاعات ذخیره‌شده قبلی باقی می‌مانند تا خودتان پاکشان کنید."
+                        "حافظه ترجیحات خاموش شد؛ اطلاعات قبلی باقی می‌مانند اما تا فعال‌سازی دوباره در پاسخ‌ها استفاده نمی‌شوند. برای حذفشان از دکمه پاک‌کردن ترجیحات استفاده کنید."
                     }
                 )
             }
@@ -770,7 +770,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         val context = conversationMemory.recent().takeLast(8).joinToString("\n") { (role, message) ->
             (if (role == "user") "کاربر: " else "دستیار: ") + message
         }
-        val preferences = conversationMemory.savedPreferences()
+        // Disabled preference memory must not be injected into model context.
+        val preferences = if (conversationMemory.isPreferenceMemoryEnabled()) {
+            conversationMemory.savedPreferences()
+        } else emptyList()
         val preferenceContext = if (preferences.isEmpty()) "" else
             "\nترجیحات صریحاً ذخیره‌شده کاربر (فقط برای شخصی‌سازی پاسخ):\n" +
                 preferences.joinToString("\n") { "- $it" }
