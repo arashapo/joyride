@@ -428,4 +428,14 @@ class PersianAssistantCoreTest {
         }
     }
 
+
+    @Test fun exposesOfflinePersianCommandLibraryOnHelpRequests() {
+        assertTrue(PersianCommandLibrary.isHelpRequest("چه دستورهایی بلدی؟"))
+        assertTrue(PersianCommandLibrary.isHelpRequest("کمکم کن"))
+        assertFalse(PersianCommandLibrary.isHelpRequest("بلوتوث رو روشن کن"))
+        assertTrue(PersianCommandLibrary.helpText().contains("تماس و ارتباط"))
+        assertTrue(PersianCommandLibrary.helpText().contains("اتصال و شبکه"))
+        assertTrue(PersianCommandLibrary.categories().size >= 6)
+    }
+
 }
