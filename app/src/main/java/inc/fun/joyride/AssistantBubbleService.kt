@@ -28,14 +28,7 @@ class AssistantBubbleService : Service() {
             return
         }
         createNotificationChannel()
-        val openIntent = Intent(this, PersianAssistantActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            putExtra("AUTO_LISTEN", true)
-        }
-        val pending = PendingIntent.getActivity(
-            this, 1, openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val pending = createOpenAssistantPendingIntent()
         val notification = Notification.Builder(this, channelId)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("همراه فارسی فعال است")
@@ -50,6 +43,17 @@ class AssistantBubbleService : Service() {
             startForeground(71, notification)
         }
         showBubble(pending)
+    }
+
+    private fun createOpenAssistantPendingIntent(): PendingIntent {
+        val openIntent = Intent(this, PersianAssistantActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra("AUTO_LISTEN", true)
+        }
+        return PendingIntent.getActivity(
+            this, 1, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
     }
 
     private fun createNotificationChannel() {
@@ -151,6 +155,13 @@ class AssistantBubbleService : Service() {
         if (!enabled) {
             stopSelf(startId)
             return START_NOT_STICKY
+        }
+        // The service may have started before overlay permission was granted.
+        // Re-check on every start so returning from Settings can create the bubble.
+        if (bubble == null &&
+            (Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this))
+        ) {
+            showBubble(createOpenAssistantPendingIntent())
         }
         return START_STICKY
     }
