@@ -490,7 +490,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     PersianIntentEngine.matchesAny(command, "اس ام اس") ||
                     PersianIntentEngine.matchesAny(command, "پیام بده") -> {
                     val recipient = PersianIntentEngine.extractPhoneNumber(command)
-                    pendingSmsBody = PersianIntentEngine.extractExplicitMessageBody(command)
+                    pendingSmsBody = PersianIntentEngine.extractExplicitMessageBody(raw)
                     if (recipient.isNullOrBlank()) {
                         pickContactFor("sms")
                     } else {
