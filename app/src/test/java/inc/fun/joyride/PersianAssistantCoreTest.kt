@@ -6,6 +6,60 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PersianAssistantCoreTest {
+
+    @Test fun understandsColloquialWifiCommands() {
+        val result = PersianCommandUnderstanding.understand("نت رو قطع کن")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, result.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, result.operation)
+        assertTrue(result.normalizedCommand.contains("وای فای"))
+    }
+
+    @Test fun understandsWifiSynonymsAndInformalSpeech() {
+        val first = PersianCommandUnderstanding.understand("وایفای رو خاموشش کن")
+        val second = PersianCommandUnderstanding.understand("اینترنت بی سیم رو وصل کن")
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, first.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, first.operation)
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, second.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, second.operation)
+    }
+
+    @Test fun understandsVolumeAndBrightnessOperations() {
+        assertEquals(
+            PersianCommandUnderstanding.Operation.INCREASE,
+            PersianCommandUnderstanding.understand("ولوم رو ببر بالا").operation
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.BRIGHTNESS,
+            PersianCommandUnderstanding.understand("نور صفحه رو کم کن").target
+        )
+    }
+
+    @Test fun separatesQuestionsFromDeviceActions() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.QUESTION,
+            PersianCommandUnderstanding.understand("بلوتوث چیه؟").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.ACTION,
+            PersianCommandUnderstanding.understand("بلوتوث رو روشن کن").kind
+        )
+    }
+
+    @Test fun refusesAmbiguousMultiTargetCommands() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
+            PersianCommandUnderstanding.understand("وای فای و بلوتوث رو روشن کن").kind
+        )
+    }
+
+    @Test fun doesNotExecuteNegatedCommands() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.understand("وای فای رو خاموش نکن").kind
+        )
+    }
+
     @Test fun normalizesArabicLettersAndDigits() {
         assertEquals("کیفیت 123", PersianTextNormalizer.normalize("كیفيت ۱۲۳"))
     }
