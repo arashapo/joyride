@@ -7,7 +7,12 @@ import java.io.File
  * currently installed file has actually initialized successfully.
  */
 object LocalModelFileRecovery {
-    fun recover(modelFile: File, temporaryFile: File, backupFile: File): Boolean {
+    fun recover(
+        modelFile: File,
+        temporaryFile: File,
+        backupFile: File,
+        failedFile: File? = null
+    ): Boolean {
         val installedModelIsUsable = modelFile.isFile && modelFile.length() > 0L
         if (!installedModelIsUsable && backupFile.isFile && backupFile.length() > 0L) {
             if (modelFile.exists() && !modelFile.delete()) return false
@@ -16,9 +21,13 @@ object LocalModelFileRecovery {
         if (modelFile.isFile && modelFile.length() > 0L) {
             // Do not discard .bak yet: a non-empty model can still be corrupt.
             if (temporaryFile.exists() && !temporaryFile.delete()) return false
+            if (failedFile?.exists() == true && !failedFile.delete()) return false
             return true
         }
         if (temporaryFile.exists() && !temporaryFile.delete()) return false
+        if (failedFile?.exists() == true && modelFile.isFile && modelFile.length() > 0L &&
+            !failedFile.delete()
+        ) return false
         return true
     }
 
