@@ -55,6 +55,23 @@ object PersianIntentEngine {
         return (candidates + expanded).any { containsPhrase(input, it) }
     }
 
+
+    private val informationMarkers = listOf(
+        "چیست", "چیه", "یعنی چه", "یعنی چی", "توضیح بده", "توضیح بدهید",
+        "چه کاربردی", "چرا", "چطور", "چگونه", "فرقش", "تفاوت", "راهنمایی کن"
+    )
+
+    fun isInformationRequest(input: String): Boolean {
+        val text = canonicalize(input)
+        return informationMarkers.any { containsPhrase(text, it) }
+    }
+
+    fun matchedActionGroups(input: String): List<String> = synonymGroups.mapNotNull { group ->
+        group.firstOrNull { containsPhrase(input, it) }?.let { canonicalize(group.first()) }
+    }.distinct()
+
+    fun hasMultipleActionTargets(input: String): Boolean = matchedActionGroups(input).size > 1
+
     fun isExplicitlyNegated(normalizedText: String): Boolean {
         val text = canonicalize(normalizedText)
         return negations.any { containsPhrase(text, it) }
