@@ -41,3 +41,8 @@ MIT License. Original Joyride project by fun.inc; this branch contains the stand
 A compatible `.litertlm` language model can be imported from the assistant screen with **انتخاب مدل هوش مصنوعی آفلاین**. The model is copied to app-private storage and loaded locally with LiteRT-LM on the CPU. It is not bundled in the APK and is not downloaded automatically. After the first import, the app attempts to load the saved model on later launches. The model file may be hundreds of megabytes; the user chooses whether to provide it. No account, API key, subscription, or cloud inference is used.
 
 The local language model answers general questions and uses recent local conversation context. Android actions still use a conservative on-device command allowlist; model-generated text is never executed as a device command. A compatible model file is a separate user-provided requirement.
+
+
+## Conversation memory controls
+
+Recent conversation history is stored only in the app's private local preferences and is limited to 16 turns. The assistant screen includes a **پاک کردن حافظه گفتگو** action with a confirmation step. Clearing it removes the conversation history and any pending multi-step plan; it does not remove the separately imported local language model.
