@@ -168,20 +168,38 @@ class LocalModelAssistant(private val context: Context) {
      * Validate and initialize the new model before replacing the saved model.
      * A failed import keeps both the previous model file and loaded engine intact.
      */
+    /**
+     * Install the candidate at its final path before initializing it.
+     * LiteRT may access modelPath lazily, so initializing from the temporary
+     * filename and then renaming that file can leave the engine pointing at a
+     * path that no longer exists. The previous model remains in .bak until the
+     * candidate initialized successfully from its final installed path.
+     */
     private fun installCandidateModel(temporaryFile: File, modelFile: File, onState: (String) -> Unit) {
         var candidate: LoadedModel? = null
         val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
+        val failedFile = File(context.filesDir, "assistant-model.litertlm.failed")
+        var previousModelMoved = false
         try {
-            candidate = createCandidate(temporaryFile)
-            backupFile.delete()
-            val hadPreviousModel = modelFile.exists()
-            if (hadPreviousModel) {
+            // A leftover backup is only disposable after the currently active
+            // model has already loaded successfully in this process.
+            if (backupFile.exists()) {
+                check(conversation != null && backupFile.delete()) {
+                    "نسخه پشتیبان قبلی هنوز تعیین تکلیف نشده است؛ برای جلوگیری از حذف مدل سالم، واردکردن مدل جدید متوقف شد."
+                }
+            }
+
+            if (modelFile.exists()) {
                 check(modelFile.renameTo(backupFile)) { "پشتیبان‌گیری از مدل قبلی ممکن نشد." }
+                previousModelMoved = true
             }
             if (!temporaryFile.renameTo(modelFile)) {
-                if (hadPreviousModel) backupFile.renameTo(modelFile)
-                error("ذخیره مدل جدید انجام نشد.")
+                if (previousModelMoved) backupFile.renameTo(modelFile)
+                error("ذخیره مدل جدید در مسیر نهایی انجام نشد.")
             }
+
+            // Initialize from the final persistent path, not the temporary path.
+            candidate = createCandidate(modelFile)
 
             val oldConversation = conversation
             val oldEngine = engine
@@ -190,16 +208,27 @@ class LocalModelAssistant(private val context: Context) {
             candidate = null
             runCatching { oldConversation?.close() }
             runCatching { oldEngine?.close() }
-            backupFile.delete()
+
+            // The new model is now initialized from its final path.
+            runCatching { if (backupFile.exists()) backupFile.delete() }
+            runCatching { if (failedFile.exists()) failedFile.delete() }
             main.post { onState("مدل هوش مصنوعی آفلاین آماده است.") }
         } catch (error: Exception) {
             candidate?.let {
                 runCatching { it.conversation.close() }
                 runCatching { it.engine.close() }
             }
-            if (backupFile.exists() && !modelFile.exists()) backupFile.renameTo(modelFile)
-            temporaryFile.delete()
-            main.post { onState("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
+            // Keep a failed candidate separate and restore the previous model.
+            if (modelFile.exists()) {
+                if (failedFile.exists()) failedFile.delete()
+                modelFile.renameTo(failedFile)
+            }
+            if (backupFile.exists() && !modelFile.exists()) {
+                backupFile.renameTo(modelFile)
+            }
+            main.post {
+                onState("مدل جدید بارگذاری نشد؛ نسخه قبلی حفظ یا بازیابی شد. ${error.message ?: "خطای ناشناخته"}")
+            }
         }
     }
 
