@@ -823,6 +823,7 @@ class PersianAssistantCoreTest {
         assertEquals(12, PersianCommandParameters.resolveAlarmHour(12, "ساعت دوازده ظهر"))
         assertEquals(0, PersianCommandParameters.resolveAlarmHour(12, "ساعت دوازده شب"))
         assertEquals(null, PersianCommandParameters.resolveAlarmHour(7, "ساعت هفت"))
+        assertEquals(null, PersianCommandParameters.resolveAlarmHour(7, "ساعت هفت صبح شب"))
         assertEquals(null, PersianCommandParameters.resolveAlarmHour(24, "ساعت بیست و چهار"))
     }
 
