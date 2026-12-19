@@ -323,57 +323,57 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             when {
 
-                PersianIntentEngine.matchesAny(command, "وای فای") || PersianIntentEngine.matchesAny(q, "وایفای") || PersianIntentEngine.matchesAny(q, "wifi") ->
+                PersianIntentEngine.matchesAny(command, "وای فای") || PersianIntentEngine.matchesAny(command, "وایفای") || PersianIntentEngine.matchesAny(command, "wifi") ->
                     openSettings(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, "تنظیمات اینترنت باز شد")
-                PersianIntentEngine.matchesAny(q, "حالت پرواز") ->
+                PersianIntentEngine.matchesAny(command, "حالت پرواز") ->
                     openSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS, "تنظیمات حالت پرواز باز شد")
-                PersianIntentEngine.matchesAny(q, "موقعیت مکانی") || PersianIntentEngine.matchesAny(q, "مکان گوشی") || PersianIntentEngine.matchesAny(q, "لوکیشن") ->
+                PersianIntentEngine.matchesAny(command, "موقعیت مکانی") || PersianIntentEngine.matchesAny(command, "مکان گوشی") || PersianIntentEngine.matchesAny(command, "لوکیشن") ->
                     openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS, "تنظیمات موقعیت مکانی باز شد")
-                PersianIntentEngine.matchesAny(q, "باتری") || PersianIntentEngine.matchesAny(q, "ذخیره انرژی") ->
+                PersianIntentEngine.matchesAny(command, "باتری") || PersianIntentEngine.matchesAny(command, "ذخیره انرژی") ->
                     openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, "تنظیمات باتری باز شد")
-                PersianIntentEngine.matchesAny(q, "هات اسپات") || PersianIntentEngine.matchesAny(q, "نقطه اتصال") ->
+                PersianIntentEngine.matchesAny(command, "هات اسپات") || PersianIntentEngine.matchesAny(command, "نقطه اتصال") ->
                     openSettings(Settings.ACTION_WIRELESS_SETTINGS, "تنظیمات شبکه باز شد؛ بخش نقطه اتصال را انتخاب کنید")
-                PersianIntentEngine.matchesAny(q, "زبان گوشی") || PersianIntentEngine.matchesAny(q, "زبان دستگاه") ->
+                PersianIntentEngine.matchesAny(command, "زبان گوشی") || PersianIntentEngine.matchesAny(command, "زبان دستگاه") ->
                     openSettings(Settings.ACTION_LOCALE_SETTINGS, "تنظیمات زبان باز شد")
-                PersianIntentEngine.matchesAny(q, "تاریخ") || PersianIntentEngine.matchesAny(q, "ساعت گوشی") ->
+                PersianIntentEngine.matchesAny(command, "تاریخ") || PersianIntentEngine.matchesAny(command, "ساعت گوشی") ->
                     openSettings(Settings.ACTION_DATE_SETTINGS, "تنظیمات تاریخ و ساعت باز شد")
-                PersianIntentEngine.matchesAny(q, "دسترسی پذیری") || PersianIntentEngine.matchesAny(q, "دسترسی‌پذیری") ->
+                PersianIntentEngine.matchesAny(command, "دسترسی پذیری") || PersianIntentEngine.matchesAny(command, "دسترسی‌پذیری") ->
                     openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS, "تنظیمات دسترسی‌پذیری باز شد")
-                PersianIntentEngine.matchesAny(q, "برنامه های نصب") || PersianIntentEngine.matchesAny(q, "مدیریت برنامه") ->
+                PersianIntentEngine.matchesAny(command, "برنامه های نصب") || PersianIntentEngine.matchesAny(command, "مدیریت برنامه") ->
                     openSettings(Settings.ACTION_APPLICATION_SETTINGS, "فهرست برنامه‌ها باز شد")
-                PersianIntentEngine.matchesAny(q, "حریم خصوصی") || PersianIntentEngine.matchesAny(q, "پرایوسی") ->
+                PersianIntentEngine.matchesAny(command, "حریم خصوصی") || PersianIntentEngine.matchesAny(command, "پرایوسی") ->
                     openSettings(Settings.ACTION_PRIVACY_SETTINGS, "تنظیمات حریم خصوصی باز شد")
-                PersianIntentEngine.matchesAny(q, "بلوتوث") ->
+                PersianIntentEngine.matchesAny(command, "بلوتوث") ->
                     launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "تنظیمات بلوتوث باز شد")
-                PersianIntentEngine.matchesAny(q, "تنظیمات صدا") || PersianIntentEngine.matchesAny(q, "صدا") && PersianIntentEngine.matchesAny(q, "تنظیم") ->
+                PersianIntentEngine.matchesAny(command, "تنظیمات صدا") || PersianIntentEngine.matchesAny(command, "صدا") && PersianIntentEngine.matchesAny(command, "تنظیم") ->
                     openSettings(Settings.Panel.ACTION_VOLUME, "تنظیمات صدا باز شد")
-                PersianIntentEngine.matchesAny(q, "روشنایی") || PersianIntentEngine.matchesAny(q, "نور صفحه") ->
+                PersianIntentEngine.matchesAny(command, "روشنایی") || PersianIntentEngine.matchesAny(command, "نور صفحه") ->
                     when {
-                        PersianIntentEngine.matchesAny(q, "زیاد") || PersianIntentEngine.matchesAny(q, "بیشتر") || PersianIntentEngine.matchesAny(q, "بالا") -> adjustBrightness(32)
-                        PersianIntentEngine.matchesAny(q, "کم") || PersianIntentEngine.matchesAny(q, "پایین") -> adjustBrightness(-32)
+                        PersianIntentEngine.matchesAny(command, "زیاد") || PersianIntentEngine.matchesAny(command, "بیشتر") || PersianIntentEngine.matchesAny(command, "بالا") -> adjustBrightness(32)
+                        PersianIntentEngine.matchesAny(command, "کم") || PersianIntentEngine.matchesAny(command, "پایین") -> adjustBrightness(-32)
                         else -> openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تنظیمات نمایشگر باز شد")
                     }
-                PersianIntentEngine.matchesAny(q, "تنظیمات") -> { startActivity(Intent(Settings.ACTION_SETTINGS)); say("تنظیمات باز شد") }
-                PersianIntentEngine.matchesAny(q, "دوربین") || PersianIntentEngine.matchesAny(q, "عکس بگیر") -> launch(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد")
-                PersianIntentEngine.matchesAny(q, "آلارم") || PersianIntentEngine.matchesAny(q, "زنگ بیدارباش") -> launch(Intent(AlarmClock.ACTION_SHOW_ALARMS), "ساعت باز شد")
-                PersianIntentEngine.matchesAny(q, "پخش آهنگ") || PersianIntentEngine.matchesAny(q, "آهنگ پخش کن") || PersianIntentEngine.matchesAny(q, "یک آهنگ بگذار") ->
+                PersianIntentEngine.matchesAny(command, "تنظیمات") -> { startActivity(Intent(Settings.ACTION_SETTINGS)); say("تنظیمات باز شد") }
+                PersianIntentEngine.matchesAny(command, "دوربین") || PersianIntentEngine.matchesAny(command, "عکس بگیر") -> launch(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد")
+                PersianIntentEngine.matchesAny(command, "آلارم") || PersianIntentEngine.matchesAny(command, "زنگ بیدارباش") -> launch(Intent(AlarmClock.ACTION_SHOW_ALARMS), "ساعت باز شد")
+                PersianIntentEngine.matchesAny(command, "پخش آهنگ") || PersianIntentEngine.matchesAny(command, "آهنگ پخش کن") || PersianIntentEngine.matchesAny(command, "یک آهنگ بگذار") ->
                     chooseAudio()
-                PersianIntentEngine.matchesAny(q, "آهنگ") || PersianIntentEngine.matchesAny(q, "موسیقی") || PersianIntentEngine.matchesAny(q, "موزیک") ->
+                PersianIntentEngine.matchesAny(command, "آهنگ") || PersianIntentEngine.matchesAny(command, "موسیقی") || PersianIntentEngine.matchesAny(command, "موزیک") ->
                     launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), "برنامه موسیقی باز شد")
-                PersianIntentEngine.matchesAny(q, "نقشه") || PersianIntentEngine.matchesAny(q, "مسیر") -> launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=")), "نقشه باز شد")
-                PersianIntentEngine.matchesAny(q, "جستجو") || PersianIntentEngine.matchesAny(q, "سرچ") || PersianIntentEngine.matchesAny(q, "گوگل") -> {
-                    val term = PersianIntentEngine.extractSearchQuery(q).ifBlank { raw }
+                PersianIntentEngine.matchesAny(command, "نقشه") || PersianIntentEngine.matchesAny(command, "مسیر") -> launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=")), "نقشه باز شد")
+                PersianIntentEngine.matchesAny(command, "جستجو") || PersianIntentEngine.matchesAny(command, "سرچ") || PersianIntentEngine.matchesAny(command, "گوگل") -> {
+                    val term = PersianIntentEngine.extractSearchQuery(command).ifBlank { raw }
                     val url = "https://www.google.com/search?q=" + java.net.URLEncoder.encode(term, "UTF-8")
                     launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)), "جستجوی اینترنت باز شد")
                 }
-                PersianIntentEngine.matchesAny(q, "صدای بیشتر") || PersianIntentEngine.matchesAny(q, "صدا رو زیاد") ->
+                PersianIntentEngine.matchesAny(command, "صدای بیشتر") || PersianIntentEngine.matchesAny(command, "صدا رو زیاد") ->
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); say("صدای رسانه افزایش یافت") }
-                PersianIntentEngine.matchesAny(q, "صدای کمتر") || PersianIntentEngine.matchesAny(q, "صدا رو کم") ->
+                PersianIntentEngine.matchesAny(command, "صدای کمتر") || PersianIntentEngine.matchesAny(command, "صدا رو کم") ->
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); say("صدای رسانه کاهش یافت") }
                 PersianIntentEngine.isAppLaunchRequest(command) -> {
                     val name = when {
                         command.startsWith("باز کن") -> command.removePrefix("باز کن").trim()
-                        q.startsWith("اجرا کن") -> q.removePrefix("اجرا کن").trim()
+                        command.startsWith("اجرا کن") -> command.removePrefix("اجرا کن").trim()
                         else -> command.removeSuffix("اجرا کن").removeSuffix("باز کن").trim()
                             .removeSuffix("را").removePrefix("برنامه").trim()
                     }
