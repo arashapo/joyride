@@ -465,7 +465,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 understanding.target == PersianCommandUnderstanding.Target.PHONE ||
                     PersianIntentEngine.matchesAny(command, "تماس") ||
                     PersianIntentEngine.matchesAny(command, "شماره گیر") -> {
-                    val number = Regex("""\\+?\\d[\\d -]{4,}\\d""").find(command)?.value?.replace(" ", "")
+                    val number = Regex("""\+?\d[\d -]{4,}\d""").find(command)?.value?.replace(" ", "")
                     val dialIntent = Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:${number.orEmpty()}"))
                     launch(dialIntent, if (number.isNullOrBlank()) "شماره‌گیر باز شد؛ تماس را خودتان تأیید کنید." else "شماره‌گیر با شماره واردشده باز شد؛ تماس را خودتان تأیید کنید.")
                 }
@@ -489,11 +489,24 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 understanding.target == PersianCommandUnderstanding.Target.TIMER ||
                     PersianIntentEngine.matchesAny(command, "تایمر") -> {
-                    val amount = Regex("""\\d+""").find(command)?.value?.toIntOrNull()
+                    val spokenNumbers = mapOf(
+                        "یک" to 1, "دو" to 2, "سه" to 3, "چهار" to 4, "پنج" to 5,
+                        "شش" to 6, "هفت" to 7, "هشت" to 8, "نه" to 9, "ده" to 10,
+                        "پانزده" to 15, "بیست" to 20, "سی" to 30, "چهل" to 40,
+                        "پنجاه" to 50, "شصت" to 60, "نیم" to 30
+                    )
+                    val amount = Regex("""\d+""").find(command)?.value?.toIntOrNull()
+                        ?: spokenNumbers.entries.firstOrNull { (word, _) ->
+                            PersianIntentEngine.containsPhrase(command, word)
+                        }?.value
                     if (amount == null || amount <= 0) {
                         say("مدت تایمر را همراه با عدد بگویید؛ مثلاً تایمر ۵ دقیقه.")
                     } else {
-                        val multiplier = if (PersianIntentEngine.matchesAny(command, "ثانیه")) 1 else 60
+                        val multiplier = when {
+                            PersianIntentEngine.matchesAny(command, "ثانیه") -> 1
+                            PersianIntentEngine.matchesAny(command, "ساعت") -> 3600
+                            else -> 60
+                        }
                         val seconds = (amount * multiplier).coerceAtMost(86400)
                         val timerIntent = Intent(AlarmClock.ACTION_SET_TIMER)
                             .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
