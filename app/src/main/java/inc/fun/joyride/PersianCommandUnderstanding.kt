@@ -189,13 +189,13 @@ object PersianCommandUnderstanding {
     private fun requestedStateOperation(text: String): Operation? {
         val value = PersianIntentEngine.canonicalize(text)
         return when {
-            Regex("""نمی خواهم.*(?:خاموش|غیرفعال).*(?:باشه|باشد|بمونه|بماند)""").containsMatchIn(value) ->
+            Regex("""نمی خواهم.*(?:خاموش|غیرفعال).*(?:باشه|باشد|بشه|شه|شود|بمونه|بماند)""").containsMatchIn(value) ->
                 Operation.ENABLE
-            Regex("""نمی خواهم.*(?:روشن|فعال).*(?:باشه|باشد|بمونه|بماند)""").containsMatchIn(value) ->
+            Regex("""نمی خواهم.*(?:روشن|فعال).*(?:باشه|باشد|بشه|شه|شود|بمونه|بماند)""").containsMatchIn(value) ->
                 Operation.DISABLE
-            Regex("""(?:روشن|فعال)\s+(?:نباشه|نباشد)""").containsMatchIn(value) ->
+            Regex("""(?:روشن|فعال)\s+(?:نباشه|نباشد|نشه|نشود)""").containsMatchIn(value) ->
                 Operation.DISABLE
-            Regex("""(?:خاموش|غیرفعال)\s+(?:نباشه|نباشد)""").containsMatchIn(value) ->
+            Regex("""(?:خاموش|غیرفعال)\s+(?:نباشه|نباشد|نشه|نشود)""").containsMatchIn(value) ->
                 Operation.ENABLE
             Regex("""(?:خاموش|غیرفعال)\s+(?:باشه|باشد|بمونه|بماند)""").containsMatchIn(value) ->
                 Operation.DISABLE
