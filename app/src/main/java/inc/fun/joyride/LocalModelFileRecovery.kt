@@ -7,6 +7,17 @@ import java.io.File
  * currently installed file has actually initialized successfully.
  */
 object LocalModelFileRecovery {
+    internal fun installFailureRecoveryMessage(
+        hadPreviousModel: Boolean,
+        recoverySucceeded: Boolean
+    ): String = when {
+        hadPreviousModel && recoverySucceeded -> "مدل قبلی بازیابی شد."
+        !hadPreviousModel && recoverySucceeded ->
+            "مدل قبلی‌ای وجود نداشت؛ فایل مدل ناموفق کنار گذاشته شد."
+        else ->
+            "بازیابی خودکار کامل نشد؛ فایل پشتیبان و فایل‌های باقی‌مانده حذف نشده‌اند."
+    }
+
     fun recover(
         modelFile: File,
         temporaryFile: File,
