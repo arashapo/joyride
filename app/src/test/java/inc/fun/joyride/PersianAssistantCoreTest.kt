@@ -715,4 +715,55 @@ class PersianAssistantCoreTest {
     }
 
 
+
+
+    @Test fun parsesPersianVolumeAndBrightnessPercentages() {
+        assertEquals(50, PersianCommandParameters.parseVolumePercent("صدا رو روی ۵۰ درصد تنظیم کن"))
+        assertEquals(25, PersianCommandParameters.parseVolumePercent("صدای رسانه رو بیست و پنج درصد کن"))
+        assertEquals(40, PersianCommandParameters.parseVolumePercent("نور صفحه رو ۴۰٪ کن"))
+        assertEquals(null, PersianCommandParameters.parseVolumePercent("صدا رو ۱۰۱ درصد کن"))
+        assertEquals(null, PersianCommandParameters.parseVolumePercent("صدا رو زیاد کن"))
+    }
+
+    @Test fun understandsNaturalPercentageCommandsForVolumeAndBrightness() {
+        val volume = PersianCommandUnderstanding.understand("صدا رو ۵۰ درصد کن")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, volume.kind)
+        assertEquals(PersianCommandUnderstanding.Target.VOLUME, volume.target)
+        assertEquals(PersianCommandUnderstanding.Operation.SET, volume.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(volume))
+
+        val brightness = PersianCommandUnderstanding.understand("نور صفحه رو چهل درصد کن")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, brightness.kind)
+        assertEquals(PersianCommandUnderstanding.Target.BRIGHTNESS, brightness.target)
+        assertEquals(PersianCommandUnderstanding.Operation.SET, brightness.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(brightness))
+    }
+
+    @Test fun interpretsColloquialDesiredStatesWithoutMistakingThemForRefusals() {
+        val cases = listOf(
+            "نمیخوام وای فای خاموش بشه" to PersianCommandUnderstanding.Operation.ENABLE,
+            "نمیخوام وای فای روشن بشه" to PersianCommandUnderstanding.Operation.DISABLE,
+            "وای فای روشن نشه" to PersianCommandUnderstanding.Operation.DISABLE,
+            "وای فای خاموش نشه" to PersianCommandUnderstanding.Operation.ENABLE
+        )
+        cases.forEach { (phrase, expectedOperation) ->
+            val result = PersianCommandUnderstanding.understand(phrase)
+            assertEquals(phrase, PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertEquals(phrase, PersianCommandUnderstanding.Target.WIFI, result.target)
+            assertEquals(phrase, expectedOperation, result.operation)
+            assertTrue(phrase, PersianCommandUnderstanding.isCompatibleAction(result))
+        }
+        assertEquals(
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.understand("وای فای رو خاموش نکن").kind
+        )
+    }
+
+    @Test fun parsesCompoundSpokenTimerAndHalfHourAlarm() {
+        assertEquals(25 * 60, PersianCommandParameters.parseTimerSeconds("برای بیست و پنج دقیقه تایمر بذار"))
+        assertEquals(7 to 30, PersianCommandParameters.parseAlarmTime("برای ساعت هفت و نیم آلارم بذار"))
+        assertEquals(23 to 30, PersianCommandParameters.parseAlarmTime("ساعت بیست و سه و نیم"))
+        assertEquals(null, PersianCommandParameters.parseAlarmTime("ساعت بیست و پنج و نیم"))
+    }
+
 }
