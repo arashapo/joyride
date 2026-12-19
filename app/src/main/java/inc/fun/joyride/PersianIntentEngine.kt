@@ -105,7 +105,10 @@ object PersianIntentEngine {
 
     fun isAppLaunchRequest(normalizedText: String): Boolean {
         val text = canonicalize(normalizedText)
-        return listOf("باز کن", "اجرا کن", "راه بنداز", "بازش کن").any { marker ->
+        return listOf(
+            "باز کن", "اجرا کن", "راه بنداز", "بازش کن", "بیار بالا",
+            "برو تو", "برو داخل", "بزن باز شه"
+        ).any { marker ->
             text.startsWith("$marker ") || text.endsWith(" $marker")
         }
     }
