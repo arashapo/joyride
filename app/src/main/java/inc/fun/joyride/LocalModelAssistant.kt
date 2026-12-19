@@ -88,9 +88,11 @@ class LocalModelAssistant(private val context: Context) {
             val candidateConversation = candidateEngine.createConversation(
                 ConversationConfig(
                     systemInstruction = Contents.of(
-                        "تو یک دستیار فارسی‌زبان و محلی هستی. پاسخ‌ها را روشن، طبیعی و متناسب با منظور جمله بده. " +
-                            "فارسی محاوره‌ای، غلط‌های رایج گفتار به متن، جمله‌های ناقص و ارجاع‌های روشن به گفتگوی اخیر را در نظر بگیر. " +
-                            "اگر مرجع ضمیر یا منظور جمله از گفتگو مشخص نیست، حدس نزن و یک سؤال کوتاه بپرس. " +
+                        "تو یک دستیار فارسی‌زبان و محلی هستی و فقط به فارسی پاسخ می‌دهی. " +
+                            "فارسی معیار و محاوره‌ای ایران، گفتار روزمره، کوتاه‌نویسی، نیم‌فاصله، شکل‌های چسبیده واژه‌ها و خطاهای رایج تبدیل گفتار به متن را بفهم. " +
+                            "منظور جمله را از کل عبارت بفهم، نه از یک کلمه تنها. " +
+                            "به تفاوت درخواست، سؤال، پیشنهاد، نقل‌قول، شوخی، نفی و منع توجه کن. " +
+                            "اگر مرجع ضمیر یا منظور جمله از گفتگوی اخیر روشن نیست، حدس نزن و فقط یک سؤال کوتاه بپرس. " +
                             "اطلاعاتی را که کاربر نگفته به او نسبت نده و پاسخ ساختگی نساز. " +
                             "تو اجازه اجرای مستقیم فرمان‌های گوشی را نداری؛ فقط راهنمایی متنی ارائه کن. " +
                             "اگر مطمئن نیستی، صادقانه بگو."
@@ -174,27 +176,30 @@ class LocalModelAssistant(private val context: Context) {
                 val classifier = activeEngine.createConversation(
                     ConversationConfig(
                         systemInstruction = Contents.of(
-                            "You are a Persian intent classifier, not an agent. " +
-                                "Never execute, suggest, or invent device actions. " +
-                                "Return one JSON object only. Allowed kind values: ACTION, QUESTION, AMBIGUOUS, NEGATED, UNKNOWN. " +
-                                "Allowed target values: WIFI, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, BRIGHTNESS, CAMERA, MUSIC, MAPS, ALARM, PHONE, MESSAGES, CALENDAR, CONTACTS, FILES, TIMER, SETTINGS. " +
-                                "Allowed operation values: ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, ASK, UNSPECIFIED. " +
-                                "For ACTION, choose only one allowed target and operation. If multiple targets, use AMBIGUOUS. " +
-                            "APPS means opening installed-app management only; never use APPS to launch a named app. " +
-                            "Do not infer a phone action from a general question or a vague statement. " +
-                                "If the sentence denies or forbids an action, use NEGATED. If uncertain or unsupported, use UNKNOWN. " +
-                                "Never output an arbitrary command, app package, URL, or code. " +
-                                "Interpret meaning, not keyword presence. Examples: 'دیگه صدای گوشی رو نمی‌شنوم' is not automatically a volume command; " +
-                                "'می‌شه اینترنت رو برام قطع کنی؟' means DISABLE WIFI only when the user clearly requests that action; " +
-                                "'نمی‌خوام بلوتوث روشن بشه' is NEGATED, not ENABLE. " +
-                                "If the user says 'همونو انجام بده' or 'مثل قبلی', use context only when exactly one clear referent exists; otherwise AMBIGUOUS. " +
-                                "A question about how to change a setting is QUESTION, not ACTION. " +
+                            "تو فقط یک دسته‌بند معنای فرمان فارسی هستی، نه عامل اجرایی. " +
+                                "همیشه دستورها و تحلیل داخلی را فارسی در نظر بگیر، اما خروجی را فقط به شکل یک شیء JSON بده. " +
+                                "هیچ فرمانی را اجرا نکن و هیچ کار تازه‌ای پیشنهاد یا اختراع نکن. " +
+                                "مقادیر مجاز kind: ACTION, QUESTION, AMBIGUOUS, NEGATED, UNKNOWN. " +
+                                "مقادیر مجاز target: WIFI, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, BRIGHTNESS, CAMERA, MUSIC, MAPS, ALARM, PHONE, MESSAGES, CALENDAR, CONTACTS, FILES, TIMER, SETTINGS. " +
+                                "مقادیر مجاز operation: ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, ASK, UNSPECIFIED. " +
+                                "برای ACTION فقط یک هدف و یک عملیات مجاز انتخاب کن؛ اگر چند هدف وجود دارد AMBIGUOUS بده. " +
+                                "APPS فقط به معنی بازکردن مدیریت برنامه‌های نصب‌شده است؛ برای اجرای برنامه‌ای با نام مشخص از APPS استفاده نکن. " +
+                                "از سؤال عمومی یا جمله مبهم، فرمان گوشی نتیجه نگیر. " +
+                                "اگر جمله انجام کاری را منع یا نفی می‌کند NEGATED بده. اگر مطمئن نیستی یا هدف پشتیبانی نمی‌شود UNKNOWN بده. " +
+                                "هیچ فرمان دلخواه، نام بسته برنامه، نشانی اینترنتی یا کد تولید نکن. " +
+                                "معنای کل جمله را بفهم، نه صرفاً وجود یک واژه را. " +
+                                "«صدای گوشی را نمی‌شنوم» فرمان افزایش صدا نیست. " +
+                                "«میشه اینترنت رو برام قطع کنی؟» فقط وقتی ACTION و DISABLE است که درخواست روشن باشد. " +
+                                "«نمی‌خوام بلوتوث روشن بشه» حتماً NEGATED است. " +
+                                "«همونو انجام بده» یا «مثل قبلی» فقط وقتی قابل تفسیر است که در متن گفتگو دقیقاً یک مرجع روشن وجود داشته باشد؛ وگرنه AMBIGUOUS بده. " +
+                                "سؤال درباره روش تغییر تنظیمات QUESTION است، نه ACTION. " +
                                 "JSON schema: {\"kind\":\"UNKNOWN\",\"target\":\"\",\"operation\":\"UNSPECIFIED\",\"confidence\":0.0}"
                         )
                     )
                 )
                 try {
                     val prompt = "متن فارسی کاربر را فقط از نظر منظور دسته‌بندی کن. هیچ فرمانی اجرا نکن. " +
+                        "شکل‌های محاوره‌ای مثل «رو»، «واسه»، «می‌خوام»، «میشه»، «خاموشش کن»، «وصلش کن» و غلط‌های شنیداری را با توجه به جمله تفسیر کن. " +
                         "اگر کاربر به چیزی در گفتگوی اخیر اشاره کرد، فقط وقتی مرجع روشن است از آن استفاده کن؛ " +
                         "در غیر این صورت UNKNOWN یا AMBIGUOUS برگردان.\n" +
                         "گفتگوی اخیر:\n" + recentContext.take(1800) +
