@@ -1,0 +1,60 @@
+package inc.`fun`.joyride
+
+/** Parses spoken Persian timer durations; rejects missing or over-24-hour values. */
+object PersianCommandParameters {
+    private val numbers = mapOf(
+        "صفر" to 0, "یک" to 1, "اول" to 1, "دو" to 2, "سه" to 3,
+        "چهار" to 4, "پنج" to 5, "شش" to 6, "هفت" to 7, "هشت" to 8,
+        "نه" to 9, "ده" to 10, "یازده" to 11, "دوازده" to 12,
+        "سیزده" to 13, "چهارده" to 14, "پانزده" to 15, "شانزده" to 16,
+        "هفده" to 17, "هجده" to 18, "نوزده" to 19, "بیست" to 20,
+        "سی" to 30, "چهل" to 40, "پنجاه" to 50, "شصت" to 60
+    )
+
+    private fun numberValue(value: String): Long? =
+        value.toLongOrNull() ?: numbers[value]?.toLong()
+
+    fun parseTimerSeconds(input: String): Int? {
+        val text = PersianTextNormalizer.normalize(input)
+        if (text.isBlank()) return null
+        val numberPattern = "(\\d+|نیم|صفر|یک|اول|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|بیست|سی|چهل|پنجاه|شصت)"
+        val durationPattern = Regex(numberPattern + "\\s*(ساعت|دقیقه|ثانیه)")
+        var total = 0L
+        var found = false
+        durationPattern.findAll(text).forEach { match ->
+            val amount = if (match.groupValues[1] == "نیم") 0.5 else
+                numberValue(match.groupValues[1])?.toDouble() ?: return null
+            val multiplier = when (match.groupValues[2]) {
+                "ساعت" -> 3600.0
+                "دقیقه" -> 60.0
+                else -> 1.0
+            }
+            val seconds = (amount * multiplier).toLong()
+            if (seconds <= 0L || seconds > 86_400L || total > 86_400L - seconds) return null
+            total += seconds
+            found = true
+        }
+        val halfHourAlreadyParsed = durationPattern.findAll(text)
+            .any { it.groupValues[1] == "نیم" }
+        if (!halfHourAlreadyParsed && Regex("ساعت\\s+و\\s+نیم").containsMatchIn(text)) {
+            if (total > 86_400L - 1800L) return null
+            total += 1800
+            found = true
+        } else if (!halfHourAlreadyParsed &&
+            Regex("دقیقه\\s+و\\s+نیم").containsMatchIn(text)
+        ) {
+            if (total > 86_400L - 30L) return null
+            total += 30
+            found = true
+        }
+        if (!found) {
+            val amount = Regex("\\d+").find(text)?.value?.toLongOrNull()
+                ?: numbers.entries.firstOrNull { (word, _) ->
+                    Regex("(?<![\\p{L}])" + Regex.escape(word) + "(?![\\p{L}])").containsMatchIn(text)
+                }?.value?.toLong()
+                ?: return null
+            total = amount * 60L
+        }
+        return total.takeIf { it in 1L..86_400L }?.toInt()
+    }
+}

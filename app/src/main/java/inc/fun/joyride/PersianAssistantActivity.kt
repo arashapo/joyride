@@ -430,8 +430,16 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private fun execute(
         raw: String,
         interpreted: PersianCommandUnderstanding.Result? = null,
-        recordUser: Boolean = true
+        recordUser: Boolean = true,
+        fromPlan: Boolean = false
     ) {
+        // A fresh user command invalidates any unfinished plan. Planned steps
+        // pass fromPlan=true so their remaining, individually confirmed steps survive.
+        if (!fromPlan && plannedSteps.isNotEmpty()) {
+            plannedSteps = emptyList()
+            plannedStepIndex = 0
+            planButton.visibility = View.GONE
+        }
         val q = PersianIntentEngine.canonicalize(raw)
         if (q.isBlank()) { say("صدایی دریافت نکردم؛ دوباره بگویید."); return }
         if (PersianCommandLibrary.isHelpRequest(raw)) {
@@ -589,26 +597,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 understanding.target == PersianCommandUnderstanding.Target.TIMER ||
                     PersianIntentEngine.matchesAny(command, "تایمر") -> {
-                    val spokenNumbers = mapOf(
-                        "یک" to 1, "دو" to 2, "سه" to 3, "چهار" to 4, "پنج" to 5,
-                        "شش" to 6, "هفت" to 7, "هشت" to 8, "نه" to 9, "ده" to 10,
-                        "پانزده" to 15, "بیست" to 20, "سی" to 30, "چهل" to 40,
-                        "پنجاه" to 50, "شصت" to 60, "نیم" to 30
-                    )
-                    val amount = Regex("""\d+""").find(command)?.value?.toIntOrNull()
-                        ?: spokenNumbers.entries.firstOrNull { (word, _) ->
-                            PersianIntentEngine.containsPhrase(command, word)
-                        }?.value
-                    if (amount == null || amount <= 0) {
-                        say("مدت تایمر را همراه با عدد بگویید؛ مثلاً تایمر ۵ دقیقه.")
+                    val seconds = PersianCommandParameters.parseTimerSeconds(command)
+                    if (seconds == null) {
+                        say("مدت تایمر را واضح بگویید؛ مثلاً ۵ دقیقه، یک ساعت و نیم، یا ۳۰ ثانیه. حداکثر ۲۴ ساعت است.")
                     } else {
-                        val multiplier = when {
-                            PersianIntentEngine.matchesAny(command, "ثانیه") -> 1
-                            PersianIntentEngine.matchesAny(command, "ساعت") -> 3600
-                            else -> 60
-                        }
-                        val safeAmount = amount.coerceAtMost(86400 / multiplier)
-                        val seconds = safeAmount * multiplier
                         val timerIntent = Intent(AlarmClock.ACTION_SET_TIMER)
                             .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
                             .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
@@ -757,7 +749,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val step = plannedSteps[plannedStepIndex++]
         planButton.text = if (plannedStepIndex < plannedSteps.size) "اجرای مرحله بعد" else "پایان برنامه"
-        execute(step)
+        execute(step, fromPlan = true)
         if (plannedStepIndex >= plannedSteps.size) {
             planButton.text = "پایان برنامه"
         }
