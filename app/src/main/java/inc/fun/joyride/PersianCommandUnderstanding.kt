@@ -179,6 +179,26 @@ object PersianCommandUnderstanding {
         return text.substring(0, purposeAfterVerb.first).trim()
     }
 
+    /**
+     * Persian state-preference phrasing is not always a refusal.
+     * «روشن نباشه» requests DISABLE, while «خاموش نباشه» requests ENABLE.
+     * «نمی‌خواهم خاموش باشد» and «نمی‌خواهم روشن باشد» express the inverse state.
+     */
+    private fun requestedStateOperation(text: String): Operation? {
+        val value = PersianIntentEngine.canonicalize(text)
+        return when {
+            Regex("""نمی خواهم.*(?:خاموش|غیرفعال).*(?:باشه|باشد|بمونه|بماند)""").containsMatchIn(value) ->
+                Operation.ENABLE
+            Regex("""نمی خواهم.*(?:روشن|فعال).*(?:باشه|باشد|بمونه|بماند)""").containsMatchIn(value) ->
+                Operation.DISABLE
+            Regex("""(?:روشن|فعال)\s+(?:نباشه|نباشد)""").containsMatchIn(value) ->
+                Operation.DISABLE
+            Regex("""(?:خاموش|غیرفعال)\s+(?:نباشه|نباشد)""").containsMatchIn(value) ->
+                Operation.ENABLE
+            else -> null
+        }
+    }
+
     fun understand(raw: String): Result {
         val text = PersianIntentEngine.canonicalize(raw)
         if (text.isBlank()) return Result(Kind.UNKNOWN)
@@ -186,7 +206,8 @@ object PersianCommandUnderstanding {
         if (PersianIntentEngine.isInformationRequest(text)) {
             return Result(Kind.QUESTION, normalizedCommand = text, confidence = 0.96f)
         }
-        if (PersianIntentEngine.isExplicitlyNegated(text)) {
+        val requestedState = requestedStateOperation(text)
+        if (PersianIntentEngine.isExplicitlyNegated(text) && requestedState == null) {
             return Result(Kind.NEGATED, normalizedCommand = text, clarification = "این جمله شامل منع انجام فرمان است.")
         }
         if (listOf("جستجو", "سرچ", "گوگل کن", "پیدا کن", "بگرد").any { PersianIntentEngine.containsPhrase(text, it) }) {
@@ -232,7 +253,7 @@ object PersianCommandUnderstanding {
         val target = matchedTargets.singleOrNull() ?: return if (PersianIntentEngine.isAppLaunchRequest(text)) {
             Result(Kind.APP_LAUNCH, normalizedCommand = text, confidence = 0.90f)
         } else Result(Kind.UNKNOWN, normalizedCommand = text)
-        val operation = when {
+        val operation = requestedState ?: when {
             enablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.ENABLE
             disablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DISABLE
             increasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.INCREASE
