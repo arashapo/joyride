@@ -81,7 +81,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun isBubbleEnabled(): Boolean =
-        getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", false)
+        getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", true)
 
     private fun startOrRequestFloatingBubble() {
         if (!isBubbleEnabled()) return
