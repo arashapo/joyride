@@ -113,7 +113,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { startListening() }
         }
         transcript = TextView(this).apply {
-            text = "فرمان‌های فارسی را بگویید یا از دکمه استفاده کنید."
+            text = conversationMemory.recent().takeLast(8).joinToString("\\n") { (role, message) ->
+                (if (role == "user") "شما: " else "دستیار: ") + message
+            }.ifBlank { "فرمان‌های فارسی را بگویید یا از دکمه استفاده کنید." }
             textSize = 17f
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(8, 24, 8, 24)

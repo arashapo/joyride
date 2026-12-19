@@ -12,6 +12,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.TextView
 
@@ -85,13 +86,48 @@ class AssistantBubbleService : Service() {
             }
             contentDescription = "شروع دستیار صوتی"
         }
+        val prefs = getSharedPreferences("assistant_bubble", MODE_PRIVATE)
         val params = WindowManager.LayoutParams(
             size, size, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            y = (34 * resources.displayMetrics.density).toInt()
+            gravity = Gravity.BOTTOM or Gravity.END
+            x = prefs.getInt("x", 18)
+            y = prefs.getInt("y", (34 * resources.displayMetrics.density).toInt())
+        }
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        var dragged = false
+        view.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX; downY = event.rawY
+                    startX = params.x; startY = params.y; dragged = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (kotlin.math.abs(dx) > 8f || kotlin.math.abs(dy) > 8f) dragged = true
+                    if (dragged) {
+                        val metrics = resources.displayMetrics
+                        params.x = (startX - dx.toInt()).coerceIn(0, metrics.widthPixels - size)
+                        params.y = (startY - dy.toInt()).coerceIn(0, metrics.heightPixels - size)
+                        runCatching { windowManager?.updateViewLayout(view, params) }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (dragged) prefs.edit().putInt("x", params.x).putInt("y", params.y).apply()
+                    else runCatching { pending.send() }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> true
+                else -> false
+            }
         }
         try {
             windowManager?.addView(view, params)
