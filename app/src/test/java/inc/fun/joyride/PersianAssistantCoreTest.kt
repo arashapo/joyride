@@ -430,6 +430,21 @@ class PersianAssistantCoreTest {
         )
     }
 
+    @Test fun speechSelectorRejectsConflictingNumericParameters() {
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(listOf("صدا رو روی بیست درصد تنظیم کن", "صدا رو روی هشتاد درصد تنظیم کن"))
+        )
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(listOf("برای ساعت هفت صبح آلارم بذار", "برای ساعت نه صبح آلارم بذار"))
+        )
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(listOf("برای پنج دقیقه تایمر بذار", "برای ده دقیقه تایمر بذار"))
+        )
+    }
+
 
     @Test fun asksWhichInternetConnectionTheUserMeans() {
         assertEquals(
