@@ -8,10 +8,12 @@ import java.io.File
  */
 object LocalModelFileRecovery {
     fun recover(modelFile: File, temporaryFile: File, backupFile: File): Boolean {
-        if (!modelFile.exists() && backupFile.exists() && !backupFile.renameTo(modelFile)) {
-            return false
+        val installedModelIsUsable = modelFile.isFile && modelFile.length() > 0L
+        if (!installedModelIsUsable && backupFile.exists()) {
+            if (modelFile.exists() && !modelFile.delete()) return false
+            if (!backupFile.renameTo(modelFile)) return false
         }
-        if (modelFile.exists()) {
+        if (modelFile.isFile && modelFile.length() > 0L) {
             if (backupFile.exists()) backupFile.delete()
             if (temporaryFile.exists()) temporaryFile.delete()
             return true
