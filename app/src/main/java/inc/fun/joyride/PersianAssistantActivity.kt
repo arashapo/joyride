@@ -515,7 +515,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 else -> {
                     if (understanding.kind == PersianCommandUnderstanding.Kind.UNKNOWN) {
                         status.text = "در حال تحلیل معنای جمله با مدل محلی…"
-                        localModel.interpretCommand(raw) { modelResult ->
+                        val recentContext = conversationMemory.recent().takeLast(6).joinToString("\n") { (role, message) ->
+                            (if (role == "user") "کاربر: " else "دستیار: ") + message
+                        }
+                        localModel.interpretCommand(raw, recentContext) { modelResult ->
                             when (modelResult?.kind) {
                                 PersianCommandUnderstanding.Kind.ACTION ->
                                     AlertDialog.Builder(this)
