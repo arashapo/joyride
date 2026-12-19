@@ -24,7 +24,7 @@ object PersianTranscriptSelector {
                     val time = PersianCommandParameters.parseAlarmTime(candidate)
                     if (time == null) PersianIntentEngine.canonicalize(candidate) else {
                         val hour = PersianCommandParameters.resolveAlarmHour(time.first, candidate)
-                        "${hour ?: "ambiguous"}:${time.second}"
+                        "${hour ?: "ambiguous:${time.first}"}:${time.second}"
                     }
                 }
                 PersianCommandUnderstanding.Target.TIMER ->
