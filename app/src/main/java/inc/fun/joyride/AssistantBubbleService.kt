@@ -23,6 +23,10 @@ class AssistantBubbleService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        if (!getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", true)) {
+            stopSelf()
+            return
+        }
         createNotificationChannel()
         val openIntent = Intent(this, PersianAssistantActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -139,7 +143,15 @@ class AssistantBubbleService : Service() {
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val enabled = getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE)
+            .getBoolean("enabled", true)
+        if (!enabled) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        return START_STICKY
+    }
 
     override fun onDestroy() {
         bubble?.let { view -> runCatching { windowManager?.removeView(view) } }
