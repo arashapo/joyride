@@ -10,7 +10,7 @@ object PersianCommandUnderstanding {
     enum class Operation { ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, ASK, UNSPECIFIED }
 
     enum class Target(val canonical: String, val phrases: List<String>) {
-        WIFI("وای فای", listOf("وای فای", "وایفای", "wifi", "wi fi", "وایرلس", "اینترنت بی سیم", "شبکه بی سیم", "نت")),
+        WIFI("وای فای", listOf("وای فای", "وایفای", "wifi", "wi fi", "وایرلس", "اینترنت بی سیم", "شبکه بی سیم", "اینترنت", "نت")),
         BLUETOOTH("بلوتوث", listOf("بلوتوث", "bluetooth")),
         AIRPLANE("حالت پرواز", listOf("حالت پرواز", "پرواز")),
         LOCATION("موقعیت مکانی", listOf("موقعیت مکانی", "لوکیشن", "مکان گوشی", "جای من")),
@@ -43,7 +43,7 @@ object PersianCommandUnderstanding {
     private val disablePhrases = listOf("خاموش کن", "غیرفعال کن", "قطع کن", "ببند", "از کار بنداز", "خاموشش کن")
     private val increasePhrases = listOf("زیاد کن", "بیشتر کن", "ببر بالا", "بلندتر کن", "افزایش بده")
     private val decreasePhrases = listOf("کم کن", "کمتر کن", "بیار پایین", "آروم تر کن", "کاهش بده")
-    private val openPhrases = listOf("باز کن", "بازش کن", "اجرا کن", "نشون بده", "برو به")
+    private val openPhrases = listOf("باز کن", "بازش کن", "باز کنی", "بازش کنی", "اجرا کن", "نشون بده", "برو به")
 
     fun understand(raw: String): Result {
         val text = PersianIntentEngine.canonicalize(raw)
