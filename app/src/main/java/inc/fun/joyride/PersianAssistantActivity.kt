@@ -430,8 +430,16 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private fun execute(
         raw: String,
         interpreted: PersianCommandUnderstanding.Result? = null,
-        recordUser: Boolean = true
+        recordUser: Boolean = true,
+        fromPlan: Boolean = false
     ) {
+        // A fresh user command invalidates any unfinished plan. Planned steps
+        // pass fromPlan=true so their remaining, individually confirmed steps survive.
+        if (!fromPlan && plannedSteps.isNotEmpty()) {
+            plannedSteps = emptyList()
+            plannedStepIndex = 0
+            planButton.visibility = View.GONE
+        }
         val q = PersianIntentEngine.canonicalize(raw)
         if (q.isBlank()) { say("صدایی دریافت نکردم؛ دوباره بگویید."); return }
         if (PersianCommandLibrary.isHelpRequest(raw)) {
@@ -757,7 +765,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val step = plannedSteps[plannedStepIndex++]
         planButton.text = if (plannedStepIndex < plannedSteps.size) "اجرای مرحله بعد" else "پایان برنامه"
-        execute(step)
+        execute(step, fromPlan = true)
         if (plannedStepIndex >= plannedSteps.size) {
             planButton.text = "پایان برنامه"
         }
