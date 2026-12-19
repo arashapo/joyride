@@ -244,13 +244,9 @@ class LocalModelAssistant(private val context: Context) {
             }
             if (temporaryFile.exists()) temporaryFile.delete()
             main.post {
-                val recoveryMessage = when {
-                    hadPreviousModel && restoredPrevious -> "مدل قبلی بازیابی شد."
-                    !hadPreviousModel && restoredPrevious ->
-                        "مدل قبلی‌ای وجود نداشت؛ فایل مدل ناموفق کنار گذاشته شد."
-                    else ->
-                        "بازیابی خودکار کامل نشد؛ فایل پشتیبان و فایل‌های باقی‌مانده حذف نشده‌اند."
-                }
+                val recoveryMessage = LocalModelFileRecovery.installFailureRecoveryMessage(
+                    hadPreviousModel, restoredPrevious
+                )
                 onState("مدل جدید بارگذاری نشد؛ $recoveryMessage ${error.message ?: "خطای ناشناخته"}")
             }
         }
