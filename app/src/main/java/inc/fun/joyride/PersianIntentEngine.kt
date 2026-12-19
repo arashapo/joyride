@@ -1,36 +1,85 @@
 package inc.`fun`.joyride
 
 /**
- * Conservative language guard. It deliberately refuses ambiguous negative
- * commands instead of accidentally executing the opposite operation.
+ * Persian command-language helpers.
+ *
+ * This is a deterministic, offline phrase matcher rather than a general LLM.
+ * It normalizes common colloquial forms and matches complete words/phrases,
+ * avoiding accidental matches inside unrelated words.
  */
 object PersianIntentEngine {
     private val negations = listOf(
         "نکن", "نکنه", "انجام نده", "باز نکن", "اجرا نکن", "فعال نکن",
         "غیرفعال نکن", "خاموش نکن", "روشن نکن", "حذف نکن", "پاک نکن",
-        "تغییر نده", "نباید", "نمیخوام", "نمی خواهم", "نمی‌خواهم"
+        "تغییر نده", "نباید", "نمیخوام", "نمی خواهم", "نمی‌خواهم",
+        "نمیخوام انجام بدی", "لازم نیست", "احتیاجی نیست"
     )
 
+    private val synonymGroups = listOf(
+        listOf("وای فای", "وایفای", "wifi", "wi fi", "شبکه بی سیم", "اینترنت بی سیم"),
+        listOf("بلوتوث", "bluetooth"),
+        listOf("دوربین", "camera", "کمرا"),
+        listOf("تنظیمات", "ستینگ", "settings"),
+        listOf("جستجو", "جست و جو", "سرچ", "گوگل کن", "پیدا کن", "بگرد"),
+        listOf("موقعیت مکانی", "لوکیشن", "مکان گوشی", "جای من"),
+        listOf("صدای بیشتر", "صدا رو زیاد", "صدا را زیاد", "بلندتر کن", "ولوم رو ببر بالا"),
+        listOf("صدای کمتر", "صدا رو کم", "صدا را کم", "آرومتر کن", "ولوم رو بیار پایین"),
+        listOf("آهنگ", "موسیقی", "موزیک", "ترانه"),
+        listOf("نقشه", "مسیریاب", "مپ", "نشان", "گوگل مپس"),
+        listOf("آلارم", "زنگ بیدارباش", "زنگ هشدار", "ساعت زنگ دار")
+    )
+
+    fun canonicalize(input: String): String {
+        var text = PersianTextNormalizer.normalize(input)
+        // Common spoken/written Persian variants.
+        text = text.replace(Regex("\\bرو\\b"), "را")
+            .replace(Regex("\\bواسه\\b"), "برای")
+            .replace(Regex("\\bمیخوام\\b"), "می خواهم")
+            .replace(Regex("\\bمیخای\\b"), "می خواهی")
+            .replace(Regex("\\bمیخوای\\b"), "می خواهی")
+            .replace(Regex("\\bمیشه\\b"), "می شود")
+            .replace(Regex("\\bنمیشه\\b"), "نمی شود")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return text
+    }
+
+    fun containsPhrase(input: String, phrase: String): Boolean {
+        val text = " " + canonicalize(input) + " "
+        val target = " " + canonicalize(phrase) + " "
+        return text.contains(target)
+    }
+
+    fun matchesAny(input: String, vararg phrases: String): Boolean {
+        val candidates = phrases.map { canonicalize(it) }.toSet()
+        val expanded = synonymGroups.firstOrNull { group ->
+            group.any { canonicalize(it) in candidates }
+        }?.map { canonicalize(it) }.orEmpty()
+        return (candidates + expanded).any { containsPhrase(input, it) }
+    }
+
     fun isExplicitlyNegated(normalizedText: String): Boolean {
-        val text = PersianTextNormalizer.normalize(normalizedText)
-        return negations.any { text.contains(PersianTextNormalizer.normalize(it)) }
+        val text = canonicalize(normalizedText)
+        return negations.any { containsPhrase(text, it) }
     }
 
     fun extractSearchQuery(normalizedText: String): String {
-        val text = PersianTextNormalizer.normalize(normalizedText)
-        val prefixes = listOf("درباره", "برای", "در مورد")
-        val markers = listOf("جستجو کن", "جستجو", "سرچ کن", "سرچ", "گوگل کن")
-        val marker = markers.firstOrNull { text.contains(it) } ?: return ""
+        val text = canonicalize(normalizedText)
+        val markers = listOf("جستجو کن", "جستجو", "جست و جو", "سرچ کن", "سرچ", "گوگل کن", "پیدا کن", "بگرد")
+        val marker = markers.firstOrNull { containsPhrase(text, it) } ?: return ""
         val after = text.substringAfter(marker).trim()
         val before = text.substringBefore(marker).trim()
         var query = if (after.isNotBlank()) after else before
-        prefixes.forEach { prefix -> query = query.removePrefix("$prefix ").trim() }
+        listOf("درباره", "برای", "در مورد").forEach { prefix ->
+            if (query.startsWith("$prefix ")) query = query.removePrefix("$prefix ").trim()
+        }
         return query
     }
 
     fun isAppLaunchRequest(normalizedText: String): Boolean {
-        val text = PersianTextNormalizer.normalize(normalizedText)
-        return text.startsWith("باز کن ") || text.startsWith("اجرا کن ") ||
-            text.endsWith(" باز کن") || text.endsWith(" اجرا کن")
+        val text = canonicalize(normalizedText)
+        return listOf("باز کن", "اجرا کن", "راه بنداز", "بازش کن").any { marker ->
+            text.startsWith("$marker ") || text.endsWith(" $marker")
+        }
     }
 }
