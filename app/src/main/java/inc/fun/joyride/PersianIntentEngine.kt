@@ -108,7 +108,7 @@ object PersianIntentEngine {
 
     fun extractPhoneNumber(input: String): String? {
         val normalized = PersianTextNormalizer.normalize(input)
-        val match = Regex("""(?<![\\w])\\+?\\d[\\d\\s()\\-]{4,}\\d(?![\\w])""")
+        val match = Regex("""(?<![\w])\+?\d[\d\s()\-]{4,}\d(?![\w])""")
             .find(normalized)?.value ?: return null
         return normalizePhoneNumber(match).takeIf { it.count { ch -> ch.isDigit() } >= 6 }
     }
