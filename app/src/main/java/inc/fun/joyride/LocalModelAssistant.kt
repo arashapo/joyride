@@ -179,6 +179,7 @@ class LocalModelAssistant(private val context: Context) {
         var candidate: LoadedModel? = null
         val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
         val failedFile = File(context.filesDir, "assistant-model.litertlm.failed")
+        var candidateInstalled = false
         try {
             // A leftover backup is only disposable after the currently active
             // model has already loaded successfully in this process.
@@ -194,6 +195,7 @@ class LocalModelAssistant(private val context: Context) {
             if (!temporaryFile.renameTo(modelFile)) {
                 error("ذخیره مدل جدید در مسیر نهایی انجام نشد.")
             }
+            candidateInstalled = true
 
             // Initialize from the final persistent path, not the temporary path.
             candidate = createCandidate(modelFile)
@@ -216,7 +218,7 @@ class LocalModelAssistant(private val context: Context) {
                 runCatching { it.engine.close() }
             }
             // Keep a failed candidate separate and restore the previous model.
-            if (modelFile.exists()) {
+            if (candidateInstalled && modelFile.exists()) {
                 if (failedFile.exists()) failedFile.delete()
                 modelFile.renameTo(failedFile)
             }
