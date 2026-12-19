@@ -55,6 +55,7 @@ object PersianCommandUnderstanding {
     )
     private val increasePhrases = listOf("زیاد کن", "بیشتر کن", "ببر بالا", "بلندتر کن", "افزایش بده")
     private val decreasePhrases = listOf("کم کن", "کمتر کن", "بیار پایین", "آروم تر کن", "کاهش بده")
+    private val setPhrases = listOf("تنظیم کن", "تنظیمش کن", "بذار", "قرار بده", "ثبت کن")
     private val openPhrases = listOf("باز کن", "بازش کن", "باز کنی", "بازش کنی", "اجرا کن", "نشون بده", "برو به")
 
     fun isCompatibleAction(result: Result): Boolean {
@@ -116,6 +117,7 @@ object PersianCommandUnderstanding {
             disablePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.DISABLE
             increasePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.INCREASE
             decreasePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.DECREASE
+            setPhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.SET
             openPhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.OPEN
             else -> Operation.UNSPECIFIED
         }
