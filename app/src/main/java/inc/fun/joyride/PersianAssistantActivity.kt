@@ -526,8 +526,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 else -> "تنظیم"
             }
             val detail = if (
-                understanding.target == PersianCommandUnderstanding.Target.VOLUME &&
-                understanding.operation == PersianCommandUnderstanding.Operation.SET
+                understanding.operation == PersianCommandUnderstanding.Operation.SET &&
+                (understanding.target == PersianCommandUnderstanding.Target.VOLUME ||
+                    understanding.target == PersianCommandUnderstanding.Target.BRIGHTNESS)
             ) {
                 PersianCommandParameters.parseVolumePercent(understanding.normalizedCommand)
                     ?.let { " روی $it درصد" }.orEmpty()
