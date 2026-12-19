@@ -32,15 +32,12 @@ object PersianIntentEngine {
     fun canonicalize(input: String): String {
         var text = PersianTextNormalizer.normalize(input)
         // Common spoken/written Persian variants.
-        text = text.replace(Regex("\\bرو\\b"), "را")
-            .replace(Regex("\\bواسه\\b"), "برای")
-            .replace(Regex("\\bمیخوام\\b"), "می خواهم")
-            .replace(Regex("\\bمیخای\\b"), "می خواهی")
-            .replace(Regex("\\bمیخوای\\b"), "می خواهی")
-            .replace(Regex("\\bمیشه\\b"), "می شود")
-            .replace(Regex("\\bنمیشه\\b"), "نمی شود")
-            .replace(Regex("\\s+"), " ")
-            .trim()
+        val wordVariants = mapOf(
+            "رو" to "را", "واسه" to "برای", "میخوام" to "می خواهم",
+            "میخای" to "می خواهی", "میخوای" to "می خواهی",
+            "میشه" to "می شود", "نمیشه" to "نمی شود"
+        )
+        text = text.split(" ").joinToString(" ") { wordVariants[it] ?: it }.trim()
         return text
     }
 
