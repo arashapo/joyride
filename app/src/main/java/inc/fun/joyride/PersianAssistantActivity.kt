@@ -288,9 +288,13 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         val q = PersianIntentEngine.canonicalize(raw)
         if (q.isBlank()) { say("صدایی دریافت نکردم؛ دوباره بگویید."); return }
         conversationMemory.add("user", raw)
-        if (PersianIntentEngine.isExplicitlyNegated(q)) {
-            val reply = "درخواست شما شامل منع انجام این کار است؛ هیچ تغییری اعمال نکردم."
-            say(reply)
+        val understanding = PersianCommandUnderstanding.understand(raw)
+        if (understanding.kind == PersianCommandUnderstanding.Kind.NEGATED) {
+            say("متوجه شدم که نمی‌خواهید این کار انجام شود؛ هیچ تغییری اعمال نکردم.")
+            return
+        }
+        if (understanding.kind == PersianCommandUnderstanding.Kind.AMBIGUOUS) {
+            say("در جمله چند موضوع مختلف شنیدم؛ لطفاً فقط یکی را مشخص کنید.")
             return
         }
         val plan = AssistantCommandPlanner.createPlan(raw)
@@ -303,17 +307,23 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             transcript.text = plan.mapIndexed { index, step -> "${index + 1}. $step" }.joinToString("\n")
             return
         }
-        if (PersianIntentEngine.isInformationRequest(q)) {
+        if (understanding.kind == PersianCommandUnderstanding.Kind.QUESTION) {
             askLocalModel(raw)
             return
         }
-        if (PersianIntentEngine.hasMultipleActionTargets(q)) {
-            say("چند موضوع متفاوت در فرمان شنیدم؛ لطفاً هر فرمان را جداگانه بگویید یا بین مراحل «و بعد» بگذارید.")
+        val command = if (understanding.kind == PersianCommandUnderstanding.Kind.ACTION) {
+            understanding.normalizedCommand
+        } else q
+        if (understanding.kind == PersianCommandUnderstanding.Kind.SEARCH) {
+            val term = PersianIntentEngine.extractSearchQuery(command).ifBlank { raw }
+            val url = "https://www.google.com/search?q=" + java.net.URLEncoder.encode(term, "UTF-8")
+            launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)), "جستجوی اینترنت باز شد")
             return
         }
         try {
             when {
-                PersianIntentEngine.matchesAny(q, "وای فای") || PersianIntentEngine.matchesAny(q, "وایفای") || PersianIntentEngine.matchesAny(q, "wifi") ->
+
+                PersianIntentEngine.matchesAny(command, "وای فای") || PersianIntentEngine.matchesAny(q, "وایفای") || PersianIntentEngine.matchesAny(q, "wifi") ->
                     openSettings(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, "تنظیمات اینترنت باز شد")
                 PersianIntentEngine.matchesAny(q, "حالت پرواز") ->
                     openSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS, "تنظیمات حالت پرواز باز شد")
@@ -360,11 +370,11 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); say("صدای رسانه افزایش یافت") }
                 PersianIntentEngine.matchesAny(q, "صدای کمتر") || PersianIntentEngine.matchesAny(q, "صدا رو کم") ->
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); say("صدای رسانه کاهش یافت") }
-                PersianIntentEngine.isAppLaunchRequest(q) -> {
+                PersianIntentEngine.isAppLaunchRequest(command) -> {
                     val name = when {
-                        q.startsWith("باز کن") -> q.removePrefix("باز کن").trim()
+                        command.startsWith("باز کن") -> command.removePrefix("باز کن").trim()
                         q.startsWith("اجرا کن") -> q.removePrefix("اجرا کن").trim()
-                        else -> q.removeSuffix("اجرا کن").removeSuffix("باز کن").trim()
+                        else -> command.removeSuffix("اجرا کن").removeSuffix("باز کن").trim()
                             .removeSuffix("را").removePrefix("برنامه").trim()
                     }
                     if (name.isBlank()) {
@@ -387,7 +397,11 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                             say("برنامه موردنظر پیدا نشد؛ نام آن را دقیق‌تر بگویید.")
                     }
                 }
-                else -> askLocalModel(raw)
+                else -> {
+                    if (understanding.kind == PersianCommandUnderstanding.Kind.UNKNOWN) {
+                        say("منظور جمله را با اطمینان تشخیص ندادم. می‌توانید کمی واضح‌تر بگویید یا سؤال‌تان را به شکل دیگری مطرح کنید.")
+                    } else askLocalModel(raw)
+                }
             }
         } catch (_: Exception) {
             say("اجرای فرمان ممکن نشد؛ ممکن است اندروید برای آن اجازه بخواهد.")
