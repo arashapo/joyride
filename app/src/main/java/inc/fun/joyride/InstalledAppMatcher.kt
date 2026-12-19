@@ -1,5 +1,7 @@
 package inc.`fun`.joyride
 
+import java.util.Locale
+
 /** Resolves an installed app only when its label match is unambiguous. */
 object InstalledAppMatcher {
     sealed class Result {
@@ -13,10 +15,11 @@ object InstalledAppMatcher {
             .removePrefix("برنامه ")
             .removeSuffix(" را")
             .trim()
+            .lowercase(Locale.ROOT)
         if (normalizedQuery.isBlank()) return Result.NotFound
 
         val normalizedApps = apps.mapNotNull { (packageName, label) ->
-            val normalizedLabel = PersianIntentEngine.canonicalize(label).trim()
+            val normalizedLabel = PersianIntentEngine.canonicalize(label).trim().lowercase(Locale.ROOT)
             if (packageName.isBlank() || normalizedLabel.isBlank()) null
             else packageName to normalizedLabel
         }
