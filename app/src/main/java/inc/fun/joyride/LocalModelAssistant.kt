@@ -37,8 +37,16 @@ class LocalModelAssistant(private val context: Context) {
             if (!modelFile.isFile || modelFile.length() == 0L) {
                 main.post { onState("برای فعال‌کردن هوش مصنوعی محلی، فایل مدل را انتخاب کنید.") }
             } else if (modelFile.length() > maxModelBytes) {
-                main.post {
-                    onState("مدل ذخیره‌شده بیش از سقف ۵۰۰ مگابایت است؛ برای استفاده، یک مدل سازگار کوچک‌تر وارد کنید. فایل قبلی حذف نشده است.")
+                val failedFile = File(context.filesDir, "assistant-model.litertlm.failed")
+                val restored = LocalModelFileRecovery.restoreBackupAfterLoadFailure(
+                    modelFile, backupFile, failedFile
+                )
+                if (restored && modelFile.length() <= maxModelBytes) {
+                    initializeModel(modelFile, onState)
+                } else {
+                    main.post {
+                        onState("مدل ذخیره‌شده بیش از سقف ۵۰۰ مگابایت است؛ نسخه قبلیِ قابل استفاده در دسترس نیست یا آن هم بیش از حد مجاز است. هیچ فایل مدل خودکاری حذف نشد.")
+                    }
                 }
             } else {
                 initializeModel(modelFile, onState)
