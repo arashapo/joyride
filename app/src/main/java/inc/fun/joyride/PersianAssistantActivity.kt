@@ -449,7 +449,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         if (understanding.kind == PersianCommandUnderstanding.Kind.AMBIGUOUS) {
-            say("در جمله چند موضوع مختلف شنیدم؛ لطفاً فقط یکی را مشخص کنید.")
+            say(understanding.clarification ?: "در جمله چند موضوع مختلف شنیدم؛ لطفاً فقط یکی را مشخص کنید.")
             return
         }
         val plan = AssistantCommandPlanner.createPlan(raw)
