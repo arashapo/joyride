@@ -29,7 +29,7 @@ object PersianCommandParameters {
             .joinToString("|") { Regex.escape(it) }
         val unitWords = listOf("یک", "اول", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه")
             .joinToString("|") { Regex.escape(it) }
-        val spokenNumber = "(?:$numberWords(?:\\s+و\\s+(?:$unitWords))?)"
+        val spokenNumber = "(?:(?:$numberWords)(?:\\s+و\\s+(?:$unitWords))?)"
         val pattern = Regex(
             """(?<![\p{L}\d])(?:ساعت\s*)?(\d{1,2}|$spokenNumber)(?::(\d{1,2}))?(?![\p{L}\d])"""
         )
