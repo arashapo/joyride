@@ -10,7 +10,15 @@ object AssistantCommandPlanner {
     )
 
     fun createPlan(raw: String): List<String>? {
-        val steps = raw.split(separators).map { it.trim().trim(',', '،', ';', '؛', '.') }.filter { it.isNotBlank() }
+        val steps = raw.split(separators)
+            .map { it.trim().trim(',', '،', ';', '؛', '.') }
+            .map { step ->
+                step.replaceFirst(
+                    Regex("""^(?:در\s+ابتدا|ابتدا|مرحله\s+اول|اولاً|اول)\s+"""),
+                    ""
+                ).trim()
+            }
+            .filter { it.isNotBlank() }
         if (steps.size !in 2..4) return null
         if (steps.any {
                 PersianCommandUnderstanding.understand(it).kind ==
