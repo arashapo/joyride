@@ -265,6 +265,14 @@ class PersianAssistantCoreTest {
     @Test fun onlyExtractsSmsTextAfterExplicitMarker() {
         assertEquals("سلام حالت چطوره", PersianIntentEngine.extractExplicitMessageBody("به 09123456789 پیام بده: سلام حالت چطوره"))
         assertEquals("", PersianIntentEngine.extractExplicitMessageBody("به 09123456789 پیام بده"))
+        assertEquals(
+            "سلام، حالت چطوره؟",
+            PersianIntentEngine.extractExplicitMessageBody("به 09123456789 پیام بده با متن: سلام، حالت چطوره؟")
+        )
+        assertEquals(
+            "متن ساده",
+            PersianIntentEngine.extractExplicitMessageBody("به 09123456789 پیام بده: متن ساده")
+        )
     }
 
     @Test fun recognizesColloquialCallAndMessageCommands() {
