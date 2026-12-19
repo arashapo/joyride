@@ -671,8 +671,27 @@ class PersianAssistantCoreTest {
             assertTrue(LocalModelFileRecovery.recover(model, temporary, backup))
 
             assertEquals("current-model", model.readText())
-            assertFalse(backup.exists())
+            assertTrue(backup.exists())
             assertFalse(temporary.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun restoresBackupWhenInstalledModelFailsToLoad() {
+        val directory = java.nio.file.Files.createTempDirectory("assistant-model-fallback").toFile()
+        try {
+            val model = java.io.File(directory, "assistant-model.litertlm")
+            val backup = java.io.File(directory, "assistant-model.litertlm.bak")
+            val failed = java.io.File(directory, "assistant-model.litertlm.failed")
+            model.writeText("broken-new-model")
+            backup.writeText("known-good-model")
+
+            assertTrue(LocalModelFileRecovery.restoreBackupAfterLoadFailure(model, backup, failed))
+
+            assertEquals("known-good-model", model.readText())
+            assertFalse(backup.exists())
+            assertFalse(failed.exists())
         } finally {
             directory.deleteRecursively()
         }
