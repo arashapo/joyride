@@ -16,7 +16,7 @@ object AssistantCommandPlanner {
     }
 
     private fun isSupportedStep(raw: String): Boolean {
-        val q = PersianTextNormalizer.normalize(raw)
+        val q = PersianIntentEngine.canonicalize(raw)
         return PersianIntentEngine.isAppLaunchRequest(q) ||
             listOf(
                 "وای فای", "وایفای", "wifi", "حالت پرواز", "موقعیت مکانی",
@@ -27,6 +27,6 @@ object AssistantCommandPlanner {
                 "آهنگ", "موسیقی", "موزیک", "نقشه", "مسیر", "جستجو",
                 "سرچ", "گوگل", "صدای بیشتر", "صدا رو زیاد", "صدای کمتر",
                 "صدا رو کم", "روشنایی", "نور صفحه"
-            ).any { q.contains(it) }
+            ).any { PersianIntentEngine.matchesAny(q, it) }
     }
 }
