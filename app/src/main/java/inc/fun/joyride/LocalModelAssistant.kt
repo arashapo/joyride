@@ -173,6 +173,8 @@ class LocalModelAssistant(private val context: Context) {
                                 "Allowed target values: WIFI, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, BRIGHTNESS, CAMERA, MUSIC, MAPS, ALARM, SETTINGS. " +
                                 "Allowed operation values: ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, ASK, UNSPECIFIED. " +
                                 "For ACTION, choose only one allowed target and operation. If multiple targets, use AMBIGUOUS. " +
+                            "APPS means opening installed-app management only; never use APPS to launch a named app. " +
+                            "Do not infer a phone action from a general question or a vague statement. " +
                                 "If the sentence denies or forbids an action, use NEGATED. If uncertain or unsupported, use UNKNOWN. " +
                                 "Never output an arbitrary command, app package, URL, or code. " +
                                 "JSON schema: {\"kind\":\"UNKNOWN\",\"target\":\"\",\"operation\":\"UNSPECIFIED\",\"confidence\":0.0}"
