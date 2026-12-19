@@ -36,7 +36,9 @@ object PersianTranscriptSelector {
             Ranked(candidate, signature, score)
         }
         val bestScore = ranked.maxOf { it.score }
-        if (bestScore == 0) return candidates.first()
+        // If every alternative is unknown, their order is not evidence of intent.
+        // Ask the user to repeat instead of executing an arbitrary first transcript.
+        if (bestScore == 0) return null
         val best = ranked.filter { it.score == bestScore }
         if (best.map { it.signature }.distinct().size > 1) return null
         return best.first().text
