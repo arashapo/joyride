@@ -80,7 +80,8 @@ object PersianCommandUnderstanding {
             Target.VOLUME -> result.operation in setOf(
                 Operation.INCREASE, Operation.DECREASE, Operation.OPEN, Operation.UNSPECIFIED
             )
-            Target.SPEAKERPHONE -> result.operation in setOf(Operation.ENABLE, Operation.DISABLE, Operation.UNSPECIFIED)
+            // The app can explain how to use the in-call UI, but cannot route call audio itself.
+            Target.SPEAKERPHONE -> false
             Target.BRIGHTNESS -> result.operation in setOf(
                 Operation.INCREASE, Operation.DECREASE, Operation.OPEN, Operation.UNSPECIFIED
             )
