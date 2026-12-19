@@ -795,4 +795,19 @@ class PersianAssistantCoreTest {
         }
     }
 
+
+
+    @Test fun recognizesAdditionalMobileDataPhrases() {
+        val off = PersianCommandUnderstanding.understand("دیتا موبایل رو خاموش کن")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, off.kind)
+        assertEquals(PersianCommandUnderstanding.Target.MOBILE_DATA, off.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, off.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(off))
+
+        val on = PersianCommandUnderstanding.understand("اینترنت موبایل رو وصل کن")
+        assertEquals(PersianCommandUnderstanding.Target.MOBILE_DATA, on.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, on.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(on))
+    }
+
 }
