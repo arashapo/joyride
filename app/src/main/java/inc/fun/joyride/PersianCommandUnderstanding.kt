@@ -268,6 +268,8 @@ object PersianCommandUnderstanding {
             disablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DISABLE
             increasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.INCREASE
             decreasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DECREASE
+            target in setOf(Target.VOLUME, Target.BRIGHTNESS) &&
+                PersianCommandParameters.parseVolumePercent(commandText) != null -> Operation.SET
             setPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.SET
             openPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } ||
                 Regex("""(?:^| )وارد .+ شو$""").containsMatchIn(commandText) -> Operation.OPEN
