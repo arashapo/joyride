@@ -513,10 +513,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         // button tap and a model-inferred action's confirmation already count.
         if (!fromPlan && interpreted == null &&
             understanding.kind == PersianCommandUnderstanding.Kind.ACTION &&
-            understanding.target in setOf(
-                PersianCommandUnderstanding.Target.VOLUME,
-                PersianCommandUnderstanding.Target.BRIGHTNESS
-            ) &&
+            (understanding.target == PersianCommandUnderstanding.Target.VOLUME ||
+                understanding.target == PersianCommandUnderstanding.Target.BRIGHTNESS) &&
             understanding.operation in setOf(
                 PersianCommandUnderstanding.Operation.INCREASE,
                 PersianCommandUnderstanding.Operation.DECREASE,
