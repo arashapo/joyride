@@ -318,6 +318,14 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             override fun onError(error: Int) {
                 status.text = "گفتار دریافت نشد؛ دوباره تلاش کنید."
                 if (pendingAutoListen) pendingAutoListen = false
+                val recoverable = error == SpeechRecognizer.ERROR_NO_MATCH ||
+                    error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                if (recoverable && continuousConversationEnabled && activityVisible) {
+                    window.decorView.postDelayed({
+                        if (continuousConversationEnabled && activityVisible) startListening()
+                    }, 700)
+                }
             }
             override fun onResults(results: Bundle?) {
                 val hypotheses = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
