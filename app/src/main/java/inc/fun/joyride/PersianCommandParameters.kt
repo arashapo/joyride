@@ -72,6 +72,7 @@ object PersianCommandParameters {
         // impossible 24-hour value (for example, 19:00 in the morning).
         if (hour in 13..23 && isMorning) return null
         if (hour in 13..18 && isNight) return null
+        if (hour in 14..23 && isNoon) return null
         if (hour == 0 && periodCount > 0) return null
 
         return when {
