@@ -210,6 +210,14 @@ class PersianAssistantCoreTest {
             listOf("باز کن دوربین", "تقویم رو باز کن"),
             AssistantCommandPlanner.createPlan("باز کن دوربین بعد از اون تقویم رو باز کن")
         )
+        assertEquals(
+            listOf("دوربین رو باز کن", "بلوتوث رو روشن کن"),
+            AssistantCommandPlanner.createPlan("اول دوربین رو باز کن، بعدش بلوتوث رو روشن کن")
+        )
+        assertEquals(
+            listOf("تقویم رو باز کن", "تنظیمات رو باز کن"),
+            AssistantCommandPlanner.createPlan("در ابتدا تقویم رو باز کن؛ سپس تنظیمات رو باز کن")
+        )
         assertEquals(null, AssistantCommandPlanner.createPlan("دوربین و بلوتوث را روشن کن"))
         assertEquals(null, AssistantCommandPlanner.createPlan("بلوتوث بعدش دوربین"))
     }
@@ -422,6 +430,25 @@ class PersianAssistantCoreTest {
         )
     }
 
+    @Test fun speechSelectorRejectsConflictingNumericParameters() {
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(listOf("صدا رو روی بیست درصد تنظیم کن", "صدا رو روی هشتاد درصد تنظیم کن"))
+        )
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(listOf("برای ساعت هفت صبح آلارم بذار", "برای ساعت نه صبح آلارم بذار"))
+        )
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(listOf("برای ساعت هفت آلارم بذار", "برای ساعت نه آلارم بذار"))
+        )
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(listOf("برای پنج دقیقه تایمر بذار", "برای ده دقیقه تایمر بذار"))
+        )
+    }
+
 
     @Test fun asksWhichInternetConnectionTheUserMeans() {
         assertEquals(
@@ -465,6 +492,9 @@ class PersianAssistantCoreTest {
         assertFalse(help.contains("تماس رو روی بلندگو بذار"))
         assertTrue(help.contains("پخش مستقیم آهنگ هنوز پشتیبانی نمی‌شود"))
         assertTrue(help.contains("صفحه رسمی اندروید"))
+        assertTrue(help.contains("نمیخوام وای فای خاموش بشه"))
+        assertTrue(help.contains("بیست و پنج دقیقه"))
+        assertTrue(help.contains("به‌جای حدس‌زدن"))
     }
 
     @Test fun parsesSpokenPersianAlarmTimes() {
@@ -591,7 +621,8 @@ class PersianAssistantCoreTest {
             Triple(PersianCommandUnderstanding.Target.BLUETOOTH, PersianCommandUnderstanding.Operation.DISABLE, "بلوتوث"),
             Triple(PersianCommandUnderstanding.Target.AIRPLANE, PersianCommandUnderstanding.Operation.ENABLE, "حالت پرواز"),
             Triple(PersianCommandUnderstanding.Target.LOCATION, PersianCommandUnderstanding.Operation.DISABLE, "موقعیت مکانی"),
-            Triple(PersianCommandUnderstanding.Target.HOTSPOT, PersianCommandUnderstanding.Operation.ENABLE, "نقطه اتصال")
+            Triple(PersianCommandUnderstanding.Target.HOTSPOT, PersianCommandUnderstanding.Operation.ENABLE, "نقطه اتصال"),
+            Triple(PersianCommandUnderstanding.Target.MOBILE_DATA, PersianCommandUnderstanding.Operation.DISABLE, "داده همراه")
         )
         cases.forEach { (target, operation, option) ->
             val message = PersianCommandUnderstanding.settingsActionMessage(target, operation)
@@ -671,11 +702,49 @@ class PersianAssistantCoreTest {
             assertTrue(LocalModelFileRecovery.recover(model, temporary, backup))
 
             assertEquals("current-model", model.readText())
-            assertFalse(backup.exists())
+            assertTrue(backup.exists())
             assertFalse(temporary.exists())
         } finally {
             directory.deleteRecursively()
         }
+    }
+
+    @Test fun restoresBackupWhenInstalledModelFailsToLoad() {
+        val directory = java.nio.file.Files.createTempDirectory("assistant-model-fallback").toFile()
+        try {
+            val model = java.io.File(directory, "assistant-model.litertlm")
+            val backup = java.io.File(directory, "assistant-model.litertlm.bak")
+            val failed = java.io.File(directory, "assistant-model.litertlm.failed")
+            model.writeText("broken-new-model")
+            backup.writeText("known-good-model")
+
+            assertTrue(LocalModelFileRecovery.restoreBackupAfterLoadFailure(model, backup, failed))
+
+            assertEquals("known-good-model", model.readText())
+            assertFalse(backup.exists())
+            assertFalse(failed.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun reportsModelImportRollbackWithoutClaimingMissingBackupWasRestored() {
+        assertEquals(
+            "مدل قبلی بازیابی شد.",
+            LocalModelFileRecovery.installFailureRecoveryMessage(true, true)
+        )
+        assertEquals(
+            "مدل قبلی‌ای وجود نداشت؛ فایل مدل ناموفق کنار گذاشته شد.",
+            LocalModelFileRecovery.installFailureRecoveryMessage(false, true)
+        )
+        assertEquals(
+            "بازیابی خودکار کامل نشد؛ فایل پشتیبان و فایل‌های باقی‌مانده حذف نشده‌اند.",
+            LocalModelFileRecovery.installFailureRecoveryMessage(true, false)
+        )
+        assertEquals(
+            "بازیابی خودکار کامل نشد؛ فایل پشتیبان و فایل‌های باقی‌مانده حذف نشده‌اند.",
+            LocalModelFileRecovery.installFailureRecoveryMessage(false, false)
+        )
     }
 
     @Test fun removesOrphanedTemporaryModelWhenNoPreviousModelExists() {
@@ -695,5 +764,109 @@ class PersianAssistantCoreTest {
         }
     }
 
+
+
+
+    @Test fun parsesPersianVolumeAndBrightnessPercentages() {
+        assertEquals(50, PersianCommandParameters.parseVolumePercent("صدا رو روی ۵۰ درصد تنظیم کن"))
+        assertEquals(25, PersianCommandParameters.parseVolumePercent("صدای رسانه رو بیست و پنج درصد کن"))
+        assertEquals(40, PersianCommandParameters.parseVolumePercent("نور صفحه رو ۴۰٪ کن"))
+        assertEquals(null, PersianCommandParameters.parseVolumePercent("صدا رو ۱۰۱ درصد کن"))
+        assertEquals(null, PersianCommandParameters.parseVolumePercent("صدا رو زیاد کن"))
+    }
+
+    @Test fun understandsNaturalPercentageCommandsForVolumeAndBrightness() {
+        val volume = PersianCommandUnderstanding.understand("صدا رو ۵۰ درصد کن")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, volume.kind)
+        assertEquals(PersianCommandUnderstanding.Target.VOLUME, volume.target)
+        assertEquals(PersianCommandUnderstanding.Operation.SET, volume.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(volume))
+
+        val brightness = PersianCommandUnderstanding.understand("نور صفحه رو چهل درصد کن")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, brightness.kind)
+        assertEquals(PersianCommandUnderstanding.Target.BRIGHTNESS, brightness.target)
+        assertEquals(PersianCommandUnderstanding.Operation.SET, brightness.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(brightness))
+    }
+
+    @Test fun interpretsColloquialDesiredStatesWithoutMistakingThemForRefusals() {
+        val cases = listOf(
+            "نمیخوام وای فای خاموش بشه" to PersianCommandUnderstanding.Operation.ENABLE,
+            "وای فای روشن نشه" to PersianCommandUnderstanding.Operation.DISABLE,
+            "وای فای خاموش نشه" to PersianCommandUnderstanding.Operation.ENABLE
+        )
+        cases.forEach { (phrase, expectedOperation) ->
+            val result = PersianCommandUnderstanding.understand(phrase)
+            assertEquals(phrase, PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertEquals(phrase, PersianCommandUnderstanding.Target.WIFI, result.target)
+            assertEquals(phrase, expectedOperation, result.operation)
+            assertTrue(phrase, PersianCommandUnderstanding.isCompatibleAction(result))
+        }
+        assertEquals(
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.understand("نمیخوام وای فای روشن بشه").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.understand("وای فای رو خاموش نکن").kind
+        )
+    }
+
+    @Test fun parsesCompoundSpokenTimerAndHalfHourAlarm() {
+        assertEquals(25 * 60, PersianCommandParameters.parseTimerSeconds("برای بیست و پنج دقیقه تایمر بذار"))
+        assertEquals(7 to 30, PersianCommandParameters.parseAlarmTime("برای ساعت هفت و نیم آلارم بذار"))
+        assertEquals(23 to 30, PersianCommandParameters.parseAlarmTime("ساعت بیست و سه و نیم"))
+        assertEquals(null, PersianCommandParameters.parseAlarmTime("ساعت بیست و پنج و نیم"))
+    }
+
+
+
+    @Test fun recognizesLongPoliteAppLaunchRequests() {
+        val phrases = listOf(
+            "میشه تلگرام رو برام باز کنی؟",
+            "لطفاً میشه تلگرام رو برام باز کنی؟",
+            "میشه لطفا لطفاً تلگرام رو برام باز کنی؟",
+            "می‌تونی لطفاً دوربین رو اجرا کنی؟",
+            "برو تو تلگرام",
+            "برو داخل دوربین",
+            "وارد تلگرام شو"
+        )
+        phrases.forEach { phrase ->
+            assertTrue(phrase, PersianIntentEngine.isAppLaunchRequest(phrase))
+        }
+    }
+
+
+
+    @Test fun recognizesAdditionalMobileDataPhrases() {
+        val off = PersianCommandUnderstanding.understand("دیتا موبایل رو خاموش کن")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, off.kind)
+        assertEquals(PersianCommandUnderstanding.Target.MOBILE_DATA, off.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, off.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(off))
+
+        val on = PersianCommandUnderstanding.understand("اینترنت موبایل رو وصل کن")
+        assertEquals(PersianCommandUnderstanding.Target.MOBILE_DATA, on.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, on.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(on))
+    }
+
+
+
+    @Test fun resolvesPersianAlarmDayPeriodsCorrectly() {
+        assertEquals(7, PersianCommandParameters.resolveAlarmHour(7, "ساعت هفت صبح"))
+        assertEquals(19, PersianCommandParameters.resolveAlarmHour(7, "ساعت هفت شب"))
+        assertEquals(14, PersianCommandParameters.resolveAlarmHour(2, "ساعت دو ظهر"))
+        assertEquals(18, PersianCommandParameters.resolveAlarmHour(6, "ساعت شش عصر"))
+        assertEquals(12, PersianCommandParameters.resolveAlarmHour(12, "ساعت دوازده ظهر"))
+        assertEquals(0, PersianCommandParameters.resolveAlarmHour(12, "ساعت دوازده شب"))
+        assertEquals(null, PersianCommandParameters.resolveAlarmHour(7, "ساعت هفت"))
+        assertEquals(null, PersianCommandParameters.resolveAlarmHour(7, "ساعت هفت صبح شب"))
+        assertEquals(null, PersianCommandParameters.resolveAlarmHour(19, "ساعت نوزده صبح"))
+        assertEquals(null, PersianCommandParameters.resolveAlarmHour(13, "ساعت سیزده شب"))
+        assertEquals(null, PersianCommandParameters.resolveAlarmHour(23, "ساعت بیست و سه ظهر"))
+        assertEquals(null, PersianCommandParameters.resolveAlarmHour(0, "ساعت صفر عصر"))
+        assertEquals(null, PersianCommandParameters.resolveAlarmHour(24, "ساعت بیست و چهار"))
+    }
 
 }

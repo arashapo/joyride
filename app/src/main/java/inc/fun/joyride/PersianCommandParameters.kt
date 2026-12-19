@@ -1,6 +1,6 @@
 package inc.`fun`.joyride
 
-/** Parses spoken Persian timer durations; rejects missing or over-24-hour values. */
+/** Parses bounded numeric and spoken Persian command parameters. */
 object PersianCommandParameters {
     private val numbers = mapOf(
         "صفر" to 0, "یک" to 1, "اول" to 1, "دو" to 2, "سه" to 3,
@@ -8,7 +8,8 @@ object PersianCommandParameters {
         "نه" to 9, "ده" to 10, "یازده" to 11, "دوازده" to 12,
         "سیزده" to 13, "چهارده" to 14, "پانزده" to 15, "شانزده" to 16,
         "هفده" to 17, "هجده" to 18, "نوزده" to 19, "بیست" to 20,
-        "سی" to 30, "چهل" to 40, "پنجاه" to 50, "شصت" to 60
+        "سی" to 30, "چهل" to 40, "پنجاه" to 50, "شصت" to 60,
+        "هفتاد" to 70, "هشتاد" to 80, "نود" to 90, "صد" to 100
     )
 
     private fun numberValue(value: String): Long? {
@@ -22,6 +23,9 @@ object PersianCommandParameters {
         return (tens + units).toLong()
     }
 
+    private fun hasPeriod(text: String, period: String): Boolean =
+        PersianIntentEngine.containsPhrase(text, period)
+
     /** Parses a spoken alarm clock time; the caller must resolve AM/PM when needed. */
     fun parseAlarmTime(input: String): Pair<Int, Int>? {
         val text = PersianTextNormalizer.normalize(input)
@@ -30,6 +34,15 @@ object PersianCommandParameters {
         val unitWords = listOf("یک", "اول", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه")
             .joinToString("|") { Regex.escape(it) }
         val spokenNumber = "(?:(?:$numberWords)(?:\\s+و\\s+(?:$unitWords))?)"
+        val halfHourPattern = Regex(
+            """(?<![\p{L}\d])(?:ساعت\s*)?(\d{1,2}|$spokenNumber)\s+و\s+نیم(?![\p{L}\d])"""
+        )
+        val halfHourMatch = halfHourPattern.find(text)
+        if (halfHourMatch != null) {
+            val halfHour = numberValue(halfHourMatch.groupValues[1])?.toInt() ?: return null
+            if (halfHour !in 0..23) return null
+            return halfHour to 30
+        }
         val pattern = Regex(
             """(?<![\p{L}\d])(?:ساعت\s*)?(\d{1,2}|$spokenNumber)(?::(\d{1,2}))?(?![\p{L}\d])"""
         )
@@ -40,11 +53,53 @@ object PersianCommandParameters {
         return hour to minute
     }
 
+    /**
+     * Resolves a spoken 12-hour alarm hour without guessing AM/PM.
+     * Explicit afternoon/evening hours are converted to 24-hour time.
+     */
+    fun resolveAlarmHour(hour: Int, input: String): Int? {
+        if (hour !in 0..23) return null
+        val text = PersianTextNormalizer.normalize(input)
+        val isMorning = PersianCommandParameters.hasPeriod(text, "صبح")
+        val isNight = PersianCommandParameters.hasPeriod(text, "شب")
+        val isAfternoon = PersianCommandParameters.hasPeriod(text, "عصر")
+        val isNoon = PersianCommandParameters.hasPeriod(text, "ظهر")
+        val periodCount = listOf(isMorning, isNight, isAfternoon, isNoon).count { it }
+        if (periodCount > 1) return null
+        if (hour in 1..12 && periodCount == 0) return null
+
+        // Reject contradictory combinations instead of silently preserving an
+        // impossible 24-hour value (for example, 19:00 in the morning).
+        if (hour in 13..23 && isMorning) return null
+        if (hour in 13..18 && isNight) return null
+        if (hour in 14..23 && isNoon) return null
+        if (hour == 0 && periodCount > 0) return null
+
+        return when {
+            hour == 12 && (isMorning || isNight) -> 0
+            hour in 1..11 && (isNight || isAfternoon || isNoon) -> hour + 12
+            else -> hour
+        }
+    }
+
+    /** Parses an explicit Persian volume percentage from digits or spoken numbers. */
+    fun parseVolumePercent(input: String): Int? {
+        val text = PersianTextNormalizer.normalize(input)
+        val numberWords = numbers.keys.sortedByDescending { it.length }
+            .joinToString("|") { Regex.escape(it) }
+        val spokenNumber = "(?:(?:$numberWords)(?:\\s+و\\s+(?:$numberWords))?)"
+        val match = Regex(
+            "(?<![\\p{L}\\d])(\\d{1,3}|$spokenNumber)\\s*(?:درصد|٪|%)"
+        ).find(text) ?: return null
+        val value = numberValue(match.groupValues[1])?.toInt() ?: return null
+        return value.takeIf { it in 0..100 }
+    }
+
     fun parseTimerSeconds(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
         if (text.isBlank()) return null
-        val numberPattern = "(\\d+|نیم|صفر|یک|اول|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|بیست|سی|چهل|پنجاه|شصت)"
-        val durationPattern = Regex(numberPattern + "\\s*(ساعت|دقیقه|ثانیه)")
+        val numberAtom = "(?:\\d+|نیم|صفر|یک|اول|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود|صد)"
+        val durationPattern = Regex("($numberAtom(?:\\s+و\\s+$numberAtom)?)\\s*(ساعت|دقیقه|ثانیه)")
         var total = 0L
         var found = false
         durationPattern.findAll(text).forEach { match ->

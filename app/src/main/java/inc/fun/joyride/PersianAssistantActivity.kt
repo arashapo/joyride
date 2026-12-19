@@ -36,6 +36,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var listen: Button
     private lateinit var modelButton: Button
     private lateinit var planButton: Button
+    private lateinit var cancelPlanButton: Button
     private lateinit var bubbleButton: Button
     private lateinit var preferenceMemoryButton: Button
     private lateinit var conversationModeButton: Button
@@ -45,7 +46,6 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private var plannedStepIndex = 0
     private lateinit var localModel: LocalModelAssistant
     private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
-    private var overlayPermissionPrompted = false
     private var pendingAutoListen = false
     private var pendingContactAction: String? = null
     private var pendingSmsBody: String = ""
@@ -58,7 +58,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         localModel = LocalModelAssistant(this)
         pendingAutoListen = intent.getBooleanExtra("AUTO_LISTEN", false)
         buildUi()
-        localModel.loadExisting { message -> status.text = message }
+        localModel.loadExisting { message ->
+            if (!isFinishing && !isDestroyed) status.text = message
+        }
         startOrRequestFloatingBubble()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             prepareRecognizer()
@@ -86,22 +88,36 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private fun isBubbleEnabled(): Boolean =
         getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", true)
 
-    private fun startOrRequestFloatingBubble() {
-        if (!isBubbleEnabled()) return
-        if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
-            if (!overlayPermissionPrompted) {
-                overlayPermissionPrompted = true
-                status.text = "برای نمایش گوی شناور، اجازه نمایش روی برنامه‌ها را فعال کنید."
-                runCatching {
-                    startActivityForResult(
-                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName)), 43
-                    )
-                }
-            }
-            return
-        }
+    private fun startFloatingBubbleService(): Boolean {
+        if (!isBubbleEnabled()) return false
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) return false
         val serviceIntent = Intent(this, AssistantBubbleService::class.java)
-        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
+        return runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
+            else startService(serviceIntent)
+            true
+        }.getOrElse {
+            if (::status.isInitialized) {
+                status.text = "شروع سرویس گوی شناور ممکن نشد؛ محدودیت اجرای پس‌زمینه یا تنظیمات باتری را بررسی کنید."
+            }
+            false
+        }
+    }
+
+    private fun startOrRequestFloatingBubble(): Boolean {
+        if (!isBubbleEnabled()) return false
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+            status.text = "برای نمایش گوی شناور، اجازه نمایش روی برنامه‌ها را فعال کنید."
+            runCatching {
+                startActivityForResult(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName)), 43
+                )
+            }.onFailure {
+                status.text = "صفحه اجازه نمایش روی برنامه‌ها باز نشد؛ از بخش دسترسی‌های برنامه آن را فعال کنید."
+            }
+            return false
+        }
+        return startFloatingBubbleService()
     }
 
     override fun onResume() {
@@ -110,10 +126,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         if (continuousConversationEnabled && recognizer != null) {
             window.decorView.post { if (continuousConversationEnabled) startListening() }
         }
-        if (isBubbleEnabled() && (android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))) {
-            val serviceIntent = Intent(this, AssistantBubbleService::class.java)
-            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
-        }
+        if (isBubbleEnabled()) startFloatingBubbleService()
     }
 
     private fun buildUi() {
@@ -196,8 +209,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     .edit().putBoolean("enabled", enabled).apply()
                 if (enabled) {
                     bubbleButton.text = "خاموش کردن گوی شناور"
-                    startOrRequestFloatingBubble()
-                    status.text = "درخواست فعال‌سازی گوی شناور ثبت شد."
+                    val started = startOrRequestFloatingBubble()
+                    if (started) status.text = "درخواست فعال‌سازی گوی شناور به سرویس ارسال شد."
                 } else {
                     stopService(Intent(this@PersianAssistantActivity, AssistantBubbleService::class.java))
                     bubbleButton.text = "فعال کردن گوی شناور"
@@ -226,7 +239,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         root.addView(modelButton)
         val modelGuide = TextView(this).apply {
-            text = "مدل پیشنهادی کم‌حجم: Gemma 3 270M IT با قالب LiteRT-LM؛ برای دسته‌بندی فرمان‌های فارسی از مدل محلی استفاده می‌شود. فایل مدل جدا از APK است و حداکثر ۵۰۰ مگابایت (۵۰۰٬۰۰۰٬۰۰۰ بایت) است. این مدل کوچک است و فهم پیچیدهٔ فارسی آن باید روی دستگاه آزمایش شود."
+            text = "مدل سازگار کم‌حجم فعلی: Gemma 3 270M IT با قالب LiteRT-LM. این مدل چندزبانه است و فارسی‌اختصاصی نیست؛ برای فرمان‌های فارسی، قواعد فارسی خود برنامه موتور اصلی هستند و مدل فقط یک دسته‌بند اختیاری است. فهم محاوره و جمله‌های پیچیده با این مدل تضمین‌شده نیست. فایل مدل جدا از APK است و حداکثر ۵۰۰ مگابایت (۵۰۰٬۰۰۰٬۰۰۰ بایت) است."
             textSize = 13f
             setTextColor(0xFFB8C4D8.toInt())
             setPadding(8, 8, 8, 8)
@@ -253,6 +266,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                         plannedSteps = emptyList()
                         plannedStepIndex = 0
                         planButton.visibility = View.GONE
+                        cancelPlanButton.visibility = View.GONE
                         transcript.text = "تاریخچه گفتگو پاک شد."
                         status.text = "حافظه گفتگو پاک شد."
                     }
@@ -274,7 +288,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     if (enabled) {
                         "حافظه ترجیحات محلی فعال شد. فقط مواردی را که صریحاً می‌گویید به خاطر بسپارم ذخیره می‌کنم."
                     } else {
-                        "حافظه ترجیحات خاموش شد. اطلاعات ذخیره‌شده قبلی باقی می‌مانند تا خودتان پاکشان کنید."
+                        "حافظه ترجیحات خاموش شد؛ اطلاعات قبلی باقی می‌مانند اما تا فعال‌سازی دوباره در پاسخ‌ها استفاده نمی‌شوند. برای حذفشان از دکمه پاک‌کردن ترجیحات استفاده کنید."
                     }
                 )
             }
@@ -301,12 +315,25 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { runNextPlannedStep() }
         }
         root.addView(planButton)
+        cancelPlanButton = Button(this).apply {
+            text = "لغو برنامه چندمرحله‌ای"
+            visibility = View.GONE
+            setOnClickListener {
+                plannedSteps = emptyList()
+                plannedStepIndex = 0
+                planButton.visibility = View.GONE
+                cancelPlanButton.visibility = View.GONE
+                status.text = "برنامه چندمرحله‌ای لغو شد؛ هیچ مرحله دیگری اجرا نمی‌شود."
+            }
+        }
+        root.addView(cancelPlanButton)
         root.addView(transcript)
         root.addView(help)
         setContentView(ScrollView(this).apply { addView(root) })
     }
 
     override fun onInit(result: Int) {
+        if (isFinishing || isDestroyed || !::status.isInitialized) return
         if (result != TextToSpeech.SUCCESS) {
             status.text = "موتور گفتار آماده نشد."
             return
@@ -319,7 +346,13 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             tts?.voice = offlinePersianVoice
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
-                override fun onError(utteranceId: String?) {}
+                override fun onError(utteranceId: String?) {
+                    if (continuousConversationEnabled && activityVisible) {
+                        window.decorView.postDelayed({
+                            if (continuousConversationEnabled && activityVisible) startListening()
+                        }, 500)
+                    }
+                }
                 override fun onDone(utteranceId: String?) {
                     if (continuousConversationEnabled && activityVisible) {
                         window.decorView.post {
@@ -344,12 +377,19 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
         recognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { status.text = "گوش می‌دهم…" }
+            override fun onReadyForSpeech(params: Bundle?) {
+                if (isFinishing || isDestroyed || !activityVisible) return
+                status.text = "گوش می‌دهم…"
+            }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { status.text = "در حال بررسی فرمان…" }
+            override fun onEndOfSpeech() {
+                if (isFinishing || isDestroyed || !activityVisible) return
+                status.text = "در حال بررسی فرمان…"
+            }
             override fun onError(error: Int) {
+                if (isFinishing || isDestroyed || !activityVisible) return
                 status.text = when (error) {
                     SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
                         "بسته زبان فارسی برای تشخیص گفتار آفلاین نصب نیست؛ زبان فارسی آفلاین موتور گفتار گوشی را نصب کنید."
@@ -376,6 +416,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
             override fun onResults(results: Bundle?) {
+                if (isFinishing || isDestroyed || !activityVisible) return
                 val hypotheses = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                 val phrase = PersianTranscriptSelector.select(hypotheses)
                 if (phrase == null) {
@@ -439,6 +480,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             plannedSteps = emptyList()
             plannedStepIndex = 0
             planButton.visibility = View.GONE
+            cancelPlanButton.visibility = View.GONE
         }
         val q = PersianIntentEngine.canonicalize(raw)
         if (q.isBlank()) { say("صدایی دریافت نکردم؛ دوباره بگویید."); return }
@@ -470,6 +512,20 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         val understanding = interpreted ?: PersianCommandUnderstanding.understand(raw)
+        // Split an explicitly sequenced request before treating its multiple
+        // targets as an ambiguous single command. Each step is still validated
+        // against the fixed allowlist and requires its own confirmation tap.
+        val plan = AssistantCommandPlanner.createPlan(raw)
+        if (plan != null) {
+            plannedSteps = plan
+            plannedStepIndex = 0
+            planButton.visibility = View.VISIBLE
+            cancelPlanButton.visibility = View.VISIBLE
+            planButton.text = "تأیید اجرای مرحله اول"
+            status.text = "برنامه چندمرحله‌ای آماده است؛ هر مرحله جداگانه با تأیید شما اجرا می‌شود."
+            transcript.text = plan.mapIndexed { index, step -> "${index + 1}. $step" }.joinToString("\n")
+            return
+        }
         if (understanding.kind == PersianCommandUnderstanding.Kind.NEGATED) {
             say("متوجه شدم که نمی‌خواهید این کار انجام شود؛ هیچ تغییری اعمال نکردم.")
             return
@@ -488,14 +544,40 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
             return
         }
-        val plan = AssistantCommandPlanner.createPlan(raw)
-        if (plan != null) {
-            plannedSteps = plan
-            plannedStepIndex = 0
-            planButton.visibility = View.VISIBLE
-            planButton.text = "تأیید اجرای مرحله اول"
-            status.text = "برنامه چندمرحله‌ای آماده است؛ هر مرحله جداگانه با تأیید شما اجرا می‌شود."
-            transcript.text = plan.mapIndexed { index, step -> "${index + 1}. $step" }.joinToString("\n")
+        // Direct device-state changes require confirmation. A planned step's
+        // button tap and a model-inferred action's confirmation already count.
+        if (!fromPlan && interpreted == null &&
+            understanding.kind == PersianCommandUnderstanding.Kind.ACTION &&
+            (understanding.target == PersianCommandUnderstanding.Target.VOLUME ||
+                understanding.target == PersianCommandUnderstanding.Target.BRIGHTNESS) &&
+            understanding.operation in setOf(
+                PersianCommandUnderstanding.Operation.INCREASE,
+                PersianCommandUnderstanding.Operation.DECREASE,
+                PersianCommandUnderstanding.Operation.SET
+            )
+        ) {
+            val targetLabel = understanding.target?.canonical ?: "تنظیم"
+            val operationLabel = when (understanding.operation) {
+                PersianCommandUnderstanding.Operation.INCREASE -> "افزایش"
+                PersianCommandUnderstanding.Operation.DECREASE -> "کاهش"
+                else -> "تنظیم"
+            }
+            val detail = if (
+                understanding.operation == PersianCommandUnderstanding.Operation.SET &&
+                (understanding.target == PersianCommandUnderstanding.Target.VOLUME ||
+                    understanding.target == PersianCommandUnderstanding.Target.BRIGHTNESS)
+            ) {
+                PersianCommandParameters.parseVolumePercent(understanding.normalizedCommand)
+                    ?.let { " روی $it درصد" }.orEmpty()
+            } else ""
+            AlertDialog.Builder(this)
+                .setTitle("تأیید تغییر تنظیم")
+                .setMessage("آیا می‌خواهید $operationLabel $targetLabel$detail انجام شود؟")
+                .setNegativeButton("لغو", null)
+                .setPositiveButton("تأیید") { _, _ ->
+                    execute(raw, understanding, recordUser = false, fromPlan = fromPlan)
+                }
+                .show()
             return
         }
         if (understanding.kind == PersianCommandUnderstanding.Kind.QUESTION) {
@@ -514,6 +596,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             when {
 
+                understanding.target == PersianCommandUnderstanding.Target.MOBILE_DATA ||
+                    PersianIntentEngine.matchesAny(command, "دیتای سیم کارت", "دیتا سیم کارت", "داده سیم کارت", "اینترنت سیم کارت", "داده همراه", "دیتای همراه", "دیتای موبایل", "دیتا موبایل", "اینترنت موبایل", "اینترنت همراه", "داده موبایل") ->
+                    openSettings(Settings.ACTION_DATA_USAGE_SETTINGS, PersianCommandUnderstanding.settingsActionMessage(PersianCommandUnderstanding.Target.MOBILE_DATA, understanding.operation))
                 understanding.target == PersianCommandUnderstanding.Target.WIFI ||
                     PersianIntentEngine.matchesAny(command, "وای فای") || PersianIntentEngine.matchesAny(command, "وایفای") || PersianIntentEngine.matchesAny(command, "wifi") ->
                     openSettings(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, PersianCommandUnderstanding.settingsActionMessage(PersianCommandUnderstanding.Target.WIFI, understanding.operation))
@@ -558,6 +643,12 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     PersianIntentEngine.matchesAny(command, "روشنایی") ||
                     PersianIntentEngine.matchesAny(command, "نور صفحه") ->
                     when (understanding.operation) {
+                        PersianCommandUnderstanding.Operation.SET -> {
+                            val percent = PersianCommandParameters.parseVolumePercent(command)
+                            if (percent == null) {
+                                say("درصد روشنایی موردنظر را بگویید؛ مثلاً روشنایی را روی پنجاه درصد تنظیم کن.")
+                            } else setBrightnessPercent(percent)
+                        }
                         PersianCommandUnderstanding.Operation.INCREASE -> adjustBrightness(32)
                         PersianCommandUnderstanding.Operation.DECREASE -> adjustBrightness(-32)
                         else -> when {
@@ -628,22 +719,16 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                         val time = PersianCommandParameters.parseAlarmTime(command)
                         val hour = time?.first
                         val minute = time?.second ?: 0
-                        val hasDayPeriod = PersianIntentEngine.matchesAny(command, "صبح") ||
-                            PersianIntentEngine.matchesAny(command, "شب") ||
-                            PersianIntentEngine.matchesAny(command, "عصر") ||
-                            PersianIntentEngine.matchesAny(command, "ظهر")
-                        if (hour == null || hour !in 0..23 || minute !in 0..59) {
-                            say("زمان آلارم را واضح بگویید؛ مثلاً آلارم ساعت ۷:۳۰ صبح.")
-                        } else if (hour in 1..12 && !hasDayPeriod) {
-                            say("منظورتان ساعت $hour صبح است یا شب؟")
-                        } else {
-                            val finalHour = when {
-                                hour == 12 && (PersianIntentEngine.matchesAny(command, "شب") ||
-                                    PersianIntentEngine.matchesAny(command, "صبح")) -> 0
-                                hour in 1..11 && (PersianIntentEngine.matchesAny(command, "شب") ||
-                                    PersianIntentEngine.matchesAny(command, "عصر")) -> hour + 12
-                                else -> hour
+                        val finalHour = hour?.let {
+                            PersianCommandParameters.resolveAlarmHour(it, command)
+                        }
+                        if (hour == null || finalHour == null || minute !in 0..59) {
+                            if (hour != null && hour in 1..12 && finalHour == null) {
+                                say("منظورتان ساعت $hour صبح است، ظهر است یا شب؟")
+                            } else {
+                                say("زمان آلارم را واضح بگویید؛ مثلاً آلارم ساعت ۷:۳۰ صبح.")
                             }
+                        } else {
                             val alarmIntent = Intent(AlarmClock.ACTION_SET_ALARM)
                                 .putExtra(AlarmClock.EXTRA_HOUR, finalHour)
                                 .putExtra(AlarmClock.EXTRA_MINUTES, minute)
@@ -669,6 +754,18 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)), "جستجوی اینترنت باز شد")
                 }
                 understanding.target == PersianCommandUnderstanding.Target.VOLUME &&
+                    understanding.operation == PersianCommandUnderstanding.Operation.SET -> {
+                    val percent = PersianCommandParameters.parseVolumePercent(command)
+                    if (percent == null) {
+                        say("درصد صدای موردنظر را بگویید؛ مثلاً صدا را روی پنجاه درصد تنظیم کن.")
+                    } else {
+                        val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                        val targetVolume = ((percent * maxVolume) + 50) / 100
+                        audio.setStreamVolume(AudioManager.STREAM_MUSIC, targetVolume, AudioManager.FLAG_SHOW_UI)
+                        say("صدای رسانه روی $percent درصد تنظیم شد.")
+                    }
+                }
+                understanding.target == PersianCommandUnderstanding.Target.VOLUME &&
                     understanding.operation == PersianCommandUnderstanding.Operation.INCREASE ->
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); say("صدای رسانه افزایش یافت") }
                 understanding.target == PersianCommandUnderstanding.Target.VOLUME &&
@@ -679,20 +776,37 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 PersianIntentEngine.matchesAny(command, "صدای کمتر") || PersianIntentEngine.matchesAny(command, "صدا رو کم") ->
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); say("صدای رسانه کاهش یافت") }
                 PersianIntentEngine.isAppLaunchRequest(command) -> {
-                    val name = when {
-                        command.startsWith("باز کن ") -> command.removePrefix("باز کن ").trim()
-                        command.startsWith("اجرا کن ") -> command.removePrefix("اجرا کن ").trim()
-                        command.startsWith("برو تو ") -> command.removePrefix("برو تو ").trim()
-                        command.startsWith("برو داخل ") -> command.removePrefix("برو داخل ").trim()
-                        command.startsWith("برنامه ") -> command.removePrefix("برنامه ").trim()
-                            .removeSuffix(" اجرا کن").removeSuffix(" باز کن")
-                            .removeSuffix(" بازش کن").removeSuffix(" بیار بالا")
-                            .removeSuffix(" راه بنداز").trim()
-                        else -> listOf("اجرا کن", "باز کن", "بازش کن", "بیار بالا", "راه بنداز")
-                            .firstOrNull { command.endsWith(" $it") }
-                            ?.let { command.removeSuffix(" $it").trim() }
-                            ?: command
-                    }.removeSuffix(" را").removeSuffix(" رو").trim()
+                    var name = command
+                    val politePrefixes = listOf(
+                        "لطفاً ", "لطفا ", "می شود ", "میشه ", "می توانی ", "میتوانی ",
+                        "برو تو ", "برو داخل "
+                    )
+                    while (true) {
+                        val prefix = politePrefixes.firstOrNull { name.startsWith(it) } ?: break
+                        name = name.removePrefix(prefix).trimStart()
+                    }
+                    val launchSuffixes = listOf(
+                        "اجراش کنی لطفاً", "اجراش کنی لطفا", "اجرا کنی لطفاً", "اجرا کنی لطفا",
+                        "بازش کنی لطفاً", "بازش کنی لطفا", "باز کنی لطفاً", "باز کنی لطفا",
+                        "اجراش کنی", "اجرا کنی", "بازش کنی", "باز کنی",
+                        "اجرا کن", "بازش کن", "باز کن", "بیار بالا",
+                        "راهش بنداز", "راه بنداز"
+                    )
+                    while (true) {
+                        val suffix = launchSuffixes.firstOrNull { name.endsWith(" $it") } ?: break
+                        name = name.removeSuffix(" $suffix").trimEnd()
+                    }
+                    if (name.startsWith("وارد ") && name.endsWith(" شو")) {
+                        name = name.removePrefix("وارد ").removeSuffix(" شو").trim()
+                    }
+                    name = name.replace(Regex("(^|\\s)(?:لطفاً|لطفا)(?=\\s|$)"), " ")
+                        .replace(Regex("\\s+(?:را|رو)\\s+"), " ")
+                        .replace(Regex("\\s+(?:برام|برای من)(?=\\s|$)"), "")
+                        .removePrefix("برنامه ")
+                        .trim()
+                        .removeSuffix(" را")
+                        .removeSuffix(" رو")
+                        .trim()
                     if (name.isBlank()) {
                         say("نام برنامه را هم بگویید.")
                         return
@@ -720,19 +834,29 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                             (if (role == "user") "کاربر: " else "دستیار: ") + message
                         }
                         localModel.interpretCommand(raw, recentContext) { modelResult ->
+                            if (isFinishing || isDestroyed) return@interpretCommand
                             when (modelResult?.kind) {
-                                PersianCommandUnderstanding.Kind.ACTION ->
+                                PersianCommandUnderstanding.Kind.ACTION -> {
+                                    val detail = if (
+                                        modelResult.operation == PersianCommandUnderstanding.Operation.SET &&
+                                        (modelResult.target == PersianCommandUnderstanding.Target.VOLUME ||
+                                            modelResult.target == PersianCommandUnderstanding.Target.BRIGHTNESS)
+                                    ) {
+                                        PersianCommandParameters.parseVolumePercent(raw)
+                                            ?.let { "، روی $it درصد" }.orEmpty()
+                                    } else ""
                                     AlertDialog.Builder(this)
                                         .setTitle("تأیید برداشت دستیار")
                                         .setMessage(
                                             "برداشت من این است: ${modelResult.target?.canonical ?: "فرمان"}، " +
-                                                "${modelResult.operation.name}. آیا همین منظور شماست؟"
+                                                "${modelResult.operation.name}$detail. آیا همین منظور شماست؟"
                                         )
                                         .setNegativeButton("لغو", null)
                                         .setPositiveButton("تأیید") { _, _ ->
                                             execute(raw, modelResult, recordUser = false)
                                         }
                                         .show()
+                                }
                                 PersianCommandUnderstanding.Kind.QUESTION -> askLocalModel(raw)
                                 PersianCommandUnderstanding.Kind.AMBIGUOUS ->
                                     say("مدل هم چند برداشت ممکن تشخیص داد؛ لطفاً منظورتان را دقیق‌تر بگویید.")
@@ -753,15 +877,24 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private fun runNextPlannedStep() {
         if (plannedStepIndex >= plannedSteps.size) {
             planButton.visibility = View.GONE
+            cancelPlanButton.visibility = View.GONE
             plannedSteps = emptyList()
+            plannedStepIndex = 0
             status.text = "برنامه چندمرحله‌ای پایان یافت."
             return
         }
         val step = plannedSteps[plannedStepIndex++]
-        planButton.text = if (plannedStepIndex < plannedSteps.size) "اجرای مرحله بعد" else "پایان برنامه"
+        planButton.text = if (plannedStepIndex < plannedSteps.size) {
+            "تأیید اجرای مرحله بعد"
+        } else {
+            "در حال اجرای مرحله پایانی…"
+        }
         execute(step, fromPlan = true)
         if (plannedStepIndex >= plannedSteps.size) {
-            planButton.text = "پایان برنامه"
+            plannedSteps = emptyList()
+            plannedStepIndex = 0
+            planButton.visibility = View.GONE
+            cancelPlanButton.visibility = View.GONE
         }
     }
 
@@ -770,11 +903,15 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         val context = conversationMemory.recent().takeLast(8).joinToString("\n") { (role, message) ->
             (if (role == "user") "کاربر: " else "دستیار: ") + message
         }
-        val preferences = conversationMemory.savedPreferences()
+        // Disabled preference memory must not be injected into model context.
+        val preferences = if (conversationMemory.isPreferenceMemoryEnabled()) {
+            conversationMemory.savedPreferences()
+        } else emptyList()
         val preferenceContext = if (preferences.isEmpty()) "" else
             "\nترجیحات صریحاً ذخیره‌شده کاربر (فقط برای شخصی‌سازی پاسخ):\n" +
                 preferences.joinToString("\n") { "- $it" }
         localModel.ask("پیشینه گفتگو:\n$context$preferenceContext\n\nدرخواست فعلی کاربر: $userText") { answer ->
+            if (isFinishing || isDestroyed) return@ask
             if (answer.isNullOrBlank()) say("مدل آفلاین هنوز بارگذاری نشده است. از دکمه انتخاب مدل، فایل سازگار .litertlm را وارد کنید.")
             else say(answer)
         }
@@ -818,6 +955,27 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         })
     }
 
+    private fun setBrightnessPercent(percent: Int) {
+        if (percent !in 0..100) {
+            say("درصد روشنایی باید بین صفر تا صد باشد.")
+            return
+        }
+        if (!Settings.System.canWrite(this)) {
+            val permissionIntent = Intent(
+                Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                android.net.Uri.parse("package:$packageName")
+            )
+            launch(permissionIntent, "برای تغییر مستقیم روشنایی، اجازه تنظیمات سیستم را فعال کنید.")
+            return
+        }
+        val value = ((percent * 255) + 50) / 100
+        if (Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, value)) {
+            say("روشنایی صفحه روی $percent درصد تنظیم شد.")
+        } else {
+            say("تغییر روشنایی انجام نشد.")
+        }
+    }
+
     private fun adjustBrightness(delta: Int) {
         if (!Settings.System.canWrite(this)) {
             val permissionIntent = Intent(
@@ -854,8 +1012,11 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 43) {
             if (android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
-                startOrRequestFloatingBubble()
-                say("گوی شناور فعال شد. برای صحبت، روی آن بزنید.")
+                if (startFloatingBubbleService()) {
+                    say("درخواست اجرای گوی شناور به سرویس ارسال شد؛ نمایش آن به محدودیت‌های اندروید بستگی دارد.")
+                } else {
+                    say("سرویس گوی شناور شروع نشد؛ وضعیت دسترسی و محدودیت باتری را بررسی کنید.")
+                }
             } else say("بدون اجازه نمایش روی برنامه‌ها، گوی شناور فعال نمی‌شود.")
             return
         }
@@ -865,7 +1026,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 say("فایل مدل انتخاب نشد.")
             } else {
                 status.text = "در حال واردکردن و آماده‌سازی مدل آفلاین…"
-                localModel.loadFromUri(modelUri) { message -> say(message) }
+                localModel.loadFromUri(modelUri) { message ->
+                    if (!isFinishing && !isDestroyed) say(message)
+                }
             }
             return
         }

@@ -25,29 +25,47 @@ class LocalModelAssistant(private val context: Context) {
     private var closed = false
     private val maxModelBytes = 500_000_000L
 
+    companion object {
+        // Activity recreation can create a second assistant instance while an
+        // earlier import is still running. Serialize access to the shared files.
+        private val modelStorageLock = Any()
+    }
+
     fun loadExisting(onState: (String) -> Unit) {
         worker.execute {
+            synchronized(modelStorageLock) {
             val modelFile = File(context.filesDir, "assistant-model.litertlm")
             val temporaryFile = File(context.filesDir, "assistant-model.litertlm.tmp")
             val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
-            if (!LocalModelFileRecovery.recover(modelFile, temporaryFile, backupFile)) {
+            val failedFile = File(context.filesDir, "assistant-model.litertlm.failed")
+            if (!LocalModelFileRecovery.recover(modelFile, temporaryFile, backupFile, failedFile)) {
                 main.post { onState("بازیابی مدل قبلی از فایل پشتیبان ممکن نشد؛ فایل پشتیبان حذف نشده است.") }
                 return@execute
             }
             if (!modelFile.isFile || modelFile.length() == 0L) {
                 main.post { onState("برای فعال‌کردن هوش مصنوعی محلی، فایل مدل را انتخاب کنید.") }
             } else if (modelFile.length() > maxModelBytes) {
-                main.post {
-                    onState("مدل ذخیره‌شده بیش از سقف ۵۰۰ مگابایت است؛ برای استفاده، یک مدل سازگار کوچک‌تر وارد کنید. فایل قبلی حذف نشده است.")
+                val restored = backupFile.isFile && backupFile.length() in 1..maxModelBytes &&
+                    LocalModelFileRecovery.restoreBackupAfterLoadFailure(
+                        modelFile, backupFile, failedFile
+                    )
+                if (restored && modelFile.length() <= maxModelBytes) {
+                    initializeModel(modelFile, onState)
+                } else {
+                    main.post {
+                        onState("مدل فعلی و نسخه پشتیبان برای بارگذاری از سقف ۵۰۰ مگابایت بزرگ‌تر هستند یا بازیابی ممکن نشد؛ فایل باقی‌مانده حذف نشده است.")
+                    }
                 }
             } else {
                 initializeModel(modelFile, onState)
+            }
             }
         }
     }
 
     fun loadFromUri(uri: Uri, onState: (String) -> Unit) {
         worker.execute {
+            synchronized(modelStorageLock) {
             try {
                 val modelFile = File(context.filesDir, "assistant-model.litertlm")
                 val temporaryFile = File(context.filesDir, "assistant-model.litertlm.tmp")
@@ -79,6 +97,7 @@ class LocalModelAssistant(private val context: Context) {
                 installCandidateModel(temporaryFile, modelFile, onState)
             } catch (error: Exception) {
                 main.post { onState("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
+            }
             }
         }
     }
@@ -117,6 +136,8 @@ class LocalModelAssistant(private val context: Context) {
     }
 
     private fun initializeModel(modelFile: File, onState: (String) -> Unit) {
+        val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
+        val failedFile = File(context.filesDir, "assistant-model.litertlm.failed")
         try {
             val candidate = createCandidate(modelFile)
             val oldConversation = conversation
@@ -125,30 +146,66 @@ class LocalModelAssistant(private val context: Context) {
             conversation = candidate.conversation
             runCatching { oldConversation?.close() }
             runCatching { oldEngine?.close() }
+            LocalModelFileRecovery.discardBackupAfterSuccessfulLoad(backupFile)
             main.post { onState("مدل هوش مصنوعی آفلاین آماده است.") }
-        } catch (error: Exception) {
-            main.post { onState("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
+        } catch (firstError: Exception) {
+            val restored = backupFile.isFile && backupFile.length() in 1..maxModelBytes &&
+                LocalModelFileRecovery.restoreBackupAfterLoadFailure(
+                    modelFile, backupFile, failedFile
+                )
+            if (restored) {
+                try {
+                    val fallback = createCandidate(modelFile)
+                    val oldConversation = conversation
+                    val oldEngine = engine
+                    engine = fallback.engine
+                    conversation = fallback.conversation
+                    runCatching { oldConversation?.close() }
+                    runCatching { oldEngine?.close() }
+                    main.post { onState("مدل جدید قابل بارگذاری نبود؛ مدل قبلی با موفقیت بازیابی شد.") }
+                    return
+                } catch (backupError: Exception) {
+                    main.post {
+                        onState("مدل جدید و نسخه پشتیبان بارگذاری نشدند؛ فایل پشتیبان حفظ شده است. خطا: ${backupError.message ?: firstError.message ?: "ناشناخته"}")
+                    }
+                    return
+                }
+            }
+            main.post { onState("بارگذاری مدل انجام نشد: ${firstError.message ?: "خطای ناشناخته"}") }
         }
     }
 
     /**
-     * Validate and initialize the new model before replacing the saved model.
-     * A failed import keeps both the previous model file and loaded engine intact.
+     * Install the candidate at its final path before initializing it.
+     * LiteRT may access modelPath lazily, so initializing from the temporary
+     * filename and then renaming that file can leave the engine pointing at a
+     * path that no longer exists. The previous model remains in .bak until the
+     * candidate initialized successfully from its final installed path.
      */
     private fun installCandidateModel(temporaryFile: File, modelFile: File, onState: (String) -> Unit) {
         var candidate: LoadedModel? = null
         val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
+        val failedFile = File(context.filesDir, "assistant-model.litertlm.failed")
+        var candidateInstalled = false
         try {
-            candidate = createCandidate(temporaryFile)
-            backupFile.delete()
-            val hadPreviousModel = modelFile.exists()
-            if (hadPreviousModel) {
+            // A leftover backup is only disposable after the currently active
+            // model has already loaded successfully in this process.
+            if (backupFile.exists()) {
+                check(conversation != null && backupFile.delete()) {
+                    "نسخه پشتیبان قبلی هنوز تعیین تکلیف نشده است؛ برای جلوگیری از حذف مدل سالم، واردکردن مدل جدید متوقف شد."
+                }
+            }
+
+            if (modelFile.exists()) {
                 check(modelFile.renameTo(backupFile)) { "پشتیبان‌گیری از مدل قبلی ممکن نشد." }
             }
             if (!temporaryFile.renameTo(modelFile)) {
-                if (hadPreviousModel) backupFile.renameTo(modelFile)
-                error("ذخیره مدل جدید انجام نشد.")
+                error("ذخیره مدل جدید در مسیر نهایی انجام نشد.")
             }
+            candidateInstalled = true
+
+            // Initialize from the final persistent path, not the temporary path.
+            candidate = createCandidate(modelFile)
 
             val oldConversation = conversation
             val oldEngine = engine
@@ -157,16 +214,41 @@ class LocalModelAssistant(private val context: Context) {
             candidate = null
             runCatching { oldConversation?.close() }
             runCatching { oldEngine?.close() }
-            backupFile.delete()
+
+            // The new model is now initialized from its final path.
+            runCatching { if (backupFile.exists()) backupFile.delete() }
+            runCatching { if (failedFile.exists()) failedFile.delete() }
             main.post { onState("مدل هوش مصنوعی آفلاین آماده است.") }
         } catch (error: Exception) {
             candidate?.let {
                 runCatching { it.conversation.close() }
                 runCatching { it.engine.close() }
             }
-            if (backupFile.exists() && !modelFile.exists()) backupFile.renameTo(modelFile)
-            temporaryFile.delete()
-            main.post { onState("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
+            // Restore the old model only through checked file operations. Never
+            // report recovery as successful if a stale failed-file blocks the move.
+            val hadPreviousModel = backupFile.isFile
+            val restoredPrevious = if (hadPreviousModel) {
+                LocalModelFileRecovery.restoreBackupAfterLoadFailure(
+                    modelFile, backupFile, failedFile
+                )
+            } else {
+                if (candidateInstalled && modelFile.exists()) {
+                    if (failedFile.exists() && !failedFile.delete()) {
+                        false
+                    } else {
+                        modelFile.renameTo(failedFile)
+                    }
+                } else {
+                    true
+                }
+            }
+            if (temporaryFile.exists()) temporaryFile.delete()
+            main.post {
+                val recoveryMessage = LocalModelFileRecovery.installFailureRecoveryMessage(
+                    hadPreviousModel, restoredPrevious
+                )
+                onState("مدل جدید بارگذاری نشد؛ $recoveryMessage ${error.message ?: "خطای ناشناخته"}")
+            }
         }
     }
 
@@ -190,7 +272,7 @@ class LocalModelAssistant(private val context: Context) {
                                 "همیشه دستورها و تحلیل داخلی را فارسی در نظر بگیر، اما خروجی را فقط به شکل یک شیء JSON بده. " +
                                 "هیچ فرمانی را اجرا نکن و هیچ کار تازه‌ای پیشنهاد یا اختراع نکن. " +
                                 "مقادیر مجاز kind: ACTION, QUESTION, AMBIGUOUS, NEGATED, UNKNOWN. " +
-                                "مقادیر مجاز target: WIFI, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, BRIGHTNESS, CAMERA, MUSIC, MAPS, ALARM, PHONE, MESSAGES, CALENDAR, CONTACTS, FILES, TIMER, SETTINGS. " +
+                                "مقادیر مجاز target: WIFI, MOBILE_DATA, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, BRIGHTNESS, CAMERA, MUSIC, MAPS, ALARM, PHONE, MESSAGES, CALENDAR, CONTACTS, FILES, TIMER, SETTINGS. " +
                                 "مقادیر مجاز operation: ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, ASK, UNSPECIFIED. " +
                                 "برای ACTION فقط یک هدف و یک عملیات مجاز انتخاب کن؛ اگر چند هدف وجود دارد AMBIGUOUS بده. " +
                                 "APPS فقط به معنی بازکردن مدیریت برنامه‌های نصب‌شده است؛ برای اجرای برنامه‌ای با نام مشخص از APPS استفاده نکن. " +

@@ -11,6 +11,7 @@ object PersianCommandUnderstanding {
 
     enum class Target(val canonical: String, val phrases: List<String>) {
         WIFI("وای فای", listOf("وای فای", "وایفای", "wifi", "wi fi", "وایرلس", "اینترنت بی سیم", "شبکه بی سیم", "شبکه اینترنت بی سیم", "دیتای وای فای")),
+        MOBILE_DATA("داده همراه", listOf("دیتای سیم کارت", "دیتا سیم کارت", "داده سیم کارت", "اینترنت سیم کارت", "داده همراه", "دیتای همراه", "دیتای موبایل", "دیتا موبایل", "اینترنت موبایل", "اینترنت همراه", "داده موبایل", "mobile data", "cellular data")),
         BLUETOOTH("بلوتوث", listOf("بلوتوث", "bluetooth", "دندونه آبی")),
         AIRPLANE("حالت پرواز", listOf("حالت پرواز", "پرواز")),
         LOCATION("موقعیت مکانی", listOf("موقعیت مکانی", "لوکیشن", "مکان گوشی", "جای من", "مکان یابی", "جی پی اس", "gps")),
@@ -70,7 +71,7 @@ object PersianCommandUnderstanding {
         "صداشو کم کن", "آروم تر کن", "آروم‌تر کن", "آروم کن", "کاهش بده", "تا آخر کم کن",
         "یه مقدار کمترش کن", "کمی پایین‌تر بیارش", "بذار روی کمترین حالت", "کمترش کن لطفا")
     private val setPhrases = listOf("تنظیم کن", "تنظیمش کن", "بذار", "قرار بده", "ثبت کن")
-    private val openPhrases = listOf("باز کن", "بازش کن", "باز کنی", "بازش کنی", "اجرا کن", "نشون بده", "برو به",
+    private val openPhrases = listOf("باز کن", "بازش کن", "باز کنی", "بازش کنی", "اجرا کن", "اجرا کنی", "اجراش کنی", "نشون بده", "برو به",
         "واردش شو", "برو داخلش", "برنامه رو بیار بالا", "صفحه اش رو باز کن")
 
     fun isCompatibleAction(result: Result): Boolean {
@@ -78,12 +79,12 @@ object PersianCommandUnderstanding {
         val target = result.target ?: return false
         return when (target) {
             Target.VOLUME -> result.operation in setOf(
-                Operation.INCREASE, Operation.DECREASE, Operation.OPEN, Operation.UNSPECIFIED
+                Operation.INCREASE, Operation.DECREASE, Operation.SET, Operation.OPEN, Operation.UNSPECIFIED
             )
             // The app can explain how to use the in-call UI, but cannot route call audio itself.
             Target.SPEAKERPHONE -> false
             Target.BRIGHTNESS -> result.operation in setOf(
-                Operation.INCREASE, Operation.DECREASE, Operation.OPEN, Operation.UNSPECIFIED
+                Operation.INCREASE, Operation.DECREASE, Operation.SET, Operation.OPEN, Operation.UNSPECIFIED
             )
             Target.ALARM -> result.operation in setOf(
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
@@ -95,7 +96,7 @@ object PersianCommandUnderstanding {
             Target.TIMER -> result.operation in setOf(
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
             )
-            Target.WIFI, Target.BLUETOOTH, Target.AIRPLANE, Target.LOCATION,
+            Target.WIFI, Target.MOBILE_DATA, Target.BLUETOOTH, Target.AIRPLANE, Target.LOCATION,
             Target.BATTERY, Target.HOTSPOT -> result.operation in setOf(
                 Operation.ENABLE, Operation.DISABLE, Operation.OPEN, Operation.UNSPECIFIED
             )
@@ -111,6 +112,7 @@ object PersianCommandUnderstanding {
     fun settingsActionMessage(target: Target, operation: Operation): String {
         val (page, option) = when (target) {
             Target.WIFI -> "تنظیمات اتصال" to "وای فای"
+            Target.MOBILE_DATA -> "تنظیمات مصرف داده" to "داده همراه"
             Target.BLUETOOTH -> "تنظیمات بلوتوث" to "بلوتوث"
             Target.AIRPLANE -> "تنظیمات حالت پرواز" to "حالت پرواز"
             Target.LOCATION -> "تنظیمات موقعیت مکانی" to "موقعیت مکانی"
@@ -179,6 +181,29 @@ object PersianCommandUnderstanding {
         return text.substring(0, purposeAfterVerb.first).trim()
     }
 
+    /**
+     * Persian state-preference phrasing is not always a refusal.
+     * «روشن نباشه» requests DISABLE, while «خاموش نباشه» requests ENABLE.
+     * «نمی‌خواهم خاموش شود» requests ENABLE; a prohibition against turning
+     * something on remains a negation and must not trigger an action.
+     */
+    private fun requestedStateOperation(text: String): Operation? {
+        val value = PersianIntentEngine.canonicalize(text)
+        return when {
+            Regex("""نمی خواهم.*(?:خاموش|غیرفعال).*(?:باشه|باشد|بشه|شه|شود|بمونه|بماند)""").containsMatchIn(value) ->
+                Operation.ENABLE
+            Regex("""(?:روشن|فعال)\s+(?:نباشه|نباشد|نشه|نشود)""").containsMatchIn(value) ->
+                Operation.DISABLE
+            Regex("""(?:خاموش|غیرفعال)\s+(?:نباشه|نباشد|نشه|نشود)""").containsMatchIn(value) ->
+                Operation.ENABLE
+            Regex("""(?:خاموش|غیرفعال)\s+(?:باشه|باشد|بمونه|بماند)""").containsMatchIn(value) ->
+                Operation.DISABLE
+            Regex("""(?:روشن|فعال)\s+(?:باشه|باشد|بمونه|بماند)""").containsMatchIn(value) ->
+                Operation.ENABLE
+            else -> null
+        }
+    }
+
     fun understand(raw: String): Result {
         val text = PersianIntentEngine.canonicalize(raw)
         if (text.isBlank()) return Result(Kind.UNKNOWN)
@@ -186,7 +211,8 @@ object PersianCommandUnderstanding {
         if (PersianIntentEngine.isInformationRequest(text)) {
             return Result(Kind.QUESTION, normalizedCommand = text, confidence = 0.96f)
         }
-        if (PersianIntentEngine.isExplicitlyNegated(text)) {
+        val requestedState = requestedStateOperation(text)
+        if (PersianIntentEngine.isExplicitlyNegated(text) && requestedState == null) {
             return Result(Kind.NEGATED, normalizedCommand = text, clarification = "این جمله شامل منع انجام فرمان است.")
         }
         if (listOf("جستجو", "سرچ", "گوگل کن", "پیدا کن", "بگرد").any { PersianIntentEngine.containsPhrase(text, it) }) {
@@ -203,7 +229,11 @@ object PersianCommandUnderstanding {
         val hasConnectivityOperation = (enablePhrases + disablePhrases).any {
             PersianIntentEngine.containsPhrase(commandText, it)
         }
-        val hasSpecificConnection = listOf("اینترنت بی سیم", "شبکه بی سیم", "هات اسپات", "اشتراک اینترنت", "نقطه اتصال")
+        val hasSpecificConnection = listOf(
+            "اینترنت بی سیم", "شبکه بی سیم", "هات اسپات", "اشتراک اینترنت", "نقطه اتصال",
+            "دیتای سیم کارت", "دیتا سیم کارت", "داده سیم کارت", "اینترنت سیم کارت", "داده همراه",
+            "دیتای همراه", "دیتای موبایل", "دیتا موبایل", "اینترنت موبایل", "اینترنت همراه", "داده موبایل"
+        )
             .any { PersianIntentEngine.containsPhrase(commandText, it) }
         if (hasGenericInternet && hasConnectivityOperation && !hasSpecificConnection) {
             return Result(
@@ -232,11 +262,13 @@ object PersianCommandUnderstanding {
         val target = matchedTargets.singleOrNull() ?: return if (PersianIntentEngine.isAppLaunchRequest(text)) {
             Result(Kind.APP_LAUNCH, normalizedCommand = text, confidence = 0.90f)
         } else Result(Kind.UNKNOWN, normalizedCommand = text)
-        val operation = when {
+        val operation = requestedState ?: when {
             enablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.ENABLE
             disablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DISABLE
             increasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.INCREASE
             decreasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DECREASE
+            target in setOf(Target.VOLUME, Target.BRIGHTNESS) &&
+                PersianCommandParameters.parseVolumePercent(commandText) != null -> Operation.SET
             setPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.SET
             openPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } ||
                 Regex("""(?:^| )وارد .+ شو$""").containsMatchIn(commandText) -> Operation.OPEN

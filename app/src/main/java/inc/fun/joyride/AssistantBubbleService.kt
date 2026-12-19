@@ -166,6 +166,23 @@ class AssistantBubbleService : Service() {
         return START_STICKY
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val view = bubble ?: return
+        val manager = windowManager ?: return
+        val params = view.layoutParams as? WindowManager.LayoutParams ?: return
+        val size = view.width.takeIf { it > 0 }
+            ?: (60 * resources.displayMetrics.density).toInt()
+        val metrics = resources.displayMetrics
+        params.x = params.x.coerceIn(0, (metrics.widthPixels - size).coerceAtLeast(0))
+        params.y = params.y.coerceIn(0, (metrics.heightPixels - size).coerceAtLeast(0))
+        runCatching { manager.updateViewLayout(view, params) }
+        getSharedPreferences("assistant_bubble", MODE_PRIVATE).edit()
+            .putInt("x", params.x)
+            .putInt("y", params.y)
+            .apply()
+    }
+
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Keep the foreground bubble service independent from the launcher task.
         // Android may still stop it on force-stop, battery policy, or explicit user action.

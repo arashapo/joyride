@@ -15,13 +15,33 @@ object PersianTranscriptSelector {
         data class Ranked(val text: String, val signature: String, val score: Int)
         val ranked = candidates.map { candidate ->
             val parsed = PersianCommandUnderstanding.understand(candidate)
+            val actionParameter = when (parsed.target) {
+                PersianCommandUnderstanding.Target.VOLUME,
+                PersianCommandUnderstanding.Target.BRIGHTNESS ->
+                    PersianCommandParameters.parseVolumePercent(candidate)
+                        ?.toString() ?: PersianIntentEngine.canonicalize(candidate)
+                PersianCommandUnderstanding.Target.ALARM -> {
+                    val time = PersianCommandParameters.parseAlarmTime(candidate)
+                    if (time == null) PersianIntentEngine.canonicalize(candidate) else {
+                        val hour = PersianCommandParameters.resolveAlarmHour(time.first, candidate)
+                        "${hour ?: "ambiguous:${time.first}"}:${time.second}"
+                    }
+                }
+                PersianCommandUnderstanding.Target.TIMER ->
+                    PersianCommandParameters.parseTimerSeconds(candidate)
+                        ?.toString() ?: PersianIntentEngine.canonicalize(candidate)
+                else -> ""
+            }
             val signature = when (parsed.kind) {
-                PersianCommandUnderstanding.Kind.ACTION -> "ACTION:${parsed.target}:${parsed.operation}"
+                PersianCommandUnderstanding.Kind.ACTION ->
+                    "ACTION:${parsed.target}:${parsed.operation}:$actionParameter"
                 PersianCommandUnderstanding.Kind.QUESTION -> "QUESTION"
                 PersianCommandUnderstanding.Kind.NEGATED -> "NEGATED"
                 PersianCommandUnderstanding.Kind.AMBIGUOUS -> "AMBIGUOUS"
-                PersianCommandUnderstanding.Kind.SEARCH -> "SEARCH"
-                PersianCommandUnderstanding.Kind.APP_LAUNCH -> "APP_LAUNCH"
+                PersianCommandUnderstanding.Kind.SEARCH ->
+                    "SEARCH:${PersianIntentEngine.extractSearchQuery(candidate)}"
+                PersianCommandUnderstanding.Kind.APP_LAUNCH ->
+                    "APP_LAUNCH:${PersianIntentEngine.canonicalize(candidate)}"
                 else -> "UNKNOWN"
             }
             val score = when (parsed.kind) {
@@ -36,7 +56,14 @@ object PersianTranscriptSelector {
             Ranked(candidate, signature, score)
         }
         val bestScore = ranked.maxOf { it.score }
-        if (bestScore == 0) return candidates.first()
+        // If ASR alternatives imply different actionable requests, do not choose
+        // one merely because its phrase happens to score slightly higher.
+        val meaningful = ranked.filter { it.score > 0 }
+        if (meaningful.any { it.score >= 80 } &&
+            meaningful.map { it.signature }.distinct().size > 1
+        ) return null
+        // If every alternative is unknown, their order is not evidence of intent.
+        if (bestScore == 0) return null
         val best = ranked.filter { it.score == bestScore }
         if (best.map { it.signature }.distinct().size > 1) return null
         return best.first().text
