@@ -785,7 +785,10 @@ class PersianAssistantCoreTest {
             "میشه تلگرام رو برام باز کنی؟",
             "لطفاً میشه تلگرام رو برام باز کنی؟",
             "میشه لطفا لطفاً تلگرام رو برام باز کنی؟",
-            "می‌تونی لطفاً دوربین رو اجرا کنی؟"
+            "می‌تونی لطفاً دوربین رو اجرا کنی؟",
+            "برو تو تلگرام",
+            "برو داخل دوربین",
+            "وارد تلگرام شو"
         )
         phrases.forEach { phrase ->
             assertTrue(phrase, PersianIntentEngine.isAppLaunchRequest(phrase))
