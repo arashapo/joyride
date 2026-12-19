@@ -9,16 +9,13 @@ class PersianAssistantCoreTest {
 
     @Test fun understandsColloquialWifiCommands() {
         val result = PersianCommandUnderstanding.understand("نت رو قطع کن")
-        assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
-        assertEquals(PersianCommandUnderstanding.Target.WIFI, result.target)
-        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, result.operation)
-        assertTrue(result.normalizedCommand.contains("وای فای"))
+        assertEquals(PersianCommandUnderstanding.Kind.AMBIGUOUS, result.kind)
     }
 
     @Test fun understandsNaturalInternetAndWifiPhrasing() {
         val result = PersianCommandUnderstanding.understand("میشه اینترنت رو قطع کنی؟")
-        assertEquals(PersianCommandUnderstanding.Target.WIFI, result.target)
-        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, result.operation)
+        assertEquals(PersianCommandUnderstanding.Kind.AMBIGUOUS, result.kind)
+        assertEquals("منظورتان وای فای است یا اینترنت سیم کارت؟", result.clarification)
     }
 
     @Test fun understandsPoliteEnableAndDisableRequests() {
@@ -281,10 +278,7 @@ class PersianAssistantCoreTest {
 
     @Test fun recognizesAdditionalColloquialWifiRequests() {
         val off = PersianCommandUnderstanding.understand("نت رو قطع کن")
-        assertEquals(PersianCommandUnderstanding.Kind.ACTION, off.kind)
-        assertEquals(PersianCommandUnderstanding.Target.WIFI, off.target)
-        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, off.operation)
-        assertTrue(PersianCommandUnderstanding.isCompatibleAction(off))
+        assertEquals(PersianCommandUnderstanding.Kind.AMBIGUOUS, off.kind)
 
         val on = PersianCommandUnderstanding.understand("اینترنت بی سیم رو وصل کن")
         assertEquals(PersianCommandUnderstanding.Target.WIFI, on.target)
@@ -404,6 +398,17 @@ class PersianAssistantCoreTest {
             "میشه بلوتوث رو فعالش کنی",
             PersianTranscriptSelector.select(listOf("یه چیزی بگو", "میشه بلوتوث رو فعالش کنی"))
         )
+    }
+
+
+    @Test fun asksWhichInternetConnectionTheUserMeans() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
+            PersianCommandUnderstanding.understand("دیتای گوشی رو خاموش کن").kind
+        )
+        val wifi = PersianCommandUnderstanding.understand("اینترنت بی سیم رو وصل کن")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, wifi.kind)
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, wifi.target)
     }
 
 }
