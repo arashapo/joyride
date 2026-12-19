@@ -139,6 +139,36 @@ class PersianAssistantCoreTest {
         )
     }
 
+
+    @Test fun understandsExplicitAlarmSchedulingRequest() {
+        val result = PersianCommandUnderstanding.understand("آلارم ساعت ۷:۳۰ صبح بذار")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
+        assertEquals(PersianCommandUnderstanding.Target.ALARM, result.target)
+        assertEquals(PersianCommandUnderstanding.Operation.SET, result.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(result))
+    }
+
+    @Test fun acceptsOnlyOpenOperationForMessagingAndFiles() {
+        assertTrue(
+            PersianCommandUnderstanding.isCompatibleAction(
+                PersianCommandUnderstanding.Result(
+                    PersianCommandUnderstanding.Kind.ACTION,
+                    PersianCommandUnderstanding.Target.MESSAGES,
+                    PersianCommandUnderstanding.Operation.OPEN
+                )
+            )
+        )
+        assertFalse(
+            PersianCommandUnderstanding.isCompatibleAction(
+                PersianCommandUnderstanding.Result(
+                    PersianCommandUnderstanding.Kind.ACTION,
+                    PersianCommandUnderstanding.Target.FILES,
+                    PersianCommandUnderstanding.Operation.DISABLE
+                )
+            )
+        )
+    }
+
     @Test fun normalizesArabicLettersAndDigits() {
         assertEquals("کیفیت 123", PersianTextNormalizer.normalize("كیفيت ۱۲۳"))
     }
