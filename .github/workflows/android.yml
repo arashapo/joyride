@@ -2,7 +2,7 @@ name: Android debug build
 
 on:
   push:
-    branches: [ main, "feature/persian-local-assistant" ]
+    branches: [ main, "feature/**" ]
   pull_request:
     branches: [ main ]
 

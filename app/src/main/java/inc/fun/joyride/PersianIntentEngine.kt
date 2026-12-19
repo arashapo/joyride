@@ -55,11 +55,19 @@ object PersianIntentEngine {
             "قطعش" to "قطع", "وصلش" to "وصل", "زیادترش" to "زیادتر",
             "کمترش" to "کمتر", "بندازش" to "بنداز", "بازش" to "باز"
         )
+        listOf(
+            "می خوام" to "می خواهم",
+            "می خام" to "می خواهم",
+            "می خای" to "می خواهی",
+            "می خوای" to "می خواهی",
+            "نمی خوام" to "نمی خواهم",
+            "نمی خوای" to "نمی خواهی"
+        ).forEach { (spoken, standard) -> text = text.replace(spoken, standard) }
         text = text.split(" ").joinToString(" ") { wordVariants[it] ?: it }.trim()
         // Normalize attached colloquial verb suffixes after diacritics are removed.
         text = text.replace(
-            Regex("\\b(فعال|روشن|خاموش|قطع|وصل)\\s+ش(?=\\s|$)"),
-            "\$1"
+            Regex("\\b(فعال|روشن|خاموش|قطع|وصل)\\s*ش?(?=\\s|$)"),
+            "$1"
         )
         // Speech recognizers often attach the Persian object marker to the target.
         val attachedObjectTargets = listOf(
@@ -68,7 +76,7 @@ object PersianIntentEngine {
             "حالت پرواز", "دوربین", "آلارم", "تقویم", "تایمر", "نقشه"
         )
         attachedObjectTargets.forEach { target ->
-            text = text.replace(Regex("(${java.util.regex.Pattern.quote(target)})(?:رو|و)(?=\\s|$)"), "\$1 را")
+            text = text.replace(Regex("(${java.util.regex.Pattern.quote(target)})(?:رو|و)(?=\\s|$)"), "$1 را")
         }
         return text
     }
@@ -115,13 +123,17 @@ object PersianIntentEngine {
     fun extractSearchQuery(normalizedText: String): String {
         val text = canonicalize(normalizedText)
         val markers = listOf("جستجو کن", "جستجو", "جست و جو", "سرچ کن", "سرچ", "گوگل کن", "پیدا کن", "بگرد")
-        val marker = markers.firstOrNull { containsPhrase(text, it) } ?: return ""
-        val after = text.substringAfter(marker).trim()
-        val before = text.substringBefore(marker).trim()
+        val paddedText = " $text "
+        val marker = markers.firstOrNull { paddedText.contains(" $it ") } ?: return ""
+        val markerIndex = text.indexOf(marker)
+        val before = text.substring(0, markerIndex).trim()
+        val after = text.substring(markerIndex + marker.length).trim()
         var query = if (after.isNotBlank()) after else before
-        listOf("درباره", "برای", "در مورد", "تو اینترنت", "در اینترنت", "توی اینترنت").forEach { phrase ->
-            if (query.startsWith("$phrase ")) query = query.removePrefix("$phrase ").trim()
-            if (query.endsWith(" $phrase")) query = query.removeSuffix(" $phrase").trim()
+        listOf("درباره ", "در مورد ", "برای ", "تو اینترنت ", "در اینترنت ", "توی اینترنت ").forEach { prefix ->
+            if (query.startsWith(prefix)) query = query.removePrefix(prefix).trim()
+        }
+        listOf(" درباره", " در مورد", " برای", " تو اینترنت", " در اینترنت", " توی اینترنت").forEach { suffix ->
+            if (query.endsWith(suffix)) query = query.removeSuffix(suffix).trim()
         }
         return query
     }
@@ -146,11 +158,16 @@ object PersianIntentEngine {
 
     /** Only copies text after an explicit message-body marker; never guesses what to send. */
     fun extractExplicitMessageBody(input: String): String {
-        val text = canonicalize(input)
-        val markers = listOf("متن پیام", "متن پیامک", "با متن", "پیام بده", "پیامک بده", "متن")
-        val marker = markers.firstOrNull { text.contains(it) } ?: return ""
-        val markerIndex = text.indexOf(marker)
-        return text.substring(markerIndex + marker.length).trim().trimStart(':', '،', ' ')
+        // Preserve the user's exact message text; do not canonicalize the body.
+        val raw = input.trim()
+        val markers = listOf("متن پیامک", "متن پیام", "پیامک بده", "پیام بده", "با متن", "متن")
+        val marker = markers.mapNotNull { candidate ->
+            raw.indexOf(candidate).takeIf { it >= 0 }?.let { it to candidate }
+        }.minByOrNull { it.first }?.second ?: return ""
+        val markerIndex = raw.indexOf(marker)
+        return raw.substring(markerIndex + marker.length)
+            .replace(Regex("^[\\s:،؛,.-]+"), "")
+            .trim()
     }
 
     fun isAppLaunchRequest(normalizedText: String): Boolean {
