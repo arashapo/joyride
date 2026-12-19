@@ -190,6 +190,6 @@ object PersianIntentEngine {
             "باز کنی لطفا", "باز کنی لطفاً", "بازش کنی لطفا", "بازش کنی لطفاً"
         ).any { marker ->
             text.startsWith("$marker ") || text.endsWith(" $marker")
-        }
+        } || (text.startsWith("وارد ") && text.endsWith(" شو"))
     }
 }
