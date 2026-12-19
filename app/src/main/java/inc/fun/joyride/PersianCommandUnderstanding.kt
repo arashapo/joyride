@@ -51,6 +51,28 @@ object PersianCommandUnderstanding {
     private val decreasePhrases = listOf("کم کن", "کمتر کن", "بیار پایین", "آروم تر کن", "کاهش بده")
     private val openPhrases = listOf("باز کن", "بازش کن", "باز کنی", "بازش کنی", "اجرا کن", "نشون بده", "برو به")
 
+    fun isCompatibleAction(result: Result): Boolean {
+        if (result.kind != Kind.ACTION) return false
+        val target = result.target ?: return false
+        return when (target) {
+            Target.VOLUME -> result.operation in setOf(
+                Operation.INCREASE, Operation.DECREASE, Operation.OPEN, Operation.UNSPECIFIED
+            )
+            Target.BRIGHTNESS -> result.operation in setOf(
+                Operation.INCREASE, Operation.DECREASE, Operation.OPEN, Operation.UNSPECIFIED
+            )
+            Target.ALARM -> result.operation in setOf(
+                Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
+            )
+            Target.CAMERA, Target.MUSIC, Target.MAPS -> result.operation in setOf(
+                Operation.OPEN, Operation.UNSPECIFIED
+            )
+            else -> result.operation in setOf(
+                Operation.ENABLE, Operation.DISABLE, Operation.OPEN, Operation.UNSPECIFIED
+            )
+        }
+    }
+
     fun understand(raw: String): Result {
         val text = PersianIntentEngine.canonicalize(raw)
         if (text.isBlank()) return Result(Kind.UNKNOWN)
