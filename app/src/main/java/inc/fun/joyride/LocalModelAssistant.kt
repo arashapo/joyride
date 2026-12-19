@@ -30,7 +30,8 @@ class LocalModelAssistant(private val context: Context) {
             val modelFile = File(context.filesDir, "assistant-model.litertlm")
             val temporaryFile = File(context.filesDir, "assistant-model.litertlm.tmp")
             val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
-            if (!LocalModelFileRecovery.recover(modelFile, temporaryFile, backupFile)) {
+            val failedFile = File(context.filesDir, "assistant-model.litertlm.failed")
+            if (!LocalModelFileRecovery.recover(modelFile, temporaryFile, backupFile, failedFile)) {
                 main.post { onState("بازیابی مدل قبلی از فایل پشتیبان ممکن نشد؛ فایل پشتیبان حذف نشده است.") }
                 return@execute
             }
