@@ -228,7 +228,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         root.addView(modelButton)
         val modelGuide = TextView(this).apply {
-            text = "مدل پیشنهادی کم‌حجم: Gemma 3 270M IT با قالب LiteRT-LM؛ برای دسته‌بندی فرمان‌های فارسی از مدل محلی استفاده می‌شود. فایل مدل جدا از APK است و حداکثر ۵۰۰ مگابایت (۵۰۰٬۰۰۰٬۰۰۰ بایت) است. این مدل کوچک است و فهم پیچیدهٔ فارسی آن باید روی دستگاه آزمایش شود."
+            text = "مدل پیشنهادی کم‌حجم: Gemma 3 270M IT با قالب LiteRT-LM؛ برای دسته‌بندی فرمان‌های فارسی از مدل محلی استفاده می‌شود. این مدل چندزبانه است و فارسی‌اختصاصی نیست؛ کیفیت فهم محاوره و جمله‌های پیچیده فارسی تضمین‌شده نیست. فایل مدل جدا از APK است و حداکثر ۵۰۰ مگابایت (۵۰۰٬۰۰۰٬۰۰۰ بایت) است."
             textSize = 13f
             setTextColor(0xFFB8C4D8.toInt())
             setPadding(8, 8, 8, 8)
