@@ -3,23 +3,44 @@ package inc.`fun`.joyride
 import java.io.File
 
 /**
- * Recovers an interrupted model import without discarding the last known-good model.
- * If installation stopped after moving the old model to .bak, restore it first.
+ * Recovers interrupted imports while retaining the previous model until the
+ * currently installed file has actually initialized successfully.
  */
 object LocalModelFileRecovery {
     fun recover(modelFile: File, temporaryFile: File, backupFile: File): Boolean {
         val installedModelIsUsable = modelFile.isFile && modelFile.length() > 0L
-        if (!installedModelIsUsable && backupFile.exists()) {
+        if (!installedModelIsUsable && backupFile.isFile && backupFile.length() > 0L) {
             if (modelFile.exists() && !modelFile.delete()) return false
             if (!backupFile.renameTo(modelFile)) return false
         }
         if (modelFile.isFile && modelFile.length() > 0L) {
-            if (backupFile.exists()) backupFile.delete()
-            if (temporaryFile.exists()) temporaryFile.delete()
+            // Do not discard .bak yet: a non-empty model can still be corrupt.
+            if (temporaryFile.exists() && !temporaryFile.delete()) return false
             return true
         }
-        // No installed or backed-up model exists; an orphaned partial import is unsafe.
-        if (temporaryFile.exists()) temporaryFile.delete()
+        if (temporaryFile.exists() && !temporaryFile.delete()) return false
         return true
+    }
+
+    /** Restore the previous model only after the installed candidate fails to initialize. */
+    fun restoreBackupAfterLoadFailure(
+        modelFile: File,
+        backupFile: File,
+        failedModelFile: File
+    ): Boolean {
+        if (!backupFile.isFile || backupFile.length() == 0L) return false
+        if (failedModelFile.exists() && !failedModelFile.delete()) return false
+        val movedCurrent = !modelFile.exists() || modelFile.renameTo(failedModelFile)
+        if (!movedCurrent) return false
+        if (!backupFile.renameTo(modelFile)) {
+            if (failedModelFile.exists()) failedModelFile.renameTo(modelFile)
+            return false
+        }
+        if (failedModelFile.exists()) failedModelFile.delete()
+        return true
+    }
+
+    fun discardBackupAfterSuccessfulLoad(backupFile: File) {
+        if (backupFile.exists()) backupFile.delete()
     }
 }
