@@ -96,10 +96,6 @@ object PersianCommandUnderstanding {
         if (listOf("جستجو", "سرچ", "گوگل کن", "پیدا کن", "بگرد").any { PersianIntentEngine.containsPhrase(text, it) }) {
             return Result(Kind.SEARCH, normalizedCommand = text, confidence = 0.92f)
         }
-        if (PersianIntentEngine.isAppLaunchRequest(text)) {
-            return Result(Kind.APP_LAUNCH, normalizedCommand = text, confidence = 0.90f)
-        }
-
         val matches = Target.entries.flatMap { target ->
             target.phrases.filter { PersianIntentEngine.containsPhrase(text, it) }
                 .map { target to it }
@@ -112,7 +108,9 @@ object PersianCommandUnderstanding {
                 clarification = "در جمله چند موضوع مختلف وجود دارد؛ منظورتان کدام‌یک است؟"
             )
         }
-        val target = matchedTargets.singleOrNull() ?: return Result(Kind.UNKNOWN, normalizedCommand = text)
+        val target = matchedTargets.singleOrNull() ?: return if (PersianIntentEngine.isAppLaunchRequest(text)) {
+            Result(Kind.APP_LAUNCH, normalizedCommand = text, confidence = 0.90f)
+        } else Result(Kind.UNKNOWN, normalizedCommand = text)
         val operation = when {
             enablePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.ENABLE
             disablePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.DISABLE
