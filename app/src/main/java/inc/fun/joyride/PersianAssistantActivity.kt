@@ -333,6 +333,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun startListening() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingAutoListen = true
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
             return
         }
