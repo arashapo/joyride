@@ -225,6 +225,7 @@ class LocalModelAssistant(private val context: Context) {
             if (backupFile.exists() && !modelFile.exists()) {
                 backupFile.renameTo(modelFile)
             }
+            if (temporaryFile.exists()) temporaryFile.delete()
             main.post {
                 onState("مدل جدید بارگذاری نشد؛ نسخه قبلی حفظ یا بازیابی شد. ${error.message ?: "خطای ناشناخته"}")
             }
