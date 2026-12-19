@@ -350,7 +350,21 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { status.text = "در حال بررسی فرمان…" }
             override fun onError(error: Int) {
-                status.text = "گفتار دریافت نشد؛ دوباره تلاش کنید."
+                status.text = when (error) {
+                    SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+                        "بسته زبان فارسی برای تشخیص گفتار آفلاین نصب نیست؛ زبان فارسی آفلاین موتور گفتار گوشی را نصب کنید."
+                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
+                        "موتور تشخیص گفتار آفلاین این گوشی از زبان فارسی پشتیبانی نمی‌کند."
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                        "دسترسی میکروفون داده نشده است؛ مجوز میکروفون را از تنظیمات برنامه فعال کنید."
+                    SpeechRecognizer.ERROR_NO_MATCH ->
+                        "گفتار واضح تشخیص داده نشد؛ دوباره و کوتاه‌تر بگویید."
+                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                        "صدایی دریافت نشد؛ دوباره فرمان بدهید."
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
+                        "موتور گفتار مشغول است؛ لحظه‌ای دیگر تلاش کنید."
+                    else -> "تشخیص گفتار آفلاین خطا داد (کد $error)."
+                }
                 if (pendingAutoListen) pendingAutoListen = false
                 val recoverable = error == SpeechRecognizer.ERROR_NO_MATCH ||
                     error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
