@@ -35,6 +35,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var modelButton: Button
     private lateinit var planButton: Button
     private lateinit var bubbleButton: Button
+    private lateinit var preferenceMemoryButton: Button
     private var plannedSteps: List<String> = emptyList()
     private var plannedStepIndex = 0
     private lateinit var localModel: LocalModelAssistant
@@ -191,6 +192,41 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         root.addView(clearMemoryButton)
+        preferenceMemoryButton = Button(this).apply {
+            text = if (conversationMemory.isPreferenceMemoryEnabled()) {
+                "حافظه ترجیحات: روشن"
+            } else {
+                "فعال‌کردن حافظه ترجیحات"
+            }
+            setOnClickListener {
+                val enabled = !conversationMemory.isPreferenceMemoryEnabled()
+                conversationMemory.setPreferenceMemoryEnabled(enabled)
+                text = if (enabled) "حافظه ترجیحات: روشن" else "فعال‌کردن حافظه ترجیحات"
+                say(
+                    if (enabled) {
+                        "حافظه ترجیحات محلی فعال شد. فقط مواردی را که صریحاً می‌گویید به خاطر بسپارم ذخیره می‌کنم."
+                    } else {
+                        "حافظه ترجیحات خاموش شد. اطلاعات ذخیره‌شده قبلی باقی می‌مانند تا خودتان پاکشان کنید."
+                    }
+                )
+            }
+        }
+        root.addView(preferenceMemoryButton)
+        val clearPreferencesButton = Button(this).apply {
+            text = "پاک کردن ترجیحات ذخیره‌شده"
+            setOnClickListener {
+                AlertDialog.Builder(this@PersianAssistantActivity)
+                    .setTitle("پاک کردن ترجیحات")
+                    .setMessage("فقط ترجیحات ذخیره‌شده محلی پاک می‌شوند.")
+                    .setNegativeButton("انصراف", null)
+                    .setPositiveButton("پاک کن") { _, _ ->
+                        conversationMemory.clearSavedPreferences()
+                        say("ترجیحات ذخیره‌شده پاک شدند.")
+                    }
+                    .show()
+            }
+        }
+        root.addView(clearPreferencesButton)
         planButton = Button(this).apply {
             text = "تأیید اجرای مرحله بعد"
             visibility = View.GONE
@@ -292,6 +328,28 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         val q = PersianIntentEngine.canonicalize(raw)
         if (q.isBlank()) { say("صدایی دریافت نکردم؛ دوباره بگویید."); return }
         if (recordUser) conversationMemory.add("user", raw)
+        val rememberPrefixes = listOf(
+            "یادت باشه", "یادت بمونه", "این رو به خاطر بسپار", "این را به خاطر بسپار",
+            "به خاطر بسپار که", "یادداشت کن که"
+        )
+        val rememberPrefix = rememberPrefixes.firstOrNull {
+            PersianIntentEngine.containsPhrase(raw, it)
+        }
+        if (rememberPrefix != null) {
+            val preference = PersianIntentEngine.canonicalize(raw)
+                .replaceFirst(rememberPrefix, "")
+                .trim()
+                .removePrefix("که ")
+            if (!conversationMemory.isPreferenceMemoryEnabled()) {
+                say("برای ذخیره ترجیحات، ابتدا حافظه ترجیحات را از داخل برنامه فعال کنید.")
+            } else if (preference.isBlank()) {
+                say("چه چیزی را می‌خواهید به خاطر بسپارم؟")
+            } else {
+                conversationMemory.savePreference(preference)
+                say("این ترجیح فقط در حافظه محلی برنامه ذخیره شد.")
+            }
+            return
+        }
         val understanding = interpreted ?: PersianCommandUnderstanding.understand(raw)
         if (understanding.kind == PersianCommandUnderstanding.Kind.NEGATED) {
             say("متوجه شدم که نمی‌خواهید این کار انجام شود؛ هیچ تغییری اعمال نکردم.")
@@ -460,7 +518,11 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         val context = conversationMemory.recent().takeLast(8).joinToString("\n") { (role, message) ->
             (if (role == "user") "کاربر: " else "دستیار: ") + message
         }
-        localModel.ask("پیشینه گفتگو:\n$context\n\nدرخواست فعلی کاربر: $userText") { answer ->
+        val preferences = conversationMemory.savedPreferences()
+        val preferenceContext = if (preferences.isEmpty()) "" else
+            "\nترجیحات صریحاً ذخیره‌شده کاربر (فقط برای شخصی‌سازی پاسخ):\n" +
+                preferences.joinToString("\n") { "- $it" }
+        localModel.ask("پیشینه گفتگو:\n$context$preferenceContext\n\nدرخواست فعلی کاربر: $userText") { answer ->
             if (answer.isNullOrBlank()) say("مدل آفلاین هنوز بارگذاری نشده است. از دکمه انتخاب مدل، فایل سازگار .litertlm را وارد کنید.")
             else say(answer)
         }
