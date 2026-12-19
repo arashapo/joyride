@@ -5,7 +5,7 @@ package inc.`fun`.joyride
  * commands that map to existing allowlisted handlers; each step needs a tap.
  */
 object AssistantCommandPlanner {
-    private val separators = Regex("\\s+(?:و بعد|سپس|بعدش)\\s+")
+    private val separators = Regex("""\\s+(?:و\\s+بعد(?:ش)?|و\\s+سپس|بعد(?:ش)?|سپس|بعد\\s+از\\s+(?:اون|آن))\\s+""")
 
     fun createPlan(raw: String): List<String>? {
         val steps = raw.split(separators).map { it.trim() }.filter { it.isNotBlank() }
