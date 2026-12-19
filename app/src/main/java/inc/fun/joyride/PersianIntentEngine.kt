@@ -58,7 +58,7 @@ object PersianIntentEngine {
             "ولوم", "نور صفحه", "روشنایی", "موقعیت مکانی", "هات اسپات"
         )
         attachedObjectTargets.forEach { target ->
-            text = text.replace(Regex("($target)(?:رو|و)(?=\\s|$)"), "$1 را")
+            text = text.replace(Regex("($target)(?:رو|و)(?=\\s|$)"), "\$1 را")
         }
         return text
     }
