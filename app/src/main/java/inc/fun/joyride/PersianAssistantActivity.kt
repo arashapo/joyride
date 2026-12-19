@@ -715,6 +715,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     name = name.replace(Regex("\\s+(?:را|رو)\\s+"), " ")
                         .replace(Regex("\\s+(?:برام|برای من)\\s+"), " ")
                         .removePrefix("برنامه ")
+                        .removeSuffix(" را")
+                        .removeSuffix(" رو")
                         .trim()
                     if (name.isBlank()) {
                         say("نام برنامه را هم بگویید.")
