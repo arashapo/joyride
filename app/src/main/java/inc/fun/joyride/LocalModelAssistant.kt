@@ -117,6 +117,8 @@ class LocalModelAssistant(private val context: Context) {
     }
 
     private fun initializeModel(modelFile: File, onState: (String) -> Unit) {
+        val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
+        val failedFile = File(context.filesDir, "assistant-model.litertlm.failed")
         try {
             val candidate = createCandidate(modelFile)
             val oldConversation = conversation
@@ -125,9 +127,31 @@ class LocalModelAssistant(private val context: Context) {
             conversation = candidate.conversation
             runCatching { oldConversation?.close() }
             runCatching { oldEngine?.close() }
+            LocalModelFileRecovery.discardBackupAfterSuccessfulLoad(backupFile)
             main.post { onState("مدل هوش مصنوعی آفلاین آماده است.") }
-        } catch (error: Exception) {
-            main.post { onState("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
+        } catch (firstError: Exception) {
+            val restored = LocalModelFileRecovery.restoreBackupAfterLoadFailure(
+                modelFile, backupFile, failedFile
+            )
+            if (restored) {
+                try {
+                    val fallback = createCandidate(modelFile)
+                    val oldConversation = conversation
+                    val oldEngine = engine
+                    engine = fallback.engine
+                    conversation = fallback.conversation
+                    runCatching { oldConversation?.close() }
+                    runCatching { oldEngine?.close() }
+                    main.post { onState("مدل جدید قابل بارگذاری نبود؛ مدل قبلی با موفقیت بازیابی شد.") }
+                    return
+                } catch (backupError: Exception) {
+                    main.post {
+                        onState("مدل جدید و نسخه پشتیبان بارگذاری نشدند؛ فایل پشتیبان حفظ شده است. خطا: ${backupError.message ?: firstError.message ?: "ناشناخته"}")
+                    }
+                    return
+                }
+            }
+            main.post { onState("بارگذاری مدل انجام نشد: ${firstError.message ?: "خطای ناشناخته"}") }
         }
     }
 
