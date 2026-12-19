@@ -49,3 +49,11 @@ Recent conversation history is stored only in the app's private local preference
 
 
 The floating shortcut is enabled by default for the existing tap-to-talk flow, but can be turned off from the app. The service checks this saved preference before restarting, so a disabled shortcut is not automatically revived by Android service restart behavior.
+
+## Persian language understanding
+
+Voice transcripts pass through Persian text normalization and a structured intent layer before the Android action router. The intent layer extracts a supported target (for example Wi-Fi, Bluetooth, location, brightness, volume, camera, music, maps or alarms), an operation (enable/disable/open/increase/decrease), and a request kind (action/question/search/negation/ambiguity). It recognizes common colloquial forms such as «نت رو قطع کن», «اینترنت بی‌سیم رو وصل کن», and polite requests such as «میشه ... رو خاموش کنی؟».
+
+If deterministic understanding cannot classify a sentence, an optional installed LiteRT-LM model may act as a **semantic classifier only**. Its JSON response is parsed into strict enums and a confidence threshold; unknown targets, low-confidence results, and arbitrary model-generated commands are rejected. The model cannot supply Android intents, package names, URLs, code, or executable instructions. Every accepted intent still goes through the app's fixed allowlisted Android handlers.
+
+Without a compatible local model loaded, the built-in Persian grammar still handles the supported phrase patterns, but open-ended or unfamiliar sentences may require clarification. No general-purpose language model is bundled in the APK.
