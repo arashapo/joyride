@@ -23,7 +23,7 @@ class AssistantBubbleService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (!getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", true)) {
+        if (!getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", false)) {
             stopSelf()
             return
         }
