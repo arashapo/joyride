@@ -550,6 +550,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                         command.startsWith("برو تو ") -> command.removePrefix("برو تو ").trim()
                         command.startsWith("برو داخل ") -> command.removePrefix("برو داخل ").trim()
                         command.startsWith("برنامه ") -> command.removePrefix("برنامه ").trim()
+                            .removeSuffix(" اجرا کن").removeSuffix(" باز کن")
+                            .removeSuffix(" بازش کن").removeSuffix(" بیار بالا")
+                            .removeSuffix(" راه بنداز").trim()
                         else -> listOf("اجرا کن", "باز کن", "بازش کن", "بیار بالا", "راه بنداز")
                             .firstOrNull { command.endsWith(" $it") }
                             ?.let { command.removeSuffix(" $it").trim() }
