@@ -103,6 +103,24 @@ object PersianIntentEngine {
         return query
     }
 
+    fun normalizePhoneNumber(raw: String): String =
+        raw.filterIndexed { index, char -> char.isDigit() || (char == '+' && index == 0) }
+
+    fun extractPhoneNumber(input: String): String? {
+        val normalized = PersianTextNormalizer.normalize(input)
+        val match = Regex("""(?<![\\w])\\+?\\d[\\d\\s()\\-]{4,}\\d(?![\\w])""")
+            .find(normalized)?.value ?: return null
+        return normalizePhoneNumber(match).takeIf { it.count { ch -> ch.isDigit() } >= 6 }
+    }
+
+    /** Only copies text after an explicit message-body marker; never guesses what to send. */
+    fun extractExplicitMessageBody(input: String): String {
+        val text = canonicalize(input)
+        val markers = listOf("متن پیام:", "متن پیامک:", "با متن:", "متن:", "پیام بده:", "پیامک بده:")
+        val marker = markers.firstOrNull { containsPhrase(text, it.removeSuffix(":")) } ?: return ""
+        return text.substringAfter(marker.removeSuffix(":")).trim().trimStart(':', '،', ' ')
+    }
+
     fun isAppLaunchRequest(normalizedText: String): Boolean {
         val text = canonicalize(normalizedText)
         return listOf(
