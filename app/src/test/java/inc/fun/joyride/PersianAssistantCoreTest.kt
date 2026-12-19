@@ -319,4 +319,51 @@ class PersianAssistantCoreTest {
         )
     }
 
+
+    @Test fun understandsAttachedPersianObjectMarkersAndSpokenForms() {
+        val cases = listOf(
+            "بلوتوثو روشن کن" to (PersianCommandUnderstanding.Target.BLUETOOTH to PersianCommandUnderstanding.Operation.ENABLE),
+            "نتو قطع کن" to (PersianCommandUnderstanding.Target.WIFI to PersianCommandUnderstanding.Operation.DISABLE),
+            "وایفای رو روشنش کن" to (PersianCommandUnderstanding.Target.WIFI to PersianCommandUnderstanding.Operation.ENABLE),
+            "میشه بلوتوث رو فعالش کنی" to (PersianCommandUnderstanding.Target.BLUETOOTH to PersianCommandUnderstanding.Operation.ENABLE),
+            "لطفا اینترنت رو خاموشش کن" to (PersianCommandUnderstanding.Target.WIFI to PersianCommandUnderstanding.Operation.DISABLE)
+        )
+        cases.forEach { (phrase, expected) ->
+            val actual = PersianCommandUnderstanding.understand(phrase)
+            assertEquals(phrase, expected.first, actual.target)
+            assertEquals(phrase, expected.second, actual.operation)
+            assertTrue(phrase, PersianCommandUnderstanding.isCompatibleAction(actual))
+        }
+    }
+
+    @Test fun keepsQuestionsAndNegationAheadOfExpandedColloquialAliases() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.QUESTION,
+            PersianCommandUnderstanding.understand("بلوتوث چجوری کار می کنه؟").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.understand("نمیخوام وایفای روشن بشه").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
+            PersianCommandUnderstanding.understand("بلوتوث و وای فای رو روشن کن").kind
+        )
+    }
+
+    @Test fun recognizesEverydayVolumeAndLocationPhrases() {
+        assertEquals(
+            PersianCommandUnderstanding.Target.VOLUME,
+            PersianCommandUnderstanding.understand("صدای گوشی رو بیشتر کن").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Operation.DECREASE,
+            PersianCommandUnderstanding.understand("ولومو آروم کن").operation
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.LOCATION,
+            PersianCommandUnderstanding.understand("جی پی اس رو باز کن").target
+        )
+    }
+
 }
