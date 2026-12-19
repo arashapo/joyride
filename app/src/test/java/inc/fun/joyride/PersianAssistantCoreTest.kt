@@ -201,6 +201,10 @@ class PersianAssistantCoreTest {
         )
         assertEquals(null, AssistantCommandPlanner.createPlan("وای فای را خاموش نکن و بعد بلوتوث"))
         assertEquals(null, AssistantCommandPlanner.createPlan("کار ناشناخته و بعد بلوتوث"))
+        assertEquals(
+            listOf("باز کن دوربین", "تقویم رو باز کن"),
+            AssistantCommandPlanner.createPlan("باز کن دوربین و بعد تقویم رو باز کن")
+        )
     }
 
     @Test fun selectsRecognizedActionOverUnrelatedSpeechHypothesis() {
