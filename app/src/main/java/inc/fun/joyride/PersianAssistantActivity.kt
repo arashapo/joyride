@@ -420,6 +420,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     ) {
         val q = PersianIntentEngine.canonicalize(raw)
         if (q.isBlank()) { say("صدایی دریافت نکردم؛ دوباره بگویید."); return }
+        if (PersianCommandLibrary.isHelpRequest(raw)) {
+            say(PersianCommandLibrary.helpText())
+            return
+        }
         if (recordUser) conversationMemory.add("user", raw)
         val rememberPrefixes = listOf(
             "یادت باشه", "یادت بمونه", "این رو به خاطر بسپار", "این را به خاطر بسپار",
