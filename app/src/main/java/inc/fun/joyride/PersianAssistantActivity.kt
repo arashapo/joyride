@@ -120,7 +120,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { startListening() }
         }
         transcript = TextView(this).apply {
-            text = conversationMemory.recent().takeLast(8).joinToString("\\n") { (role, message) ->
+            text = conversationMemory.recent().takeLast(8).joinToString("\n") { (role, message) ->
                 (if (role == "user") "شما: " else "دستیار: ") + message
             }.ifBlank { "فرمان‌های فارسی را بگویید یا از دکمه استفاده کنید." }
             textSize = 17f
@@ -228,7 +228,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         if (::conversationMemory.isInitialized) {
             conversationMemory.add("assistant", message)
             if (::transcript.isInitialized) {
-                transcript.text = conversationMemory.recent().takeLast(8).joinToString("\\n") { (role, text) ->
+                transcript.text = conversationMemory.recent().takeLast(8).joinToString("\n") { (role, text) ->
                     (if (role == "user") "شما: " else "دستیار: ") + text
                 }
             }
@@ -252,7 +252,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             planButton.visibility = View.VISIBLE
             planButton.text = "تأیید اجرای مرحله اول"
             status.text = "برنامه چندمرحله‌ای آماده است؛ هر مرحله جداگانه با تأیید شما اجرا می‌شود."
-            transcript.text = plan.mapIndexed { index, step -> "${index + 1}. $step" }.joinToString("\\n")
+            transcript.text = plan.mapIndexed { index, step -> "${index + 1}. $step" }.joinToString("\n")
             return
         }
         try {
@@ -346,10 +346,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun askLocalModel(userText: String) {
         status.text = "در حال آماده‌سازی پاسخ محلی…"
-        val context = conversationMemory.recent().takeLast(8).joinToString("\\n") { (role, message) ->
+        val context = conversationMemory.recent().takeLast(8).joinToString("\n") { (role, message) ->
             (if (role == "user") "کاربر: " else "دستیار: ") + message
         }
-        localModel.ask("پیشینه گفتگو:\\n$context\\n\\nدرخواست فعلی کاربر: $userText") { answer ->
+        localModel.ask("پیشینه گفتگو:\n$context\n\nدرخواست فعلی کاربر: $userText") { answer ->
             if (answer.isNullOrBlank()) say("مدل آفلاین هنوز بارگذاری نشده است. از دکمه انتخاب مدل، فایل سازگار .litertlm را وارد کنید.")
             else say(answer)
         }
