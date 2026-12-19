@@ -116,9 +116,10 @@ object PersianIntentEngine {
     /** Only copies text after an explicit message-body marker; never guesses what to send. */
     fun extractExplicitMessageBody(input: String): String {
         val text = canonicalize(input)
-        val markers = listOf("متن پیام:", "متن پیامک:", "با متن:", "متن:", "پیام بده:", "پیامک بده:")
-        val marker = markers.firstOrNull { containsPhrase(text, it.removeSuffix(":")) } ?: return ""
-        return text.substringAfter(marker.removeSuffix(":")).trim().trimStart(':', '،', ' ')
+        val markers = listOf("متن پیام", "متن پیامک", "با متن", "پیام بده", "پیامک بده", "متن")
+        val marker = markers.firstOrNull { text.contains(it) } ?: return ""
+        val markerIndex = text.indexOf(marker)
+        return text.substring(markerIndex + marker.length).trim().trimStart(':', '،', ' ')
     }
 
     fun isAppLaunchRequest(normalizedText: String): Boolean {
