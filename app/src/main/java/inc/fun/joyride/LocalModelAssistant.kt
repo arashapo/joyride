@@ -23,6 +23,7 @@ class LocalModelAssistant(private val context: Context) {
     private var engine: Engine? = null
     private var conversation: Conversation? = null
     private var closed = false
+    private val maxModelBytes = 1_200_000_000L
 
     fun loadExisting(onState: (String) -> Unit) {
         worker.execute {
@@ -39,11 +40,33 @@ class LocalModelAssistant(private val context: Context) {
         worker.execute {
             try {
                 val modelFile = File(context.filesDir, "assistant-model.litertlm")
-                context.contentResolver.openInputStream(uri).use { input ->
-                    requireNotNull(input) { "خواندن فایل مدل ممکن نشد." }
-                    modelFile.outputStream().use { output -> input.copyTo(output) }
+                val temporaryFile = File(context.filesDir, "assistant-model.litertlm.tmp")
+                temporaryFile.delete()
+                try {
+                    val source = requireNotNull(context.contentResolver.openInputStream(uri)) {
+                        "خواندن فایل مدل ممکن نشد."
+                    }
+                    source.use { input ->
+                        temporaryFile.outputStream().use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            var total = 0L
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= maxModelBytes) {
+                                    "حجم مدل بیش از حد مجاز (حداکثر ۱٫۲ گیگابایت) است."
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                        }
+                    }
+                    require(temporaryFile.length() > 0L) { "فایل مدل خالی است." }
+                    check(temporaryFile.renameTo(modelFile)) { "ذخیره فایل مدل در حافظه برنامه انجام نشد." }
+                } catch (error: Exception) {
+                    temporaryFile.delete()
+                    throw error
                 }
-                require(modelFile.length() > 0L) { "فایل مدل خالی است." }
                 initializeModel(modelFile, onState)
             } catch (error: Exception) {
                 releaseLoadedModel()
