@@ -88,8 +88,24 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private fun isBubbleEnabled(): Boolean =
         getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", true)
 
-    private fun startOrRequestFloatingBubble() {
-        if (!isBubbleEnabled()) return
+    private fun startFloatingBubbleService(): Boolean {
+        if (!isBubbleEnabled()) return false
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) return false
+        val serviceIntent = Intent(this, AssistantBubbleService::class.java)
+        return runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
+            else startService(serviceIntent)
+            true
+        }.getOrElse {
+            if (::status.isInitialized) {
+                status.text = "شروع سرویس گوی شناور ممکن نشد؛ محدودیت اجرای پس‌زمینه یا تنظیمات باتری را بررسی کنید."
+            }
+            false
+        }
+    }
+
+    private fun startOrRequestFloatingBubble(): Boolean {
+        if (!isBubbleEnabled()) return false
         if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
             status.text = "برای نمایش گوی شناور، اجازه نمایش روی برنامه‌ها را فعال کنید."
             runCatching {
@@ -99,10 +115,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }.onFailure {
                 status.text = "صفحه اجازه نمایش روی برنامه‌ها باز نشد؛ از بخش دسترسی‌های برنامه آن را فعال کنید."
             }
-            return
+            return false
         }
-        val serviceIntent = Intent(this, AssistantBubbleService::class.java)
-        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
+        return startFloatingBubbleService()
     }
 
     override fun onResume() {
@@ -111,10 +126,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         if (continuousConversationEnabled && recognizer != null) {
             window.decorView.post { if (continuousConversationEnabled) startListening() }
         }
-        if (isBubbleEnabled() && (android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))) {
-            val serviceIntent = Intent(this, AssistantBubbleService::class.java)
-            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
-        }
+        if (isBubbleEnabled()) startFloatingBubbleService()
     }
 
     private fun buildUi() {
@@ -197,8 +209,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     .edit().putBoolean("enabled", enabled).apply()
                 if (enabled) {
                     bubbleButton.text = "خاموش کردن گوی شناور"
-                    startOrRequestFloatingBubble()
-                    status.text = "درخواست فعال‌سازی گوی شناور ثبت شد."
+                    val started = startOrRequestFloatingBubble()
+                    if (started) status.text = "درخواست فعال‌سازی گوی شناور به سرویس ارسال شد."
                 } else {
                     stopService(Intent(this@PersianAssistantActivity, AssistantBubbleService::class.java))
                     bubbleButton.text = "فعال کردن گوی شناور"
@@ -1000,8 +1012,11 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 43) {
             if (android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
-                startOrRequestFloatingBubble()
-                say("گوی شناور فعال شد. برای صحبت، روی آن بزنید.")
+                if (startFloatingBubbleService()) {
+                    say("درخواست اجرای گوی شناور به سرویس ارسال شد؛ نمایش آن به محدودیت‌های اندروید بستگی دارد.")
+                } else {
+                    say("سرویس گوی شناور شروع نشد؛ وضعیت دسترسی و محدودیت باتری را بررسی کنید.")
+                }
             } else say("بدون اجازه نمایش روی برنامه‌ها، گوی شناور فعال نمی‌شود.")
             return
         }
