@@ -365,12 +365,19 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
         recognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { status.text = "گوش می‌دهم…" }
+            override fun onReadyForSpeech(params: Bundle?) {
+                if (isFinishing || isDestroyed || !activityVisible) return
+                status.text = "گوش می‌دهم…"
+            }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { status.text = "در حال بررسی فرمان…" }
+            override fun onEndOfSpeech() {
+                if (isFinishing || isDestroyed || !activityVisible) return
+                status.text = "در حال بررسی فرمان…"
+            }
             override fun onError(error: Int) {
+                if (isFinishing || isDestroyed || !activityVisible) return
                 status.text = when (error) {
                     SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
                         "بسته زبان فارسی برای تشخیص گفتار آفلاین نصب نیست؛ زبان فارسی آفلاین موتور گفتار گوشی را نصب کنید."
@@ -397,6 +404,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
             override fun onResults(results: Bundle?) {
+                if (isFinishing || isDestroyed || !activityVisible) return
                 val hypotheses = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                 val phrase = PersianTranscriptSelector.select(hypotheses)
                 if (phrase == null) {
