@@ -206,6 +206,13 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         root.addView(bubbleButton)
+        val permissionsButton = Button(this).apply {
+            text = "🔐 مدیریت دسترسی‌های دستیار"
+            setOnClickListener {
+                startActivity(Intent(this@PersianAssistantActivity, AssistantPermissionActivity::class.java))
+            }
+        }
+        root.addView(permissionsButton)
         modelButton = Button(this).apply {
             text = "🧠 انتخاب مدل هوش مصنوعی آفلاین"
             setOnClickListener {
