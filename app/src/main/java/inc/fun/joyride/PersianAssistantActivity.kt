@@ -2,6 +2,7 @@ package inc.`fun`.joyride
 
 import android.Manifest
 import android.app.Activity
+import android.net.Uri
 import android.content.Intent
 import android.net.Uri
 import android.content.pm.PackageManager
@@ -31,6 +32,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private lateinit var transcript: TextView
     private lateinit var listen: Button
+    private lateinit var modelButton: Button
+    private lateinit var localModel: LocalModelAssistant
     private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
     private var overlayPermissionPrompted = false
     private var pendingAutoListen = false
@@ -40,6 +43,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
         conversationMemory = ConversationMemory(this)
+        localModel = LocalModelAssistant(this)
         pendingAutoListen = intent.getBooleanExtra("AUTO_LISTEN", false)
         buildUi()
         startOrRequestFloatingBubble()
@@ -129,6 +133,18 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(title)
         root.addView(status)
         root.addView(listen)
+        modelButton = Button(this).apply {
+            text = "🧠 انتخاب مدل هوش مصنوعی آفلاین"
+            setOnClickListener {
+                val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+                runCatching { startActivityForResult(picker, 44) }
+                    .onFailure { say("انتخاب فایل مدل ممکن نشد.") }
+            }
+        }
+        root.addView(modelButton)
         root.addView(transcript)
         root.addView(help)
         setContentView(ScrollView(this).apply { addView(root) })
@@ -280,10 +296,21 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     val intent = match?.let { pm.getLaunchIntentForPackage(it.packageName) }
                     if (intent != null) launch(intent, "برنامه اجرا شد") else say("برنامه موردنظر پیدا نشد")
                 }
-                else -> say("این فرمان هنوز پشتیبانی نمی‌شود. از نمونه فرمان‌ها استفاده کنید.")
+                else -> askLocalModel(raw)
             }
         } catch (_: Exception) {
             say("اجرای فرمان ممکن نشد؛ ممکن است اندروید برای آن اجازه بخواهد.")
+        }
+    }
+
+    private fun askLocalModel(userText: String) {
+        status.text = "در حال آماده‌سازی پاسخ محلی…"
+        val context = conversationMemory.recent().takeLast(8).joinToString("\\n") { (role, message) ->
+            (if (role == "user") "کاربر: " else "دستیار: ") + message
+        }
+        localModel.ask("پیشینه گفتگو:\\n$context\\n\\nدرخواست فعلی کاربر: $userText") { answer ->
+            if (answer.isNullOrBlank()) say("مدل آفلاین هنوز بارگذاری نشده است. از دکمه انتخاب مدل، فایل سازگار .litertlm را وارد کنید.")
+            else say(answer)
         }
     }
 
@@ -326,6 +353,16 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 startOrRequestFloatingBubble()
                 say("گوی شناور فعال شد. برای صحبت، روی آن بزنید.")
             } else say("بدون اجازه نمایش روی برنامه‌ها، گوی شناور فعال نمی‌شود.")
+            return
+        }
+        if (requestCode == 44) {
+            val modelUri = if (resultCode == RESULT_OK) data?.data else null
+            if (modelUri == null) {
+                say("فایل مدل انتخاب نشد.")
+            } else {
+                status.text = "در حال واردکردن و آماده‌سازی مدل آفلاین…"
+                localModel.loadFromUri(modelUri) { message -> say(message) }
+            }
             return
         }
         if (requestCode != 42) return
@@ -376,6 +413,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         recognizer?.cancel()
         recognizer?.destroy()
         recognizer = null
+        localModel.close()
         tts?.stop()
         tts?.shutdown()
         tts = null
