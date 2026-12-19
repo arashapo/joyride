@@ -91,14 +91,13 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun prepareRecognizer() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            status.text = "سرویس تشخیص گفتار اندروید نصب یا فعال نیست."
+        if (android.os.Build.VERSION.SDK_INT < 31 ||
+            !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            status.text = "موتور تشخیص گفتار آفلاین روی دستگاه موجود نیست؛ برای حفظ حالت محلی، از سرویس آنلاین استفاده نمی‌کنم."
+            recognizer = null
             return
         }
-        recognizer = if (android.os.Build.VERSION.SDK_INT >= 31 &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-        } else SpeechRecognizer.createSpeechRecognizer(this)
+        recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
         recognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { status.text = "گوش می‌دهم…" }
             override fun onBeginningOfSpeech() {}
