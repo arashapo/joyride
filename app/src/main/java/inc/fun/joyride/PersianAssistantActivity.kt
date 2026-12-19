@@ -521,7 +521,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 PersianCommandUnderstanding.Operation.SET
             )
         ) {
-            val targetLabel = understanding.target.canonical
+            val targetLabel = understanding.target?.canonical ?: "تنظیم"
             val operationLabel = when (understanding.operation) {
                 PersianCommandUnderstanding.Operation.INCREASE -> "افزایش"
                 PersianCommandUnderstanding.Operation.DECREASE -> "کاهش"
