@@ -76,8 +76,7 @@ object PersianCommandParameters {
         if (hour == 0 && periodCount > 0) return null
 
         return when {
-            hour == 12 && isNight -> 0
-            hour == 12 && isMorning -> null
+            hour == 12 && (isMorning || isNight) -> 0
             hour in 1..11 && (isNight || isAfternoon || isNoon) -> hour + 12
             else -> hour
         }
