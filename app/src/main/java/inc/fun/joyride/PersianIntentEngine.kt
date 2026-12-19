@@ -66,7 +66,7 @@ object PersianIntentEngine {
         text = text.split(" ").joinToString(" ") { wordVariants[it] ?: it }.trim()
         // Normalize attached colloquial verb suffixes after diacritics are removed.
         text = text.replace(
-            Regex("\\b(فعال|روشن|خاموش|قطع|وصل)\\s*ش?(?=\\s|$)"),
+            Regex("(?<!\\S)(فعال|روشن|خاموش|قطع|وصل)ش?(?=\\s|$)"),
             "$1"
         )
         // Speech recognizers often attach the Persian object marker to the target.
