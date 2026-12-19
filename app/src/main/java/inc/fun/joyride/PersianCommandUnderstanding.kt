@@ -11,6 +11,7 @@ object PersianCommandUnderstanding {
 
     enum class Target(val canonical: String, val phrases: List<String>) {
         WIFI("وای فای", listOf("وای فای", "وایفای", "wifi", "wi fi", "وایرلس", "اینترنت بی سیم", "شبکه بی سیم", "شبکه اینترنت بی سیم", "دیتای وای فای")),
+        MOBILE_DATA("داده همراه", listOf("دیتای سیم کارت", "داده سیم کارت", "اینترنت سیم کارت", "داده همراه", "دیتای همراه", "دیتای موبایل", "اینترنت همراه", "داده موبایل", "mobile data", "cellular data")),
         BLUETOOTH("بلوتوث", listOf("بلوتوث", "bluetooth", "دندونه آبی")),
         AIRPLANE("حالت پرواز", listOf("حالت پرواز", "پرواز")),
         LOCATION("موقعیت مکانی", listOf("موقعیت مکانی", "لوکیشن", "مکان گوشی", "جای من", "مکان یابی", "جی پی اس", "gps")),
@@ -95,7 +96,7 @@ object PersianCommandUnderstanding {
             Target.TIMER -> result.operation in setOf(
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
             )
-            Target.WIFI, Target.BLUETOOTH, Target.AIRPLANE, Target.LOCATION,
+            Target.WIFI, Target.MOBILE_DATA, Target.BLUETOOTH, Target.AIRPLANE, Target.LOCATION,
             Target.BATTERY, Target.HOTSPOT -> result.operation in setOf(
                 Operation.ENABLE, Operation.DISABLE, Operation.OPEN, Operation.UNSPECIFIED
             )
@@ -111,6 +112,7 @@ object PersianCommandUnderstanding {
     fun settingsActionMessage(target: Target, operation: Operation): String {
         val (page, option) = when (target) {
             Target.WIFI -> "تنظیمات اتصال" to "وای فای"
+            Target.MOBILE_DATA -> "تنظیمات مصرف داده" to "داده همراه"
             Target.BLUETOOTH -> "تنظیمات بلوتوث" to "بلوتوث"
             Target.AIRPLANE -> "تنظیمات حالت پرواز" to "حالت پرواز"
             Target.LOCATION -> "تنظیمات موقعیت مکانی" to "موقعیت مکانی"
@@ -228,7 +230,11 @@ object PersianCommandUnderstanding {
         val hasConnectivityOperation = (enablePhrases + disablePhrases).any {
             PersianIntentEngine.containsPhrase(commandText, it)
         }
-        val hasSpecificConnection = listOf("اینترنت بی سیم", "شبکه بی سیم", "هات اسپات", "اشتراک اینترنت", "نقطه اتصال")
+        val hasSpecificConnection = listOf(
+            "اینترنت بی سیم", "شبکه بی سیم", "هات اسپات", "اشتراک اینترنت", "نقطه اتصال",
+            "دیتای سیم کارت", "داده سیم کارت", "اینترنت سیم کارت", "داده همراه",
+            "دیتای همراه", "دیتای موبایل", "اینترنت همراه", "داده موبایل"
+        )
             .any { PersianIntentEngine.containsPhrase(commandText, it) }
         if (hasGenericInternet && hasConnectivityOperation && !hasSpecificConnection) {
             return Result(
