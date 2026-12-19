@@ -196,7 +196,12 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 if (pendingAutoListen) pendingAutoListen = false
             }
             override fun onResults(results: Bundle?) {
-                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                val hypotheses = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                val phrase = PersianTranscriptSelector.select(hypotheses)
+                if (phrase == null) {
+                    say("چند برداشت متفاوت از فرمان شنیدم؛ لطفاً واضح‌تر تکرار کنید.")
+                    return
+                }
                 transcript.text = "فرمان: $phrase"
                 execute(phrase)
             }
