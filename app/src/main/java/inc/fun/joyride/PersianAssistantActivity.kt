@@ -33,6 +33,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var transcript: TextView
     private lateinit var listen: Button
     private lateinit var modelButton: Button
+    private lateinit var planButton: Button
+    private var plannedSteps: List<String> = emptyList()
+    private var plannedStepIndex = 0
     private lateinit var localModel: LocalModelAssistant
     private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
     private var overlayPermissionPrompted = false
@@ -146,6 +149,12 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         root.addView(modelButton)
+        planButton = Button(this).apply {
+            text = "تأیید اجرای مرحله بعد"
+            visibility = View.GONE
+            setOnClickListener { runNextPlannedStep() }
+        }
+        root.addView(planButton)
         root.addView(transcript)
         root.addView(help)
         setContentView(ScrollView(this).apply { addView(root) })
@@ -230,6 +239,16 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             say(reply)
             return
         }
+        val plan = AssistantCommandPlanner.createPlan(raw)
+        if (plan != null) {
+            plannedSteps = plan
+            plannedStepIndex = 0
+            planButton.visibility = View.VISIBLE
+            planButton.text = "تأیید اجرای مرحله اول"
+            status.text = "برنامه چندمرحله‌ای آماده است؛ هر مرحله جداگانه با تأیید شما اجرا می‌شود."
+            transcript.text = plan.mapIndexed { index, step -> "${index + 1}. $step" }.joinToString("\\n")
+            return
+        }
         try {
             when {
                 q.contains("وای فای") || q.contains("وایفای") || q.contains("wifi") ->
@@ -301,6 +320,21 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
         } catch (_: Exception) {
             say("اجرای فرمان ممکن نشد؛ ممکن است اندروید برای آن اجازه بخواهد.")
+        }
+    }
+
+    private fun runNextPlannedStep() {
+        if (plannedStepIndex >= plannedSteps.size) {
+            planButton.visibility = View.GONE
+            plannedSteps = emptyList()
+            status.text = "برنامه چندمرحله‌ای پایان یافت."
+            return
+        }
+        val step = plannedSteps[plannedStepIndex++]
+        planButton.text = if (plannedStepIndex < plannedSteps.size) "اجرای مرحله بعد" else "پایان برنامه"
+        execute(step)
+        if (plannedStepIndex >= plannedSteps.size) {
+            planButton.text = "پایان برنامه"
         }
     }
 
