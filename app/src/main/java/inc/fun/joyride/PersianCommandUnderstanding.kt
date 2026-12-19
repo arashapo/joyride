@@ -103,24 +103,55 @@ object PersianCommandUnderstanding {
     private fun actionCore(text: String): String {
         val actionMarkers = enablePhrases + disablePhrases + increasePhrases +
             decreasePhrases + setPhrases + openPhrases
-        val actionEnds = actionMarkers.mapNotNull { marker ->
-            val index = text.indexOf(" $marker ")
-            if (index >= 0) index + marker.length + 2 else null
+        val actionRanges = actionMarkers.flatMap { marker ->
+            val ranges = mutableListOf<Pair<Int, Int>>()
+            var from = 0
+            while (from < text.length) {
+                val index = text.indexOf(marker, from)
+                if (index < 0) break
+                val end = index + marker.length
+                val beforeOk = index == 0 || text[index - 1].isWhitespace()
+                val afterOk = end == text.length || text[end].isWhitespace() ||
+                    text[end] in "،,.;؛؟!?"
+                if (beforeOk && afterOk) ranges += index to end
+                from = end
+            }
+            ranges
         }.toMutableList()
+
         val enterStart = text.indexOf("وارد ")
         val enterEnd = if (enterStart >= 0) text.indexOf(" شو", enterStart) else -1
-        if (enterEnd > enterStart) actionEnds += enterEnd + " شو".length
-        val actionEnd = actionEnds.maxOrNull() ?: return text
+        if (enterEnd > enterStart) actionRanges += enterStart to (enterEnd + " شو".length)
+        val actionRange = actionRanges.maxByOrNull { it.second } ?: return text
 
-        val purposeMarkers = listOf(" تا ", " که ", " چون ", " زیرا ", " برای اینکه ", " برای استفاده از ", " به منظور ")
-        val cut = purposeMarkers.mapNotNull { marker ->
-            val index = text.indexOf(marker, startIndex = actionEnd)
-            if (index >= actionEnd) index else null
-        }.minOrNull() ?: return text
-        val tail = text.substring(cut + 1).trim()
+        val purposeMarkers = listOf(" برای ", " تا ", " که ", " چون ", " زیرا ", " به منظور ")
+        val purposePositions = purposeMarkers.mapNotNull { marker ->
+            text.indexOf(marker).takeIf { it >= 0 }?.let { it to marker }
+        }
+
+        // A purpose clause can appear before the verb ("موقعیت مکانی را برای نقشه روشن کن")
+        // or after it ("وای فای را روشن کن تا اینترنت وصل شود"). In the first case,
+        // keep the target and final action verb while dropping the explanatory target.
+        val purposeBeforeVerb = purposePositions
+            .filter { (index, _) -> index < actionRange.first }
+            .firstOrNull { (index, _) ->
+                val prefix = text.substring(0, index)
+                Target.entries.any { target ->
+                    target.phrases.any { PersianIntentEngine.containsPhrase(prefix, it) }
+                }
+            }
+        if (purposeBeforeVerb != null) {
+            return text.substring(0, purposeBeforeVerb.first).trim() + " " +
+                text.substring(actionRange.first).trim()
+        }
+
+        val purposeAfterVerb = purposePositions
+            .filter { (index, _) -> index >= actionRange.second }
+            .minByOrNull { it.first } ?: return text
+        val tail = text.substring(purposeAfterVerb.first + 1).trim()
         // "تا آخر" is part of a volume/brightness command, not an explanation.
         if (tail.startsWith("آخر ")) return text
-        return text.substring(0, cut).trim()
+        return text.substring(0, purposeAfterVerb.first).trim()
     }
 
     fun understand(raw: String): Result {
