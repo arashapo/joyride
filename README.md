@@ -1,53 +1,34 @@
-# <img src="docs/icon.svg" width="40" height="40" align="absmiddle" alt=""> Joyride
+# همراه فارسی (Joyride)
 
-An experimental port of OpenAI's Skydive to Android. **[Install Here](https://github.com/fundotinc/joyride/releases/latest)**
+A Persian-first Android voice assistant built on the Joyride Android project.
 
-Joyride requires access to OpenAI’s Skydive, which is currently available to **ChatGPT Pro** users in supported regions outside the EU, Switzerland and the UK. See the [OpenAI announcement](https://openai.com/index/meet-skydive/) for full eligibility criteria.
+## Current implementation
 
-You’ll also need an ARM64 phone running **Android 13 or later**.
+- Persian speech input using Android's speech-recognition service, preferring Android's on-device recognizer when available.
+- Persian text-to-speech replies using the device's installed TTS engine.
+- On-device Persian command matching and execution.
+- Opens Android's official Internet, volume, brightness and general Settings panels.
+- Opens camera, clock, installed music apps, maps, web search and matching installed apps.
+- Microphone access is requested at runtime; listening starts only after the user taps the microphone button.
 
-[![Discord](https://img.shields.io/discord/1544483755685585028?label=Discord&logo=discord&logoColor=white&color=5865F2)](https://discord.gg/qYBbGmwBhr)
+## Important Android limits
 
-https://github.com/user-attachments/assets/b813320c-8d24-4f45-96f4-c1636f3f0c61
+This is a local command assistant, not an unrestricted system controller. Android does not allow ordinary apps to silently change every protected setting or bypass permission prompts. For protected controls this app opens the official Android settings panel for the user to complete the action. Music playback is handed to an installed music app; this app does not include a bundled music library.
 
-[Install the latest APK](https://github.com/fundotinc/joyride/releases/latest)
+Speech recognition is offline only when the device has a compatible on-device Persian recognition model installed. Otherwise Android may use its configured recognition provider. Intent parsing and command routing are local; no ChatGPT account or paid AI API is required by this implementation.
 
-## How to use
+## Build
 
-1. Unpack the Joyride package.
-2. Sign in with ChatGPT.
-3. Tap **Enable app access**, then turn on [**Joyride Controls**](docs/controls.jpg) in Android’s Accessibility settings.
-4. Tap **Start**.
-
-On Samsung Galaxy, go to **Accessibility → Installed apps → Joyride Controls** and turn on the top switch.
-
-To launch from Quick Settings, open the **•••** menu, choose **Add to Quick Settings**, and confirm. Tap the Joyride tile to start a session. When it shows **Active**, tap it again to stop sharing.
-
-To add a home screen widget, open the **•••** menu and choose [**Add Widget to Home**](docs/widget.png). Tap Joy in the widget to start a session. The widget stays empty until the session ends and Joy returns.
-
-During a session, Joyride shares your screen and microphone audio with OpenAI. Return to Joyride and tap **Stop** to end sharing. Sessions end automatically after 10 minutes.
-
-## Develop
-
-Use JDK 21, Android SDK 37, Build Tools 37.0.0 or 36.0.0, and Node 24+. Set `JAVA_HOME` and `ANDROID_HOME`.
-
-For a debug build, run `./gradlew assembleDebug` and install `app/build/outputs/apk/debug/app-debug.apk`.
-Look for **Joyride Dev** and **Joyride Controls (Dev)** when testing alongside the release app.
+Requirements: JDK 21, Android SDK 37, Build Tools 37.0.0 or 36.0.0, and Android Gradle Plugin dependencies available.
 
 ```sh
-./gradlew testDebugUnitTest lintRelease
-node --test tests/*.test.mjs
-./gradlew connectedDebugAndroidTest  # Set ANDROID_SERIAL first
+./gradlew assembleDebug
 ```
 
-The [device benchmark](docs/benchmark.md) runs locally without a ChatGPT account.
+APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Release
+## Development notes
 
-Bump `versionCode` and `versionName` in `app/build.gradle.kts`. Point `SKYDROID_KEY_DIR` (default `~/.local/share/skydroid`) at the original `release.p12` (alias `skydroid`) and its one-line `password` file.
+The original Skydive/ChatGPT implementation and its supporting source files are retained for now because their references and build/test impact have not yet been fully audited. The launcher now opens the standalone Persian assistant. Do not delete legacy files until a full reference audit and successful Android build/test run prove they are unnecessary.
 
-Run `./scripts/release.sh` to test, sign, and verify. Attach `joyride.apk` and `joyride.apk.sha256` from `app/build/outputs/apk/release/` to a private GitHub Release.
-
----
-
-[MIT License](LICENSE). Made by [fun.inc](https://fun.inc/). Not affiliated with OpenAI.
+MIT License. Original Joyride project by fun.inc; this fork's Persian assistant changes are maintained separately.
