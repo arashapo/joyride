@@ -507,7 +507,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                             PersianIntentEngine.matchesAny(command, "ساعت") -> 3600
                             else -> 60
                         }
-                        val seconds = (amount * multiplier).coerceAtMost(86400)
+                        val safeAmount = amount.coerceAtMost(86400 / multiplier)
+                        val seconds = safeAmount * multiplier
                         val timerIntent = Intent(AlarmClock.ACTION_SET_TIMER)
                             .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
                             .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
