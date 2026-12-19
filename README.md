@@ -65,3 +65,7 @@ The app keeps short conversation history locally for continuity, and separately 
 An optional turn-taking voice conversation mode can be started and stopped from the assistant screen. When enabled, the app listens after its spoken reply while the assistant screen remains in the foreground. It stops listening when the activity is no longer visible. This is not an always-on background microphone or wake-word service.
 
 For unfamiliar Persian sentences, the optional local model receives only a short recent local conversation context and returns a constrained intent classification. Model-inferred actions require an explicit confirmation dialog and must pass target/operation compatibility checks before reaching the fixed Android action router.
+
+### Floating assistant lifecycle
+
+The floating bubble is enabled by default on first launch. The app requests the Android "display over other apps" permission; after the user grants it, a foreground service owns the bubble independently of the assistant Activity. Dismissing the app from Recents does not intentionally stop this service, and the bubble position is saved locally and restored when Android recreates the service. The user can explicitly turn the bubble off in the assistant screen. Android force-stop, reboot before a boot-resume feature is configured, battery-management policies, and system/security screens can still prevent or hide overlays; the app does not bypass those Android controls.
