@@ -318,10 +318,13 @@ class PersianAssistantCoreTest {
     @Test fun understandsAttachedPersianObjectMarkersAndSpokenForms() {
         val cases = listOf(
             "بلوتوثو روشن کن" to (PersianCommandUnderstanding.Target.BLUETOOTH to PersianCommandUnderstanding.Operation.ENABLE),
-            "نتو قطع کن" to (PersianCommandUnderstanding.Target.WIFI to PersianCommandUnderstanding.Operation.DISABLE),
             "وایفای رو روشنش کن" to (PersianCommandUnderstanding.Target.WIFI to PersianCommandUnderstanding.Operation.ENABLE),
             "میشه بلوتوث رو فعالش کنی" to (PersianCommandUnderstanding.Target.BLUETOOTH to PersianCommandUnderstanding.Operation.ENABLE),
             "لطفا اینترنت رو خاموشش کن" to (PersianCommandUnderstanding.Target.WIFI to PersianCommandUnderstanding.Operation.DISABLE)
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
+            PersianCommandUnderstanding.understand("نتو قطع کن").kind
         )
         cases.forEach { (phrase, expected) ->
             val actual = PersianCommandUnderstanding.understand(phrase)
