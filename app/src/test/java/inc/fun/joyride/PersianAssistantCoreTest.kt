@@ -810,4 +810,17 @@ class PersianAssistantCoreTest {
         assertTrue(PersianCommandUnderstanding.isCompatibleAction(on))
     }
 
+
+
+    @Test fun resolvesPersianAlarmDayPeriodsCorrectly() {
+        assertEquals(7, PersianCommandParameters.resolveAlarmHour(7, "ساعت هفت صبح"))
+        assertEquals(19, PersianCommandParameters.resolveAlarmHour(7, "ساعت هفت شب"))
+        assertEquals(14, PersianCommandParameters.resolveAlarmHour(2, "ساعت دو ظهر"))
+        assertEquals(18, PersianCommandParameters.resolveAlarmHour(6, "ساعت شش عصر"))
+        assertEquals(12, PersianCommandParameters.resolveAlarmHour(12, "ساعت دوازده ظهر"))
+        assertEquals(0, PersianCommandParameters.resolveAlarmHour(12, "ساعت دوازده شب"))
+        assertEquals(null, PersianCommandParameters.resolveAlarmHour(7, "ساعت هفت"))
+        assertEquals(null, PersianCommandParameters.resolveAlarmHour(24, "ساعت بیست و چهار"))
+    }
+
 }
