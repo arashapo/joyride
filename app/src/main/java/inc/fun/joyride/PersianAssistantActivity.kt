@@ -754,14 +754,21 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         if (plannedStepIndex >= plannedSteps.size) {
             planButton.visibility = View.GONE
             plannedSteps = emptyList()
+            plannedStepIndex = 0
             status.text = "برنامه چندمرحله‌ای پایان یافت."
             return
         }
         val step = plannedSteps[plannedStepIndex++]
-        planButton.text = if (plannedStepIndex < plannedSteps.size) "اجرای مرحله بعد" else "پایان برنامه"
+        planButton.text = if (plannedStepIndex < plannedSteps.size) {
+            "تأیید اجرای مرحله بعد"
+        } else {
+            "در حال اجرای مرحله پایانی…"
+        }
         execute(step, fromPlan = true)
         if (plannedStepIndex >= plannedSteps.size) {
-            planButton.text = "پایان برنامه"
+            plannedSteps = emptyList()
+            plannedStepIndex = 0
+            planButton.visibility = View.GONE
         }
     }
 
