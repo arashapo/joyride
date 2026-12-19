@@ -46,6 +46,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         localModel = LocalModelAssistant(this)
         pendingAutoListen = intent.getBooleanExtra("AUTO_LISTEN", false)
         buildUi()
+        localModel.loadExisting { message -> status.text = message }
         startOrRequestFloatingBubble()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
