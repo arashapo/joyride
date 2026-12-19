@@ -184,7 +184,8 @@ object PersianCommandUnderstanding {
     /**
      * Persian state-preference phrasing is not always a refusal.
      * «روشن نباشه» requests DISABLE, while «خاموش نباشه» requests ENABLE.
-     * «نمی‌خواهم خاموش باشد» and «نمی‌خواهم روشن باشد» express the inverse state.
+     * «نمی‌خواهم خاموش شود» requests ENABLE; a prohibition against turning
+     * something on remains a negation and must not trigger an action.
      */
     private fun requestedStateOperation(text: String): Operation? {
         val value = PersianIntentEngine.canonicalize(text)
