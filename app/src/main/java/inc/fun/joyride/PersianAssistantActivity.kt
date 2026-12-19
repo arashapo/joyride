@@ -363,7 +363,12 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
         }
-        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "assistant_reply")
+        if (tts != null) {
+            tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "assistant_reply")
+        } else if (continuousConversationEnabled && activityVisible) {
+            // Keep turn-taking usable when this device has no offline Persian TTS voice.
+            window.decorView.post { if (continuousConversationEnabled && activityVisible) startListening() }
+        }
     }
 
     private fun execute(
