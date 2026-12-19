@@ -1,0 +1,83 @@
+package inc.`fun`.joyride
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Small, bounded, on-device conversation history. No network access. */
+class ConversationMemory(context: Context) {
+    private val prefs = context.getSharedPreferences("assistant_memory", Context.MODE_PRIVATE)
+    private val key = "recent_turns"
+    private val preferencesKey = "user_approved_preferences"
+    private val preferenceConsentKey = "preference_memory_enabled"
+
+    fun isPreferenceMemoryEnabled(): Boolean =
+        prefs.getBoolean(preferenceConsentKey, false)
+
+    fun setPreferenceMemoryEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(preferenceConsentKey, enabled).apply()
+    }
+
+    @Synchronized
+    fun savePreference(value: String): Boolean {
+        if (!isPreferenceMemoryEnabled() || value.isBlank()) return false
+        val items = readPreferences()
+        val normalized = PersianTextNormalizer.normalize(value).take(240)
+        if ((0 until items.length()).any { items.optString(it) == normalized }) return true
+        items.put(normalized)
+        while (items.length() > 30) items.remove(0)
+        prefs.edit().putString(preferencesKey, items.toString()).apply()
+        return true
+    }
+
+    @Synchronized
+    fun savedPreferences(): List<String> {
+        val items = readPreferences()
+        return (0 until items.length()).mapNotNull { items.optString(it).takeIf { value -> value.isNotBlank() } }
+    }
+
+    @Synchronized
+    fun clearSavedPreferences() {
+        prefs.edit().remove(preferencesKey).apply()
+    }
+
+    @Synchronized
+    fun add(role: String, text: String) {
+        if (text.isBlank()) return
+        val turns = read()
+        turns.put(JSONObject().put("role", role).put("text", text.take(1200))
+            .put("time", System.currentTimeMillis()))
+        while (turns.length() > 16) turns.remove(0)
+        prefs.edit().putString(key, turns.toString()).apply()
+    }
+
+    @Synchronized
+    fun recent(): List<Pair<String, String>> {
+        val turns = read()
+        return (0 until turns.length()).mapNotNull { index ->
+            val item = turns.optJSONObject(index) ?: return@mapNotNull null
+            val role = item.optString("role")
+            val text = item.optString("text")
+            if (role.isBlank() || text.isBlank()) null else role to text
+        }
+    }
+
+    @Synchronized
+    fun lastUserMessage(): String? = recent().lastOrNull { it.first == "user" }?.second
+
+    @Synchronized
+    fun lastAssistantMessage(): String? = recent().lastOrNull { it.first == "assistant" }?.second
+
+    @Synchronized
+    fun clear() {
+        prefs.edit().remove(key).apply()
+    }
+
+    private fun readPreferences(): JSONArray = runCatching {
+        JSONArray(prefs.getString(preferencesKey, "[]") ?: "[]")
+    }.getOrDefault(JSONArray())
+
+    private fun read(): JSONArray = runCatching {
+        JSONArray(prefs.getString(key, "[]") ?: "[]")
+    }.getOrDefault(JSONArray())
+}

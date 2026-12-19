@@ -1,0 +1,34 @@
+package inc.`fun`.joyride
+
+/**
+ * Conservative multi-step planner. It only decomposes explicitly sequenced
+ * commands that map to existing allowlisted handlers; each step needs a tap.
+ */
+object AssistantCommandPlanner {
+    private val separators = Regex("\\s+(?:و بعد|سپس|بعدش)\\s+")
+
+    fun createPlan(raw: String): List<String>? {
+        val steps = raw.split(separators).map { it.trim() }.filter { it.isNotBlank() }
+        if (steps.size !in 2..4) return null
+        if (steps.any { PersianIntentEngine.isExplicitlyNegated(it) }) return null
+        if (steps.any { !isSupportedStep(it) }) return null
+        return steps
+    }
+
+    private fun isSupportedStep(raw: String): Boolean {
+        val q = PersianIntentEngine.canonicalize(raw)
+        return PersianIntentEngine.isAppLaunchRequest(q) ||
+            listOf(
+                "وای فای", "وایفای", "wifi", "حالت پرواز", "موقعیت مکانی",
+                "لوکیشن", "باتری", "ذخیره انرژی", "هات اسپات", "نقطه اتصال",
+                "زبان گوشی", "زبان دستگاه", "تاریخ", "ساعت گوشی",
+                "دسترسی پذیری", "مدیریت برنامه", "حریم خصوصی", "بلوتوث",
+                "تنظیمات", "دوربین", "عکس بگیر", "آلارم", "زنگ بیدارباش",
+                "آهنگ", "موسیقی", "موزیک", "نقشه", "مسیر", "جستجو",
+                "سرچ", "گوگل", "صدای بیشتر", "صدا رو زیاد", "صدای کمتر",
+                "صدا رو کم", "روشنایی", "نور صفحه", "تلفن", "تماس", "شماره گیر",
+                "پیامک", "اس ام اس", "تقویم", "مخاطبین", "دفترچه تلفن",
+                "مدیریت فایل", "فایل های من", "تایمر", "زمان سنج"
+            ).any { PersianIntentEngine.matchesAny(q, it) }
+    }
+}
