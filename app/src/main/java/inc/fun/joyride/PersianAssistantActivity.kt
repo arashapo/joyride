@@ -511,6 +511,25 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 understanding.target == PersianCommandUnderstanding.Target.BLUETOOTH ||
                     PersianIntentEngine.matchesAny(command, "بلوتوث") ->
                     launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "تنظیمات بلوتوث باز شد")
+                understanding.target == PersianCommandUnderstanding.Target.SPEAKERPHONE -> {
+                    val inCallAudio = audio.mode == AudioManager.MODE_IN_CALL ||
+                        audio.mode == AudioManager.MODE_IN_COMMUNICATION
+                    if (!inCallAudio) {
+                        say("تماس فعالی پیدا نکردم؛ این فرمان فقط هنگام مکالمه قابل اجراست.")
+                    } else {
+                        val enable = when (understanding.operation) {
+                            PersianCommandUnderstanding.Operation.ENABLE -> true
+                            PersianCommandUnderstanding.Operation.DISABLE -> false
+                            else -> {
+                                say("بگویید بلندگو را روشن کنم یا خاموش؟")
+                                return
+                            }
+                        }
+                        @Suppress("DEPRECATION")
+                        audio.isSpeakerphoneOn = enable
+                        say(if (enable) "بلندگوی تماس فعال شد." else "بلندگوی تماس خاموش شد.")
+                    }
+                }
                 understanding.target == PersianCommandUnderstanding.Target.VOLUME &&
                     understanding.operation in setOf(PersianCommandUnderstanding.Operation.OPEN, PersianCommandUnderstanding.Operation.UNSPECIFIED) ||
                     PersianIntentEngine.matchesAny(command, "تنظیمات صدا") || PersianIntentEngine.matchesAny(command, "صدا") && PersianIntentEngine.matchesAny(command, "تنظیم") ->
