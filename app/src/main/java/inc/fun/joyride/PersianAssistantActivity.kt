@@ -148,7 +148,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 q.contains("تنظیمات صدا") || q.contains("صدا") && q.contains("تنظیم") ->
                     openSettings(Settings.Panel.ACTION_VOLUME, "تنظیمات صدا باز شد")
                 q.contains("روشنایی") || q.contains("نور صفحه") ->
-                    openSettings(Settings.Panel.ACTION_BRIGHTNESS, "تنظیم روشنایی باز شد")
+                    openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تنظیم روشنایی باز شد")
                 q.contains("تنظیمات") -> { startActivity(Intent(Settings.ACTION_SETTINGS)); say("تنظیمات باز شد") }
                 q.contains("دوربین") || q.contains("عکس بگیر") -> launch(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد")
                 q.contains("آلارم") || q.contains("زنگ بیدارباش") -> launch(Intent(AlarmClock.ACTION_SHOW_ALARMS), "ساعت باز شد")
