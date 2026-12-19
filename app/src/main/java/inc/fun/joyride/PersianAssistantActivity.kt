@@ -707,6 +707,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                         .firstOrNull { name.startsWith(it) }
                         ?.let { name = name.removePrefix(it) }
                     listOf(
+                        "اجراش کنی لطفاً", "اجراش کنی لطفا", "اجرا کنی لطفاً", "اجرا کنی لطفا",
+                        "بازش کنی لطفاً", "بازش کنی لطفا", "باز کنی لطفاً", "باز کنی لطفا",
                         "اجراش کنی", "اجرا کنی", "بازش کنی", "باز کنی",
                         "اجرا کن", "بازش کن", "باز کن", "بیار بالا",
                         "راهش بنداز", "راه بنداز"
