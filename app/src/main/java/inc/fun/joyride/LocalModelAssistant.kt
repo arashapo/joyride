@@ -45,7 +45,6 @@ class LocalModelAssistant(private val context: Context) {
             if (!modelFile.isFile || modelFile.length() == 0L) {
                 main.post { onState("برای فعال‌کردن هوش مصنوعی محلی، فایل مدل را انتخاب کنید.") }
             } else if (modelFile.length() > maxModelBytes) {
-                val failedFile = File(context.filesDir, "assistant-model.litertlm.failed")
                 val restored = LocalModelFileRecovery.restoreBackupAfterLoadFailure(
                     modelFile, backupFile, failedFile
                 )
