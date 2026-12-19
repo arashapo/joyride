@@ -119,6 +119,26 @@ class PersianAssistantCoreTest {
         )
     }
 
+
+    @Test fun recognizesExpandedPhoneAndOrganizerTargets() {
+        assertEquals(
+            PersianCommandUnderstanding.Target.PHONE,
+            PersianCommandUnderstanding.understand("شماره گیر رو باز کن").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.CALENDAR,
+            PersianCommandUnderstanding.understand("تقویم رو باز کن").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.TIMER,
+            PersianCommandUnderstanding.understand("تایمر پنج دقیقه").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.FILES,
+            PersianCommandUnderstanding.understand("مدیریت فایل رو باز کن").target
+        )
+    }
+
     @Test fun normalizesArabicLettersAndDigits() {
         assertEquals("کیفیت 123", PersianTextNormalizer.normalize("كیفيت ۱۲۳"))
     }
