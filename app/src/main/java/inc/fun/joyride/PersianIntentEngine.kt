@@ -21,7 +21,9 @@ object PersianIntentEngine {
         val prefixes = listOf("درباره", "برای", "در مورد")
         val markers = listOf("جستجو کن", "جستجو", "سرچ کن", "سرچ", "گوگل کن")
         val marker = markers.firstOrNull { text.contains(it) } ?: return ""
-        var query = text.substringAfter(marker).trim()
+        val after = text.substringAfter(marker).trim()
+        val before = text.substringBefore(marker).trim()
+        var query = if (after.isNotBlank()) after else before
         prefixes.forEach { prefix -> query = query.removePrefix("$prefix ").trim() }
         return query
     }
