@@ -473,15 +473,24 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 understanding.target == PersianCommandUnderstanding.Target.PHONE ||
                     PersianIntentEngine.matchesAny(command, "تماس") ||
                     PersianIntentEngine.matchesAny(command, "شماره گیر") -> {
-                    val number = Regex("""\+?\d[\d -]{4,}\d""").find(command)?.value?.replace(" ", "")
-                    val dialIntent = Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:${number.orEmpty()}"))
-                    launch(dialIntent, if (number.isNullOrBlank()) "شماره‌گیر باز شد؛ تماس را خودتان تأیید کنید." else "شماره‌گیر با شماره واردشده باز شد؛ تماس را خودتان تأیید کنید.")
+                    val number = PersianIntentEngine.extractPhoneNumber(command)
+                    if (number.isNullOrBlank()) {
+                        pickContactFor("call")
+                    } else {
+                        confirmCall(number)
+                    }
                 }
                 understanding.target == PersianCommandUnderstanding.Target.MESSAGES ||
                     PersianIntentEngine.matchesAny(command, "پیامک") ||
-                    PersianIntentEngine.matchesAny(command, "اس ام اس") -> {
-                    val recipient = Regex("""\+?\d[\d -]{4,}\d""").find(command)?.value?.replace(" ", "").orEmpty()
-                    launch(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:$recipient")), "برنامه پیامک باز شد؛ متن و گیرنده را خودتان بررسی و ارسال کنید.")
+                    PersianIntentEngine.matchesAny(command, "اس ام اس") ||
+                    PersianIntentEngine.matchesAny(command, "پیام بده") -> {
+                    val recipient = PersianIntentEngine.extractPhoneNumber(command)
+                    pendingSmsBody = PersianIntentEngine.extractExplicitMessageBody(command)
+                    if (recipient.isNullOrBlank()) {
+                        pickContactFor("sms")
+                    } else {
+                        openSmsComposer(recipient, pendingSmsBody)
+                    }
                 }
                 understanding.target == PersianCommandUnderstanding.Target.CALENDAR ||
                     PersianIntentEngine.matchesAny(command, "تقویم") ->
