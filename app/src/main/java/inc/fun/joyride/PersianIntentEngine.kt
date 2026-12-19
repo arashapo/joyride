@@ -55,6 +55,14 @@ object PersianIntentEngine {
             "قطعش" to "قطع", "وصلش" to "وصل", "زیادترش" to "زیادتر",
             "کمترش" to "کمتر", "بندازش" to "بنداز", "بازش" to "باز"
         )
+        listOf(
+            "می خوام" to "می خواهم",
+            "می خام" to "می خواهم",
+            "می خای" to "می خواهی",
+            "می خوای" to "می خواهی",
+            "نمی خوام" to "نمی خواهم",
+            "نمی خوای" to "نمی خواهی"
+        ).forEach { (spoken, standard) -> text = text.replace(spoken, standard) }
         text = text.split(" ").joinToString(" ") { wordVariants[it] ?: it }.trim()
         // Normalize attached colloquial verb suffixes after diacritics are removed.
         text = text.replace(
@@ -115,13 +123,16 @@ object PersianIntentEngine {
     fun extractSearchQuery(normalizedText: String): String {
         val text = canonicalize(normalizedText)
         val markers = listOf("جستجو کن", "جستجو", "جست و جو", "سرچ کن", "سرچ", "گوگل کن", "پیدا کن", "بگرد")
-        val marker = markers.firstOrNull { containsPhrase(text, it) } ?: return ""
-        val after = text.substringAfter(marker).trim()
-        val before = text.substringBefore(marker).trim()
+        val marker = markers.firstOrNull { text.contains(" $it ") } ?: return ""
+        val markerIndex = text.indexOf(marker)
+        val before = text.substring(0, markerIndex).trim()
+        val after = text.substring(markerIndex + marker.length).trim()
         var query = if (after.isNotBlank()) after else before
-        listOf("درباره", "برای", "در مورد", "تو اینترنت", "در اینترنت", "توی اینترنت").forEach { phrase ->
-            if (query.startsWith("$phrase ")) query = query.removePrefix("$phrase ").trim()
-            if (query.endsWith(" $phrase")) query = query.removeSuffix(" $phrase").trim()
+        listOf("درباره ", "در مورد ", "برای ", "تو اینترنت ", "در اینترنت ", "توی اینترنت ").forEach { prefix ->
+            if (query.startsWith(prefix)) query = query.removePrefix(prefix).trim()
+        }
+        listOf(" درباره", " در مورد", " برای", " تو اینترنت", " در اینترنت", " توی اینترنت").forEach { suffix ->
+            if (query.endsWith(suffix)) query = query.removeSuffix(suffix).trim()
         }
         return query
     }
@@ -148,9 +159,13 @@ object PersianIntentEngine {
     fun extractExplicitMessageBody(input: String): String {
         val text = canonicalize(input)
         val markers = listOf("متن پیام", "متن پیامک", "با متن", "پیام بده", "پیامک بده", "متن")
-        val marker = markers.firstOrNull { text.contains(it) } ?: return ""
+        val marker = markers.mapNotNull { candidate ->
+            text.indexOf(candidate).takeIf { it >= 0 }?.let { it to candidate }
+        }.minByOrNull { it.first }?.second ?: return ""
         val markerIndex = text.indexOf(marker)
-        return text.substring(markerIndex + marker.length).trim().trimStart(':', '،', ' ')
+        return text.substring(markerIndex + marker.length)
+            .replace(Regex("^[\\s:،؛-]+"), "")
+            .trim()
     }
 
     fun isAppLaunchRequest(normalizedText: String): Boolean {
