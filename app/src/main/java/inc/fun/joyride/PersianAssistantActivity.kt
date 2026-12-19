@@ -57,9 +57,13 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         buildUi()
         localModel.loadExisting { message -> status.text = message }
         startOrRequestFloatingBubble()
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            prepareRecognizer()
+        } else if (pendingAutoListen) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
-        } else prepareRecognizer()
+        } else {
+            status.text = "برای شروع گفتار، دکمه میکروفون را بزنید؛ مجوز فقط هنگام نیاز درخواست می‌شود."
+        }
         if (pendingAutoListen && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             window.decorView.post { startListening() }
         }
@@ -77,7 +81,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun isBubbleEnabled(): Boolean =
-        getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", true)
+        getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", false)
 
     private fun startOrRequestFloatingBubble() {
         if (!isBubbleEnabled()) return
