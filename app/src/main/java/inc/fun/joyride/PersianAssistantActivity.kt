@@ -615,9 +615,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     PersianIntentEngine.matchesAny(command, "آلارم") ||
                     PersianIntentEngine.matchesAny(command, "زنگ بیدارباش") -> {
                     if (understanding.operation == PersianCommandUnderstanding.Operation.SET) {
-                        val time = Regex("""ساعت\s*(\d{1,2})(?::(\d{2}))?""").find(command)
-                        val hour = time?.groupValues?.getOrNull(1)?.toIntOrNull()
-                        val minute = time?.groupValues?.getOrNull(2)?.takeIf { it.isNotBlank() }?.toIntOrNull() ?: 0
+                        val time = PersianCommandParameters.parseAlarmTime(command)
+                        val hour = time?.first
+                        val minute = time?.second ?: 0
                         val hasDayPeriod = PersianIntentEngine.matchesAny(command, "صبح") ||
                             PersianIntentEngine.matchesAny(command, "شب") ||
                             PersianIntentEngine.matchesAny(command, "عصر") ||

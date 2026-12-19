@@ -460,6 +460,14 @@ class PersianAssistantCoreTest {
         assertTrue(PersianCommandLibrary.categories().size >= 6)
     }
 
+    @Test fun parsesSpokenPersianAlarmTimes() {
+        assertEquals(7 to 0, PersianCommandParameters.parseAlarmTime("برای ساعت هفت صبح آلارم بذار"))
+        assertEquals(19 to 30, PersianCommandParameters.parseAlarmTime("آلارم ساعت ۱۹:۳۰ تنظیم کن"))
+        assertEquals(7 to 30, PersianCommandParameters.parseAlarmTime("ساعت ۷:۳۰ صبح آلارم بذار"))
+        assertEquals(null, PersianCommandParameters.parseAlarmTime("آلارم ساعت ۲۵:۷۰"))
+        assertEquals(null, PersianCommandParameters.parseAlarmTime("آلارم بذار"))
+    }
+
     @Test fun parsesPersianTimerDurationsAndRejectsUnsafeValues() {
         assertEquals(300, PersianCommandParameters.parseTimerSeconds("تایمر ۵ دقیقه"))
         assertEquals(90, PersianCommandParameters.parseTimerSeconds("تایمر ۹۰ ثانیه"))
@@ -472,6 +480,72 @@ class PersianAssistantCoreTest {
         assertTrue(PersianCommandParameters.parseTimerSeconds("تایمر ۲۵ ساعت") == null)
         assertTrue(PersianCommandParameters.parseTimerSeconds("تایمر صفر دقیقه") == null)
         assertTrue(PersianCommandParameters.parseTimerSeconds("تایمر 999999999999999999999999 ساعت") == null)
+    }
+
+
+    @Test fun ignoresPurposeClausesWhenChoosingTheCommandTarget() {
+        val location = PersianCommandUnderstanding.understand(
+            "لطفاً موقعیت مکانی گوشی رو برای استفاده از نقشه روشن کن"
+        )
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, location.kind)
+        assertEquals(PersianCommandUnderstanding.Target.LOCATION, location.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, location.operation)
+
+        val wifi = PersianCommandUnderstanding.understand(
+            "وای فای رو روشن کن تا اینترنت کار کنه"
+        )
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, wifi.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, wifi.operation)
+
+        assertEquals(
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
+            PersianCommandUnderstanding.understand("وای فای و بلوتوث رو روشن کن").kind
+        )
+    }
+
+    @Test fun recognizesEnteringSettingsAsAnOpenCommand() {
+        val result = PersianCommandUnderstanding.understand("وارد تنظیمات گوشی شو")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
+        assertEquals(PersianCommandUnderstanding.Target.SETTINGS, result.target)
+        assertEquals(PersianCommandUnderstanding.Operation.OPEN, result.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(result))
+
+        val explained = PersianCommandUnderstanding.understand(
+            "وارد تنظیمات گوشی شو تا گزینه‌ها رو بررسی کنم"
+        )
+        assertEquals(PersianCommandUnderstanding.Target.SETTINGS, explained.target)
+        assertEquals(PersianCommandUnderstanding.Operation.OPEN, explained.operation)
+    }
+
+    @Test fun understandsAtLeastTwentyLongNaturalPersianCommands() {
+        val longCommands = listOf(
+            "لطفاً اگه امکانش هست وای فای گوشی من رو روشن کن",
+            "می‌خوام بلوتوث دستگاه رو برای اتصال هدفون فعال کنی",
+            "وقتی لازم نداری حالت پرواز رو خاموش کن",
+            "لطفاً موقعیت مکانی گوشی رو برای استفاده از نقشه روشن کن",
+            "اگه میشه هات اسپات رو فعال کن تا اینترنت رو به اشتراک بذارم",
+            "نور صفحه نمایش رو یک مقدار بیشتر کن که بهتر ببینم",
+            "صدای رسانه گوشی رو کمی کمتر کن چون الان زیاده",
+            "لطفاً برنامه دوربین گوشی رو برام باز کن",
+            "می‌خوام برنامه موسیقی رو باز کنی تا آهنگ گوش بدم",
+            "برای پیدا کردن مسیر برنامه نقشه رو باز کن",
+            "لطفاً برای ساعت هفت صبح آلارم بذار",
+            "برنامه شماره گیر گوشی رو باز کن تا تماس بگیرم",
+            "لطفاً پیامک رو باز کن تا پیام‌هام رو ببینم",
+            "تقویم گوشی رو باز کن تا برنامه امروز رو بررسی کنم",
+            "دفترچه مخاطبین رو برام باز کن",
+            "لطفاً فایل های من رو باز کن تا پوشه‌ها رو ببینم",
+            "برای اینکه بعداً یادم نره تایمر ده دقیقه‌ای تنظیم کن",
+            "وارد تنظیمات گوشی شو تا گزینه‌ها رو بررسی کنم",
+            "لطفاً بخش حریم خصوصی گوشی رو باز کن",
+            "مدیریت برنامه رو برام باز کن تا برنامه‌های نصب‌شده رو ببینم"
+        )
+        assertEquals(20, longCommands.size)
+        longCommands.forEachIndexed { index, sentence ->
+            val result = PersianCommandUnderstanding.understand(sentence)
+            assertEquals("جمله شماره ${index + 1}: $sentence", PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertTrue("جمله شماره ${index + 1}: $sentence / $result", PersianCommandUnderstanding.isCompatibleAction(result))
+        }
     }
 
 }

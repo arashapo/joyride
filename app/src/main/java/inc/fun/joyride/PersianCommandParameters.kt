@@ -14,6 +14,21 @@ object PersianCommandParameters {
     private fun numberValue(value: String): Long? =
         value.toLongOrNull() ?: numbers[value]?.toLong()
 
+    /** Parses a spoken alarm clock time; the caller must resolve AM/PM when needed. */
+    fun parseAlarmTime(input: String): Pair<Int, Int>? {
+        val text = PersianTextNormalizer.normalize(input)
+        val numberWords = numbers.keys.sortedByDescending { it.length }
+            .joinToString("|") { Regex.escape(it) }
+        val pattern = Regex(
+            """(?<![\p{L}\d])(?:ساعت\s*)?(\d{1,2}|$numberWords)(?::(\d{1,2}))?(?![\p{L}\d])"""
+        )
+        val match = pattern.find(text) ?: return null
+        val hour = numberValue(match.groupValues[1])?.toInt() ?: return null
+        val minute = match.groupValues[2].takeIf { it.isNotBlank() }?.toIntOrNull() ?: 0
+        if (hour !in 0..23 || minute !in 0..59) return null
+        return hour to minute
+    }
+
     fun parseTimerSeconds(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
         if (text.isBlank()) return null

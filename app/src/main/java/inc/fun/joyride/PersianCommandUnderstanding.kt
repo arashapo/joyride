@@ -51,20 +51,27 @@ object PersianCommandUnderstanding {
         "فعال کن", "فعال کنی", "فعال بشه", "فعال کنش", "وصل کن", "وصل کنی",
         "وصل شو", "متصل شو", "وصلش کن", "راه بنداز", "راهش بنداز",
         "بزن روشن شه", "بذار روشن بشه", "بذار روشن بمونه",
+        "لطفا روشنش کن", "لطفاً فعالش کن", "روشنش نگه دار", "روشن باقی بمونه",
+        "اتصالش رو برقرار کن", "دوباره وصلش کن", "فعال نگه دار", "روشنش کن دیگه",
         "روشنش کن لطفاً", "روشن کن لطفا", "بذار روی اسپیکر", "بذار روی بلندگو", "روی اسپیکر بذار", "روی بلندگو بذار", "از بلندگو پخش کن", "ببر روی بلندگو"
     )
     private val disablePhrases = listOf(
         "خاموش کن", "خاموش کنی", "خاموشش کن", "خاموش بشه", "خاموش شه",
         "خاموشش کنه", "غیرفعال کن", "غیرفعال کنی", "غیرفعال بشه",
         "قطع کن", "قطع کنی", "قطعش کن", "قطع شه", "ببند", "ببندی",
-        "از کار بنداز", "بذار خاموش بشه", "نذار روشن بمونه"
+        "از کار بنداز", "بذار خاموش بشه", "نذار روشن بمونه",
+        "لطفا خاموشش کن", "غیرفعالش کن", "اتصالش رو قطع کن", "دیگه روشن نباشه",
+        "خاموش باقی بمونه", "خاموشش نگه دار"
     )
     private val increasePhrases = listOf("زیاد کن", "زیادتر کن", "بیشتر کن", "بیشترش کن", "ببر بالا", "ببرش بالا",
-        "ببر تا آخر", "بلندتر کن", "صداشو ببر بالا", "افزایش بده", "تا آخر زیاد کن", "بذار آخر")
+        "ببر تا آخر", "بلندتر کن", "صداشو ببر بالا", "افزایش بده", "تا آخر زیاد کن", "بذار آخر",
+        "یه مقدار بیشترش کن", "کمی زیادترش کن", "بالاترش ببر", "بذار روی بیشترین حالت")
     private val decreasePhrases = listOf("کم کن", "کمتر کن", "کمترش کن", "بیار پایین", "بیارش پایین",
-        "صداشو کم کن", "آروم تر کن", "آروم‌تر کن", "آروم کن", "کاهش بده", "تا آخر کم کن")
+        "صداشو کم کن", "آروم تر کن", "آروم‌تر کن", "آروم کن", "کاهش بده", "تا آخر کم کن",
+        "یه مقدار کمترش کن", "کمی پایین‌تر بیارش", "بذار روی کمترین حالت", "کمترش کن لطفا")
     private val setPhrases = listOf("تنظیم کن", "تنظیمش کن", "بذار", "قرار بده", "ثبت کن")
-    private val openPhrases = listOf("باز کن", "بازش کن", "باز کنی", "بازش کنی", "اجرا کن", "نشون بده", "برو به")
+    private val openPhrases = listOf("باز کن", "بازش کن", "باز کنی", "بازش کنی", "اجرا کن", "نشون بده", "برو به",
+        "واردش شو", "برو داخلش", "برنامه رو بیار بالا", "صفحه اش رو باز کن")
 
     fun isCompatibleAction(result: Result): Boolean {
         if (result.kind != Kind.ACTION) return false
@@ -93,6 +100,60 @@ object PersianCommandUnderstanding {
         }
     }
 
+    private fun actionCore(text: String): String {
+        val actionMarkers = enablePhrases + disablePhrases + increasePhrases +
+            decreasePhrases + setPhrases + openPhrases
+        val actionRanges = actionMarkers.flatMap { marker ->
+            val ranges = mutableListOf<Pair<Int, Int>>()
+            var from = 0
+            while (from < text.length) {
+                val index = text.indexOf(marker, from)
+                if (index < 0) break
+                val end = index + marker.length
+                val beforeOk = index == 0 || text[index - 1].isWhitespace()
+                val afterOk = end == text.length || text[end].isWhitespace() ||
+                    text[end] in "،,.;؛؟!?"
+                if (beforeOk && afterOk) ranges += index to end
+                from = end
+            }
+            ranges
+        }.toMutableList()
+
+        val enterStart = text.indexOf("وارد ")
+        val enterEnd = if (enterStart >= 0) text.indexOf(" شو", enterStart) else -1
+        if (enterEnd > enterStart) actionRanges += enterStart to (enterEnd + " شو".length)
+        val actionRange = actionRanges.maxByOrNull { it.second } ?: return text
+
+        val purposeMarkers = listOf(" برای ", " تا ", " که ", " چون ", " زیرا ", " به منظور ")
+        val purposePositions = purposeMarkers.mapNotNull { marker ->
+            text.indexOf(marker).takeIf { it >= 0 }?.let { it to marker }
+        }
+
+        // A purpose clause can appear before the verb ("موقعیت مکانی را برای نقشه روشن کن")
+        // or after it ("وای فای را روشن کن تا اینترنت وصل شود"). In the first case,
+        // keep the target and final action verb while dropping the explanatory target.
+        val purposeBeforeVerb = purposePositions
+            .filter { (index, _) -> index < actionRange.first }
+            .firstOrNull { (index, _) ->
+                val prefix = text.substring(0, index)
+                Target.entries.any { target ->
+                    target.phrases.any { PersianIntentEngine.containsPhrase(prefix, it) }
+                }
+            }
+        if (purposeBeforeVerb != null) {
+            return text.substring(0, purposeBeforeVerb.first).trim() + " " +
+                text.substring(actionRange.first).trim()
+        }
+
+        val purposeAfterVerb = purposePositions
+            .filter { (index, _) -> index >= actionRange.second }
+            .minByOrNull { it.first } ?: return text
+        val tail = text.substring(purposeAfterVerb.first + 1).trim()
+        // "تا آخر" is part of a volume/brightness command, not an explanation.
+        if (tail.startsWith("آخر ")) return text
+        return text.substring(0, purposeAfterVerb.first).trim()
+    }
+
     fun understand(raw: String): Result {
         val text = PersianIntentEngine.canonicalize(raw)
         if (text.isBlank()) return Result(Kind.UNKNOWN)
@@ -106,13 +167,19 @@ object PersianCommandUnderstanding {
         if (listOf("جستجو", "سرچ", "گوگل کن", "پیدا کن", "بگرد").any { PersianIntentEngine.containsPhrase(text, it) }) {
             return Result(Kind.SEARCH, normalizedCommand = text, confidence = 0.92f)
         }
+
+        // Ignore subordinate purpose/explanation clauses when selecting the action target.
+        // Example: "موقعیت مکانی را روشن کن تا از نقشه استفاده کنم" is a LOCATION action,
+        // not a conflicting LOCATION + MAPS command. Clauses before the action (e.g.
+        // "برای ساعت هفت آلارم بذار") remain intact.
+        val commandText = actionCore(text)
         val hasGenericInternet = listOf("اینترنت", "نت", "دیتای گوشی", "اینترنت گوشی", "دیتای سیم کارت")
-            .any { PersianIntentEngine.containsPhrase(text, it) }
+            .any { PersianIntentEngine.containsPhrase(commandText, it) }
         val hasConnectivityOperation = (enablePhrases + disablePhrases).any {
-            PersianIntentEngine.containsPhrase(text, it)
+            PersianIntentEngine.containsPhrase(commandText, it)
         }
         val hasSpecificConnection = listOf("اینترنت بی سیم", "شبکه بی سیم", "هات اسپات", "اشتراک اینترنت", "نقطه اتصال")
-            .any { PersianIntentEngine.containsPhrase(text, it) }
+            .any { PersianIntentEngine.containsPhrase(commandText, it) }
         if (hasGenericInternet && hasConnectivityOperation && !hasSpecificConnection) {
             return Result(
                 Kind.AMBIGUOUS,
@@ -121,11 +188,11 @@ object PersianCommandUnderstanding {
             )
         }
         val matches = Target.entries.flatMap { target ->
-            target.phrases.filter { PersianIntentEngine.containsPhrase(text, it) }
+            target.phrases.filter { PersianIntentEngine.containsPhrase(commandText, it) }
                 .map { target to it }
         }
         val hasSpeakerRouting = listOf("بلندگو", "اسپیکر", "speakerphone")
-            .any { PersianIntentEngine.containsPhrase(text, it) }
+            .any { PersianIntentEngine.containsPhrase(commandText, it) }
         val relevantMatches = if (hasSpeakerRouting) {
             matches.filter { it.first != Target.PHONE && it.first != Target.VOLUME }
         } else matches
@@ -141,12 +208,13 @@ object PersianCommandUnderstanding {
             Result(Kind.APP_LAUNCH, normalizedCommand = text, confidence = 0.90f)
         } else Result(Kind.UNKNOWN, normalizedCommand = text)
         val operation = when {
-            enablePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.ENABLE
-            disablePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.DISABLE
-            increasePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.INCREASE
-            decreasePhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.DECREASE
-            setPhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.SET
-            openPhrases.any { PersianIntentEngine.containsPhrase(text, it) } -> Operation.OPEN
+            enablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.ENABLE
+            disablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DISABLE
+            increasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.INCREASE
+            decreasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DECREASE
+            setPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.SET
+            openPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } ||
+                Regex("""(?:^| )وارد .+ شو$""").containsMatchIn(commandText) -> Operation.OPEN
             else -> Operation.UNSPECIFIED
         }
         val matchedPhrase = matches.first { it.first == target }.second
