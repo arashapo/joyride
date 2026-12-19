@@ -307,6 +307,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onInit(result: Int) {
+        if (isFinishing || isDestroyed || !::status.isInitialized) return
         if (result != TextToSpeech.SUCCESS) {
             status.text = "موتور گفتار آماده نشد."
             return
