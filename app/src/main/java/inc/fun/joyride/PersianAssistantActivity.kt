@@ -177,6 +177,17 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         root.addView(conversationModeButton)
+        val installVoiceButton = Button(this).apply {
+            text = "تنظیم یا نصب صدای فارسی آفلاین"
+            setOnClickListener {
+                runCatching {
+                    startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
+                }.onFailure {
+                    say("صفحه نصب صدای آفلاین در این دستگاه در دسترس نیست.")
+                }
+            }
+        }
+        root.addView(installVoiceButton)
         bubbleButton = Button(this).apply {
             text = if (isBubbleEnabled()) "خاموش کردن گوی شناور" else "فعال کردن گوی شناور"
             setOnClickListener {
