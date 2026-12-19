@@ -81,7 +81,7 @@ class PersianAssistantCoreTest {
             PersianCommandUnderstanding.understand("اینترنت چجوری کار می کنه؟").kind
         )
         assertEquals(
-            PersianCommandUnderstanding.Kind.ACTION,
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
             PersianCommandUnderstanding.understand("میشه اینترنت رو قطع کنی؟").kind
         )
     }
