@@ -728,6 +728,25 @@ class PersianAssistantCoreTest {
         }
     }
 
+    @Test fun reportsModelImportRollbackWithoutClaimingMissingBackupWasRestored() {
+        assertEquals(
+            "مدل قبلی بازیابی شد.",
+            LocalModelFileRecovery.installFailureRecoveryMessage(true, true)
+        )
+        assertEquals(
+            "مدل قبلی‌ای وجود نداشت؛ فایل مدل ناموفق کنار گذاشته شد.",
+            LocalModelFileRecovery.installFailureRecoveryMessage(false, true)
+        )
+        assertEquals(
+            "بازیابی خودکار کامل نشد؛ فایل پشتیبان و فایل‌های باقی‌مانده حذف نشده‌اند.",
+            LocalModelFileRecovery.installFailureRecoveryMessage(true, false)
+        )
+        assertEquals(
+            "بازیابی خودکار کامل نشد؛ فایل پشتیبان و فایل‌های باقی‌مانده حذف نشده‌اند.",
+            LocalModelFileRecovery.installFailureRecoveryMessage(false, false)
+        )
+    }
+
     @Test fun removesOrphanedTemporaryModelWhenNoPreviousModelExists() {
         val directory = java.nio.file.Files.createTempDirectory("assistant-model-orphan").toFile()
         try {
