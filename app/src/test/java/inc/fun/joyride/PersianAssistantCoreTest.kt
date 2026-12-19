@@ -620,4 +620,62 @@ class PersianAssistantCoreTest {
         assertFalse(PersianCommandUnderstanding.isCompatibleAction(unsupportedModelAction))
     }
 
+
+    @Test fun recoversPreviousModelAfterInterruptedImport() {
+        val directory = java.nio.file.Files.createTempDirectory("assistant-model-recovery").toFile()
+        try {
+            val model = java.io.File(directory, "assistant-model.litertlm")
+            val temporary = java.io.File(directory, "assistant-model.litertlm.tmp")
+            val backup = java.io.File(directory, "assistant-model.litertlm.bak")
+            backup.writeText("known-good-model")
+            temporary.writeText("partial-new-model")
+
+            assertTrue(LocalModelFileRecovery.recover(model, temporary, backup))
+
+            assertEquals("known-good-model", model.readText())
+            assertFalse(backup.exists())
+            assertFalse(temporary.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun keepsInstalledModelAndRemovesStaleImportArtifacts() {
+        val directory = java.nio.file.Files.createTempDirectory("assistant-model-cleanup").toFile()
+        try {
+            val model = java.io.File(directory, "assistant-model.litertlm")
+            val temporary = java.io.File(directory, "assistant-model.litertlm.tmp")
+            val backup = java.io.File(directory, "assistant-model.litertlm.bak")
+            model.writeText("current-model")
+            temporary.writeText("partial-new-model")
+            backup.writeText("older-model")
+
+            assertTrue(LocalModelFileRecovery.recover(model, temporary, backup))
+
+            assertEquals("current-model", model.readText())
+            assertFalse(backup.exists())
+            assertFalse(temporary.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun removesOrphanedTemporaryModelWhenNoPreviousModelExists() {
+        val directory = java.nio.file.Files.createTempDirectory("assistant-model-orphan").toFile()
+        try {
+            val model = java.io.File(directory, "assistant-model.litertlm")
+            val temporary = java.io.File(directory, "assistant-model.litertlm.tmp")
+            val backup = java.io.File(directory, "assistant-model.litertlm.bak")
+            temporary.writeText("incomplete-model")
+
+            assertTrue(LocalModelFileRecovery.recover(model, temporary, backup))
+
+            assertFalse(model.exists())
+            assertFalse(temporary.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+
 }
