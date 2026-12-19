@@ -122,7 +122,12 @@ object PersianCommandUnderstanding {
             target.phrases.filter { PersianIntentEngine.containsPhrase(text, it) }
                 .map { target to it }
         }
-        val matchedTargets = matches.map { it.first }.distinct()
+        val hasSpeakerRouting = listOf("بلندگو", "اسپیکر", "speakerphone")
+            .any { PersianIntentEngine.containsPhrase(text, it) }
+        val relevantMatches = if (hasSpeakerRouting) {
+            matches.filter { it.first != Target.PHONE && it.first != Target.VOLUME }
+        } else matches
+        val matchedTargets = relevantMatches.map { it.first }.distinct()
         if (matchedTargets.size > 1) {
             return Result(
                 Kind.AMBIGUOUS,
