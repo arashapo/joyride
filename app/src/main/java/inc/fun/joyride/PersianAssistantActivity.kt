@@ -794,8 +794,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                             when (modelResult?.kind) {
                                 PersianCommandUnderstanding.Kind.ACTION -> {
                                     val detail = if (
-                                        modelResult.target == PersianCommandUnderstanding.Target.VOLUME &&
-                                        modelResult.operation == PersianCommandUnderstanding.Operation.SET
+                                        modelResult.operation == PersianCommandUnderstanding.Operation.SET &&
+                                        (modelResult.target == PersianCommandUnderstanding.Target.VOLUME ||
+                                            modelResult.target == PersianCommandUnderstanding.Target.BRIGHTNESS)
                                     ) {
                                         PersianCommandParameters.parseVolumePercent(raw)
                                             ?.let { "، روی $it درصد" }.orEmpty()
