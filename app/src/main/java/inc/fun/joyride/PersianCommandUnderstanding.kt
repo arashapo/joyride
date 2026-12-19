@@ -195,6 +195,10 @@ object PersianCommandUnderstanding {
                 Operation.DISABLE
             Regex("""(?:خاموش|غیرفعال)\s+(?:نباشه|نباشد)""").containsMatchIn(value) ->
                 Operation.ENABLE
+            Regex("""(?:خاموش|غیرفعال)\s+(?:باشه|باشد|بمونه|بماند)""").containsMatchIn(value) ->
+                Operation.DISABLE
+            Regex("""(?:روشن|فعال)\s+(?:باشه|باشد|بمونه|بماند)""").containsMatchIn(value) ->
+                Operation.ENABLE
             else -> null
         }
     }
