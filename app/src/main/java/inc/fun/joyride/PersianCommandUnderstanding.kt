@@ -46,17 +46,22 @@ object PersianCommandUnderstanding {
     )
 
     private val enablePhrases = listOf(
-        "روشن کن", "روشن کنی", "روشنش کن", "روشن بشه", "روشن شه", "فعال کن", "فعال کنی",
-        "فعال بشه", "وصل کن", "وصل کنی", "وصل شو", "متصل شو", "وصلش کن",
-        "راه بنداز", "بزن روشن شه", "بذار روشن بشه", "روشنش کن لطفاً", "روشن کن لطفا"
+        "روشن کن", "روشن کنی", "روشنش کن", "روشن بشه", "روشن شه", "روشنش کنه",
+        "فعال کن", "فعال کنی", "فعال بشه", "فعال کنش", "وصل کن", "وصل کنی",
+        "وصل شو", "متصل شو", "وصلش کن", "راه بنداز", "راهش بنداز",
+        "بزن روشن شه", "بذار روشن بشه", "بذار روشن بمونه",
+        "روشنش کن لطفاً", "روشن کن لطفا"
     )
     private val disablePhrases = listOf(
         "خاموش کن", "خاموش کنی", "خاموشش کن", "خاموش بشه", "خاموش شه",
-        "غیرفعال کن", "غیرفعال کنی", "غیرفعال بشه", "قطع کن", "قطع کنی",
-        "قطعش کن", "قطع شه", "ببند", "ببندی", "از کار بنداز", "بذار خاموش بشه"
+        "خاموشش کنه", "غیرفعال کن", "غیرفعال کنی", "غیرفعال بشه",
+        "قطع کن", "قطع کنی", "قطعش کن", "قطع شه", "ببند", "ببندی",
+        "از کار بنداز", "بذار خاموش بشه", "نذار روشن بمونه"
     )
-    private val increasePhrases = listOf("زیاد کن", "زیادتر کن", "بیشتر کن", "بیشترش کن", "ببر بالا", "ببرش بالا", "بلندتر کن", "افزایش بده", "تا آخر زیاد کن", "بذار آخر")
-    private val decreasePhrases = listOf("کم کن", "کمتر کن", "کمترش کن", "بیار پایین", "بیارش پایین", "آروم تر کن", "آروم کن", "کاهش بده", "تا آخر کم کن")
+    private val increasePhrases = listOf("زیاد کن", "زیادتر کن", "بیشتر کن", "بیشترش کن", "ببر بالا", "ببرش بالا",
+        "ببر تا آخر", "بلندتر کن", "صداشو ببر بالا", "افزایش بده", "تا آخر زیاد کن", "بذار آخر")
+    private val decreasePhrases = listOf("کم کن", "کمتر کن", "کمترش کن", "بیار پایین", "بیارش پایین",
+        "صداشو کم کن", "آروم تر کن", "آروم‌تر کن", "آروم کن", "کاهش بده", "تا آخر کم کن")
     private val setPhrases = listOf("تنظیم کن", "تنظیمش کن", "بذار", "قرار بده", "ثبت کن")
     private val openPhrases = listOf("باز کن", "بازش کن", "باز کنی", "بازش کنی", "اجرا کن", "نشون بده", "برو به")
 
@@ -90,11 +95,11 @@ object PersianCommandUnderstanding {
         val text = PersianIntentEngine.canonicalize(raw)
         if (text.isBlank()) return Result(Kind.UNKNOWN)
 
-        if (PersianIntentEngine.isExplicitlyNegated(text)) {
-            return Result(Kind.NEGATED, normalizedCommand = text, clarification = "این جمله شامل منع انجام فرمان است.")
-        }
         if (PersianIntentEngine.isInformationRequest(text)) {
             return Result(Kind.QUESTION, normalizedCommand = text, confidence = 0.96f)
+        }
+        if (PersianIntentEngine.isExplicitlyNegated(text)) {
+            return Result(Kind.NEGATED, normalizedCommand = text, clarification = "این جمله شامل منع انجام فرمان است.")
         }
         if (listOf("جستجو", "سرچ", "گوگل کن", "پیدا کن", "بگرد").any { PersianIntentEngine.containsPhrase(text, it) }) {
             return Result(Kind.SEARCH, normalizedCommand = text, confidence = 0.92f)
