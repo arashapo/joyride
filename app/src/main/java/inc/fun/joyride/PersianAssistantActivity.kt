@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.net.Uri
 import android.content.Intent
-import android.net.Uri
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Bundle
@@ -226,7 +225,14 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun say(message: String) {
         status.text = message
-        if (::conversationMemory.isInitialized) conversationMemory.add("assistant", message)
+        if (::conversationMemory.isInitialized) {
+            conversationMemory.add("assistant", message)
+            if (::transcript.isInitialized) {
+                transcript.text = conversationMemory.recent().takeLast(8).joinToString("\\n") { (role, text) ->
+                    (if (role == "user") "شما: " else "دستیار: ") + text
+                }
+            }
+        }
         tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "assistant_reply")
     }
 
