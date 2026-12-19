@@ -166,6 +166,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); say("صدای رسانه کاهش یافت") }
                 q.startsWith("باز کن") || q.startsWith("اجرا کن") -> {
                     val name = q.removePrefix("باز کن").removePrefix("اجرا کن").trim()
+                    if (name.isBlank()) {
+                        say("نام برنامه را هم بگویید.")
+                        return
+                    }
                     val pm = packageManager
                     val match = pm.getInstalledApplications(PackageManager.GET_META_DATA).firstOrNull {
                         pm.getApplicationLabel(it).toString().lowercase(Locale.ROOT).contains(name)
