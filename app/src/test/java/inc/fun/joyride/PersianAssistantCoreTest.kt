@@ -441,6 +441,10 @@ class PersianAssistantCoreTest {
         )
         assertEquals(
             null,
+            PersianTranscriptSelector.select(listOf("برای ساعت هفت آلارم بذار", "برای ساعت نه آلارم بذار"))
+        )
+        assertEquals(
+            null,
             PersianTranscriptSelector.select(listOf("برای پنج دقیقه تایمر بذار", "برای ده دقیقه تایمر بذار"))
         )
     }
