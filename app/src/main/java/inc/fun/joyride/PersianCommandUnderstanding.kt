@@ -191,8 +191,6 @@ object PersianCommandUnderstanding {
         return when {
             Regex("""نمی خواهم.*(?:خاموش|غیرفعال).*(?:باشه|باشد|بشه|شه|شود|بمونه|بماند)""").containsMatchIn(value) ->
                 Operation.ENABLE
-            Regex("""نمی خواهم.*(?:روشن|فعال).*(?:باشه|باشد|بشه|شه|شود|بمونه|بماند)""").containsMatchIn(value) ->
-                Operation.DISABLE
             Regex("""(?:روشن|فعال)\s+(?:نباشه|نباشد|نشه|نشود)""").containsMatchIn(value) ->
                 Operation.DISABLE
             Regex("""(?:خاموش|غیرفعال)\s+(?:نباشه|نباشد|نشه|نشود)""").containsMatchIn(value) ->
