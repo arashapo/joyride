@@ -8,7 +8,8 @@ object PersianCommandParameters {
         "نه" to 9, "ده" to 10, "یازده" to 11, "دوازده" to 12,
         "سیزده" to 13, "چهارده" to 14, "پانزده" to 15, "شانزده" to 16,
         "هفده" to 17, "هجده" to 18, "نوزده" to 19, "بیست" to 20,
-        "سی" to 30, "چهل" to 40, "پنجاه" to 50, "شصت" to 60
+        "سی" to 30, "چهل" to 40, "پنجاه" to 50, "شصت" to 60,
+        "هفتاد" to 70, "هشتاد" to 80, "نود" to 90, "صد" to 100
     )
 
     private fun numberValue(value: String): Long? {
@@ -40,10 +41,23 @@ object PersianCommandParameters {
         return hour to minute
     }
 
+    /** Parses an explicit Persian volume percentage from digits or spoken numbers. */
+    fun parseVolumePercent(input: String): Int? {
+        val text = PersianTextNormalizer.normalize(input)
+        val numberWords = numbers.keys.sortedByDescending { it.length }
+            .joinToString("|") { Regex.escape(it) }
+        val spokenNumber = "(?:(?:$numberWords)(?:\\s+و\\s+(?:$numberWords))?)"
+        val match = Regex(
+            "(?<![\\p{L}\\d])(\\d{1,3}|$spokenNumber)\\s*(?:درصد|٪|%)"
+        ).find(text) ?: return null
+        val value = numberValue(match.groupValues[1])?.toInt() ?: return null
+        return value.takeIf { it in 0..100 }
+    }
+
     fun parseTimerSeconds(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
         if (text.isBlank()) return null
-        val numberPattern = "(\\d+|نیم|صفر|یک|اول|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|بیست|سی|چهل|پنجاه|شصت)"
+        val numberPattern = "(\\d+|نیم|صفر|یک|اول|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود|صد)"
         val durationPattern = Regex(numberPattern + "\\s*(ساعت|دقیقه|ثانیه)")
         var total = 0L
         var found = false
