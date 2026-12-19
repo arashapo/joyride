@@ -23,7 +23,7 @@ class LocalModelAssistant(private val context: Context) {
     private var engine: Engine? = null
     private var conversation: Conversation? = null
     private var closed = false
-    private val maxModelBytes = 1_200_000_000L
+    private val maxModelBytes = 512L * 1024L * 1024L
 
     fun loadExisting(onState: (String) -> Unit) {
         worker.execute {
@@ -55,7 +55,7 @@ class LocalModelAssistant(private val context: Context) {
                                 if (count < 0) break
                                 total += count
                                 require(total <= maxModelBytes) {
-                                    "حجم مدل بیش از حد مجاز (حداکثر ۱٫۲ گیگابایت) است."
+                                    "حجم مدل بیش از حد مجاز است؛ حداکثر ۵۱۲ مگابایت."
                                 }
                                 output.write(buffer, 0, count)
                             }
@@ -88,7 +88,10 @@ class LocalModelAssistant(private val context: Context) {
             val candidateConversation = candidateEngine.createConversation(
                 ConversationConfig(
                     systemInstruction = Contents.of(
-                        "تو یک دستیار فارسی‌زبان و محلی هستی. پاسخ‌ها را روشن و کوتاه بده. " +
+                        "تو یک دستیار فارسی‌زبان و محلی هستی. پاسخ‌ها را روشن، طبیعی و متناسب با منظور جمله بده. " +
+                            "فارسی محاوره‌ای، غلط‌های رایج گفتار به متن، جمله‌های ناقص و ارجاع‌های روشن به گفتگوی اخیر را در نظر بگیر. " +
+                            "اگر مرجع ضمیر یا منظور جمله از گفتگو مشخص نیست، حدس نزن و یک سؤال کوتاه بپرس. " +
+                            "اطلاعاتی را که کاربر نگفته به او نسبت نده و پاسخ ساختگی نساز. " +
                             "تو اجازه اجرای مستقیم فرمان‌های گوشی را نداری؛ فقط راهنمایی متنی ارائه کن. " +
                             "اگر مطمئن نیستی، صادقانه بگو."
                     )
@@ -181,6 +184,11 @@ class LocalModelAssistant(private val context: Context) {
                             "Do not infer a phone action from a general question or a vague statement. " +
                                 "If the sentence denies or forbids an action, use NEGATED. If uncertain or unsupported, use UNKNOWN. " +
                                 "Never output an arbitrary command, app package, URL, or code. " +
+                                "Interpret meaning, not keyword presence. Examples: 'دیگه صدای گوشی رو نمی‌شنوم' is not automatically a volume command; " +
+                                "'می‌شه اینترنت رو برام قطع کنی؟' means DISABLE WIFI only when the user clearly requests that action; " +
+                                "'نمی‌خوام بلوتوث روشن بشه' is NEGATED, not ENABLE. " +
+                                "If the user says 'همونو انجام بده' or 'مثل قبلی', use context only when exactly one clear referent exists; otherwise AMBIGUOUS. " +
+                                "A question about how to change a setting is QUESTION, not ACTION. " +
                                 "JSON schema: {\"kind\":\"UNKNOWN\",\"target\":\"\",\"operation\":\"UNSPECIFIED\",\"confidence\":0.0}"
                         )
                     )
