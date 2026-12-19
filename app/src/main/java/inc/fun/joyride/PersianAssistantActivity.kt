@@ -791,6 +791,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                             (if (role == "user") "کاربر: " else "دستیار: ") + message
                         }
                         localModel.interpretCommand(raw, recentContext) { modelResult ->
+                            if (isFinishing || isDestroyed) return@interpretCommand
                             when (modelResult?.kind) {
                                 PersianCommandUnderstanding.Kind.ACTION -> {
                                     val detail = if (
@@ -865,6 +866,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             "\nترجیحات صریحاً ذخیره‌شده کاربر (فقط برای شخصی‌سازی پاسخ):\n" +
                 preferences.joinToString("\n") { "- $it" }
         localModel.ask("پیشینه گفتگو:\n$context$preferenceContext\n\nدرخواست فعلی کاربر: $userText") { answer ->
+            if (isFinishing || isDestroyed) return@ask
             if (answer.isNullOrBlank()) say("مدل آفلاین هنوز بارگذاری نشده است. از دکمه انتخاب مدل، فایل سازگار .litertlm را وارد کنید.")
             else say(answer)
         }
