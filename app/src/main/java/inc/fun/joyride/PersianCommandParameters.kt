@@ -29,10 +29,15 @@ object PersianCommandParameters {
                 "دقیقه" -> 60.0
                 else -> 1.0
             }
-            total += (amount * multiplier).toLong()
+            val seconds = (amount * multiplier).toLong()
+            if (seconds <= 0L || seconds > 86_400L || total > 86_400L - seconds) return null
+            total += seconds
             found = true
         }
-        if (Regex("ساعت\\s+و\\s+نیم").containsMatchIn(text)) {
+        val halfHourAlreadyParsed = durationPattern.findAll(text)
+            .any { it.groupValues[1] == "نیم" }
+        if (!halfHourAlreadyParsed && Regex("ساعت\\s+و\\s+نیم").containsMatchIn(text)) {
+            if (total > 86_400L - 1800L) return null
             total += 1800
             found = true
         }
