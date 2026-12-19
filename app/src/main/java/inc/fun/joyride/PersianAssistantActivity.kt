@@ -87,7 +87,21 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onInit(result: Int) {
-        if (result == TextToSpeech.SUCCESS) tts?.language = Locale("fa", "IR")
+        if (result != TextToSpeech.SUCCESS) {
+            status.text = "موتور گفتار آماده نشد."
+            return
+        }
+        val offlinePersianVoice = tts?.voices?.firstOrNull { voice ->
+            voice.locale.language == "fa" &&
+                !voice.features.contains(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS)
+        }
+        if (offlinePersianVoice != null) {
+            tts?.voice = offlinePersianVoice
+        } else {
+            tts?.shutdown()
+            tts = null
+            status.text = "صدای فارسی آفلاین نصب نیست؛ برای حفظ حالت محلی، از صدای آنلاین استفاده نمی‌کنم."
+        }
     }
 
     private fun prepareRecognizer() {
