@@ -77,6 +77,48 @@ class PersianAssistantCoreTest {
         )
     }
 
+
+    @Test fun distinguishesConversationalQuestionsFromPoliteCommands() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.QUESTION,
+            PersianCommandUnderstanding.understand("اینترنت چجوری کار می کنه؟").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.ACTION,
+            PersianCommandUnderstanding.understand("میشه اینترنت رو قطع کنی؟").kind
+        )
+    }
+
+    @Test fun validatesModelIntentTargetAndOperationPairs() {
+        assertTrue(
+            PersianCommandUnderstanding.isCompatibleAction(
+                PersianCommandUnderstanding.Result(
+                    PersianCommandUnderstanding.Kind.ACTION,
+                    PersianCommandUnderstanding.Target.VOLUME,
+                    PersianCommandUnderstanding.Operation.INCREASE
+                )
+            )
+        )
+        assertFalse(
+            PersianCommandUnderstanding.isCompatibleAction(
+                PersianCommandUnderstanding.Result(
+                    PersianCommandUnderstanding.Kind.ACTION,
+                    PersianCommandUnderstanding.Target.CAMERA,
+                    PersianCommandUnderstanding.Operation.DECREASE
+                )
+            )
+        )
+        assertFalse(
+            PersianCommandUnderstanding.isCompatibleAction(
+                PersianCommandUnderstanding.Result(
+                    PersianCommandUnderstanding.Kind.ACTION,
+                    null,
+                    PersianCommandUnderstanding.Operation.OPEN
+                )
+            )
+        )
+    }
+
     @Test fun normalizesArabicLettersAndDigits() {
         assertEquals("کیفیت 123", PersianTextNormalizer.normalize("كیفيت ۱۲۳"))
     }
