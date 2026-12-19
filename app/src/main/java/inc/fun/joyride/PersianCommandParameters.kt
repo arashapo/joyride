@@ -50,6 +50,27 @@ object PersianCommandParameters {
         return hour to minute
     }
 
+    /**
+     * Resolves a spoken 12-hour alarm hour without guessing AM/PM.
+     * Explicit afternoon/evening hours are converted to 24-hour time.
+     */
+    fun resolveAlarmHour(hour: Int, input: String): Int? {
+        if (hour !in 0..23) return null
+        val text = PersianTextNormalizer.normalize(input)
+        val isMorning = PersianIntentEngine.matchesAny(text, "صبح")
+        val isNight = PersianIntentEngine.matchesAny(text, "شب")
+        val isAfternoon = PersianIntentEngine.matchesAny(text, "عصر")
+        val isNoon = PersianIntentEngine.matchesAny(text, "ظهر")
+        if (hour in 1..12 && !isMorning && !isNight && !isAfternoon && !isNoon) {
+            return null
+        }
+        return when {
+            hour == 12 && (isMorning || isNight) -> 0
+            hour in 1..11 && (isAfternoon || isNoon) -> hour + 12
+            else -> hour
+        }
+    }
+
     /** Parses an explicit Persian volume percentage from digits or spoken numbers. */
     fun parseVolumePercent(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
