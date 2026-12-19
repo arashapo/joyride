@@ -159,13 +159,13 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(status)
         root.addView(listen)
         conversationModeButton = Button(this).apply {
-            text = "شروع گفتگوی صوتی پیوسته"
+            text = "گفتگوی صوتی پیوسته (تا وقتی برنامه باز است)"
             setOnClickListener {
                 continuousConversationEnabled = !continuousConversationEnabled
                 text = if (continuousConversationEnabled) {
                     "توقف گفتگوی صوتی پیوسته"
                 } else {
-                    "شروع گفتگوی صوتی پیوسته"
+                    "گفتگوی صوتی پیوسته (تا وقتی برنامه باز است)"
                 }
                 if (continuousConversationEnabled) {
                     status.text = "گفتگوی پیوسته فعال است؛ برای توقف، همین دکمه را بزنید."
@@ -516,23 +516,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     PersianIntentEngine.matchesAny(command, "بلوتوث") ->
                     launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "تنظیمات بلوتوث باز شد")
                 understanding.target == PersianCommandUnderstanding.Target.SPEAKERPHONE -> {
-                    val inCallAudio = audio.mode == AudioManager.MODE_IN_CALL ||
-                        audio.mode == AudioManager.MODE_IN_COMMUNICATION
-                    if (!inCallAudio) {
-                        say("تماس فعالی پیدا نکردم؛ این فرمان فقط هنگام مکالمه قابل اجراست.")
-                    } else {
-                        val enable = when (understanding.operation) {
-                            PersianCommandUnderstanding.Operation.ENABLE -> true
-                            PersianCommandUnderstanding.Operation.DISABLE -> false
-                            else -> {
-                                say("بگویید بلندگو را روشن کنم یا خاموش؟")
-                                return
-                            }
-                        }
-                        @Suppress("DEPRECATION")
-                        audio.isSpeakerphoneOn = enable
-                        say(if (enable) "بلندگوی تماس فعال شد." else "بلندگوی تماس خاموش شد.")
-                    }
+                    say("تماس از برنامه تلفن مدیریت می‌شود و اندروید اجازه تغییر مطمئن مسیر صدای آن را از این برنامه نمی‌دهد. لطفاً دکمه بلندگو را در صفحه تماس بزنید.")
                 }
                 understanding.target == PersianCommandUnderstanding.Target.VOLUME &&
                     understanding.operation in setOf(PersianCommandUnderstanding.Operation.OPEN, PersianCommandUnderstanding.Operation.UNSPECIFIED) ||

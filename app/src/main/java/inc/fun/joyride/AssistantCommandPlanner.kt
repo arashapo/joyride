@@ -5,10 +5,10 @@ package inc.`fun`.joyride
  * commands that map to existing allowlisted handlers; each step needs a tap.
  */
 object AssistantCommandPlanner {
-    private val separators = Regex("\\s+(?:و بعد|سپس|بعدش)\\s+")
+    private val separators = Regex("""\s+(?:و\s+بعد(?:ش)?|و\s+سپس|بعد\s+از\s+(?:اون|آن)|بعد(?:ش)?|سپس)\s+""")
 
     fun createPlan(raw: String): List<String>? {
-        val steps = raw.split(separators).map { it.trim() }.filter { it.isNotBlank() }
+        val steps = raw.split(separators).map { it.trim().trim(',', '،', ';', '؛', '.') }.filter { it.isNotBlank() }
         if (steps.size !in 2..4) return null
         if (steps.any { PersianIntentEngine.isExplicitlyNegated(it) }) return null
         if (steps.any { !isSupportedStep(it) }) return null
@@ -17,6 +17,16 @@ object AssistantCommandPlanner {
 
     private fun isSupportedStep(raw: String): Boolean {
         val q = PersianIntentEngine.canonicalize(raw)
+        val isExplicitAction = PersianIntentEngine.isAppLaunchRequest(q) ||
+            (PersianCommandUnderstanding.understand(raw).let { result ->
+                result.kind == PersianCommandUnderstanding.Kind.SEARCH ||
+                    (result.kind == PersianCommandUnderstanding.Kind.ACTION &&
+                        result.operation != PersianCommandUnderstanding.Operation.UNSPECIFIED &&
+                        PersianCommandUnderstanding.isCompatibleAction(result))
+            }) ||
+            listOf("عکس بگیر", "پخش کن", "تماس بگیر", "زنگ بزن", "پیام بده", "پیامک بده")
+                .any { PersianIntentEngine.containsPhrase(q, it) }
+        if (!isExplicitAction) return false
         return PersianIntentEngine.isAppLaunchRequest(q) ||
             listOf(
                 "وای فای", "وایفای", "wifi", "حالت پرواز", "موقعیت مکانی",

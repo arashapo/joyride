@@ -66,7 +66,7 @@ object PersianIntentEngine {
         text = text.split(" ").joinToString(" ") { wordVariants[it] ?: it }.trim()
         // Normalize attached colloquial verb suffixes after diacritics are removed.
         text = text.replace(
-            Regex("\\b(فعال|روشن|خاموش|قطع|وصل)\\s*ش?(?=\\s|$)"),
+            Regex("(?<!\\S)(فعال|روشن|خاموش|قطع|وصل)ش?(?=\\s|$)"),
             "$1"
         )
         // Speech recognizers often attach the Persian object marker to the target.
@@ -121,21 +121,16 @@ object PersianIntentEngine {
     }
 
     fun extractSearchQuery(normalizedText: String): String {
-        val text = canonicalize(normalizedText)
-        val markers = listOf("جستجو کن", "جستجو", "جست و جو", "سرچ کن", "سرچ", "گوگل کن", "پیدا کن", "بگرد")
-        val paddedText = " $text "
-        val marker = markers.firstOrNull { paddedText.contains(" $it ") } ?: return ""
-        val markerIndex = text.indexOf(marker)
-        val before = text.substring(0, markerIndex).trim()
-        val after = text.substring(markerIndex + marker.length).trim()
+        // Match the command marker but keep the user's original query spelling (e.g. «آب»).
+        val text = normalizedText.trim().replace('\u200c', ' ')
+        val markerRegex = Regex("""(?<!\S)(?:جستجو(?:\s+کن)?|جست\s+و\s+جو(?:\s+کن)?|سرچ(?:\s+کن)?|گوگل(?:\s+کن)?|پیدا\s+کن|بگرد)(?!\S)""")
+        val marker = markerRegex.find(text) ?: return ""
+        val before = text.substring(0, marker.range.first).trim()
+        val after = text.substring(marker.range.last + 1).trim()
         var query = if (after.isNotBlank()) after else before
-        listOf("درباره ", "در مورد ", "برای ", "تو اینترنت ", "در اینترنت ", "توی اینترنت ").forEach { prefix ->
-            if (query.startsWith(prefix)) query = query.removePrefix(prefix).trim()
-        }
-        listOf(" درباره", " در مورد", " برای", " تو اینترنت", " در اینترنت", " توی اینترنت").forEach { suffix ->
-            if (query.endsWith(suffix)) query = query.removeSuffix(suffix).trim()
-        }
-        return query
+        query = query.replace(Regex("""^(?:درباره|در مورد|برای|تو اینترنت|در اینترنت|توی اینترنت)\s+"""), "")
+        query = query.replace(Regex("""\s+(?:درباره|در مورد|برای|تو اینترنت|در اینترنت|توی اینترنت)$"""), "")
+        return query.trim()
     }
 
     fun normalizePhoneNumber(raw: String): String =
@@ -160,10 +155,24 @@ object PersianIntentEngine {
     fun extractExplicitMessageBody(input: String): String {
         // Preserve the user's exact message text; do not canonicalize the body.
         val raw = input.trim()
-        val markers = listOf("متن پیامک", "متن پیام", "پیامک بده", "پیام بده", "با متن", "متن")
-        val marker = markers.mapNotNull { candidate ->
+        val actionMarkers = listOf("پیامک بده", "پیام بده")
+        val actionMatch = actionMarkers.mapNotNull { candidate ->
             raw.indexOf(candidate).takeIf { it >= 0 }?.let { it to candidate }
-        }.minByOrNull { it.first }?.second ?: return ""
+        }.minByOrNull { it.first }
+        val explicitMarkers = listOf("متن پیامک", "متن پیام", "با متن")
+        val explicitMatch = explicitMarkers.mapNotNull { candidate ->
+            raw.indexOf(candidate).takeIf { it >= 0 }?.let { it to candidate }
+        }.minByOrNull { it.first }
+        val standaloneText = raw.indexOf("متن").takeIf {
+            it >= 0 && (actionMatch == null || it < actionMatch.first)
+        }?.let { it to "متن" }
+        val marker = when {
+            explicitMatch != null && (actionMatch == null || explicitMatch.first > actionMatch.first) -> explicitMatch.second
+            actionMatch != null -> actionMatch.second
+            explicitMatch != null -> explicitMatch.second
+            standaloneText != null -> standaloneText.second
+            else -> return ""
+        }
         val markerIndex = raw.indexOf(marker)
         return raw.substring(markerIndex + marker.length)
             .replace(Regex("^[\\s:،؛,.-]+"), "")

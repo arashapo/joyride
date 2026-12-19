@@ -202,6 +202,16 @@ class PersianAssistantCoreTest {
             listOf("باز کن دوربین", "تقویم رو باز کن"),
             AssistantCommandPlanner.createPlan("باز کن دوربین و بعد تقویم رو باز کن")
         )
+        assertEquals(
+            listOf("باز کن دوربین", "بلوتوث رو روشن کن", "تقویم رو باز کن"),
+            AssistantCommandPlanner.createPlan("باز کن دوربین، سپس بلوتوث رو روشن کن و بعدش تقویم رو باز کن")
+        )
+        assertEquals(
+            listOf("باز کن دوربین", "تقویم رو باز کن"),
+            AssistantCommandPlanner.createPlan("باز کن دوربین بعد از اون تقویم رو باز کن")
+        )
+        assertEquals(null, AssistantCommandPlanner.createPlan("دوربین و بلوتوث را روشن کن"))
+        assertEquals(null, AssistantCommandPlanner.createPlan("بلوتوث بعدش دوربین"))
     }
 
     @Test fun selectsRecognizedActionOverUnrelatedSpeechHypothesis() {
@@ -256,6 +266,14 @@ class PersianAssistantCoreTest {
     @Test fun onlyExtractsSmsTextAfterExplicitMarker() {
         assertEquals("سلام حالت چطوره", PersianIntentEngine.extractExplicitMessageBody("به 09123456789 پیام بده: سلام حالت چطوره"))
         assertEquals("", PersianIntentEngine.extractExplicitMessageBody("به 09123456789 پیام بده"))
+        assertEquals(
+            "سلام، حالت چطوره؟",
+            PersianIntentEngine.extractExplicitMessageBody("به 09123456789 پیام بده با متن: سلام، حالت چطوره؟")
+        )
+        assertEquals(
+            "متن ساده",
+            PersianIntentEngine.extractExplicitMessageBody("به 09123456789 پیام بده: متن ساده")
+        )
     }
 
     @Test fun recognizesColloquialCallAndMessageCommands() {
@@ -320,7 +338,7 @@ class PersianAssistantCoreTest {
             "بلوتوثو روشن کن" to (PersianCommandUnderstanding.Target.BLUETOOTH to PersianCommandUnderstanding.Operation.ENABLE),
             "وایفای رو روشنش کن" to (PersianCommandUnderstanding.Target.WIFI to PersianCommandUnderstanding.Operation.ENABLE),
             "میشه بلوتوث رو فعالش کنی" to (PersianCommandUnderstanding.Target.BLUETOOTH to PersianCommandUnderstanding.Operation.ENABLE),
-            "لطفا اینترنت رو خاموشش کن" to (PersianCommandUnderstanding.Target.WIFI to PersianCommandUnderstanding.Operation.DISABLE)
+            "لطفا وایفای رو خاموشش کن" to (PersianCommandUnderstanding.Target.WIFI to PersianCommandUnderstanding.Operation.DISABLE)
         )
         assertEquals(
             PersianCommandUnderstanding.Kind.AMBIGUOUS,
