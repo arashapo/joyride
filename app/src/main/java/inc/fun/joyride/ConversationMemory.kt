@@ -33,7 +33,7 @@ class ConversationMemory(context: Context) {
     @Synchronized
     fun savedPreferences(): List<String> {
         val items = readPreferences()
-        return (0 until items.length()).mapNotNull { items.optString(it).takeIf(String::isNotBlank) }
+        return (0 until items.length()).mapNotNull { items.optString(it).takeIf { value -> value.isNotBlank() } }
     }
 
     @Synchronized
