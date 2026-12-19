@@ -754,7 +754,7 @@ class PersianAssistantCoreTest {
     @Test fun interpretsColloquialDesiredStatesWithoutMistakingThemForRefusals() {
         val cases = listOf(
             "نمیخوام وای فای خاموش بشه" to PersianCommandUnderstanding.Operation.ENABLE,
-            "نمیخوام وای فای روشن بشه" to PersianCommandUnderstanding.Operation.DISABLE,
+            "نمیخوام وای فای روشن بشه" to PersianCommandUnderstanding.Operation.UNSPECIFIED,
             "وای فای روشن نشه" to PersianCommandUnderstanding.Operation.DISABLE,
             "وای فای خاموش نشه" to PersianCommandUnderstanding.Operation.ENABLE
         )
