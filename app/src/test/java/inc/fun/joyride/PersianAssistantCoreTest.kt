@@ -248,6 +248,7 @@ class PersianAssistantCoreTest {
 
     @Test fun extractsPhoneNumbersFromPersianAndInternationalDigits() {
         assertEquals("09123456789", PersianIntentEngine.extractPhoneNumber("به ۰۹۱۲۳۴۵۶۷۸۹ زنگ بزن"))
+        assertEquals("125", PersianIntentEngine.extractPhoneNumber("با شماره ۱۲۵ تماس بگیر"))
         assertEquals("+14165550123", PersianIntentEngine.extractPhoneNumber("با +1 416 555 0123 تماس بگیر"))
         assertEquals(null, PersianIntentEngine.extractPhoneNumber("به مادرم زنگ بزن"))
     }
