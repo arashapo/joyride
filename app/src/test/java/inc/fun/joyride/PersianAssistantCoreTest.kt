@@ -475,6 +475,34 @@ class PersianAssistantCoreTest {
     }
 
 
+    @Test fun ignoresPurposeClausesWhenChoosingTheCommandTarget() {
+        val location = PersianCommandUnderstanding.understand(
+            "لطفاً موقعیت مکانی گوشی رو برای استفاده از نقشه روشن کن"
+        )
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, location.kind)
+        assertEquals(PersianCommandUnderstanding.Target.LOCATION, location.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, location.operation)
+
+        val wifi = PersianCommandUnderstanding.understand(
+            "وای فای رو روشن کن تا اینترنت کار کنه"
+        )
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, wifi.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, wifi.operation)
+
+        assertEquals(
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
+            PersianCommandUnderstanding.understand("وای فای و بلوتوث رو روشن کن").kind
+        )
+    }
+
+    @Test fun recognizesEnteringSettingsAsAnOpenCommand() {
+        val result = PersianCommandUnderstanding.understand("وارد تنظیمات گوشی شو")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
+        assertEquals(PersianCommandUnderstanding.Target.SETTINGS, result.target)
+        assertEquals(PersianCommandUnderstanding.Operation.OPEN, result.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(result))
+    }
+
     @Test fun understandsAtLeastTwentyLongNaturalPersianCommands() {
         val longCommands = listOf(
             "لطفاً اگه امکانش هست وای فای گوشی من رو روشن کن",
