@@ -23,7 +23,7 @@ class LocalModelAssistant(private val context: Context) {
     private var engine: Engine? = null
     private var conversation: Conversation? = null
     private var closed = false
-    private val maxModelBytes = 512L * 1024L * 1024L
+    private val maxModelBytes = 500_000_000L
 
     fun loadExisting(onState: (String) -> Unit) {
         worker.execute {
@@ -55,7 +55,7 @@ class LocalModelAssistant(private val context: Context) {
                                 if (count < 0) break
                                 total += count
                                 require(total <= maxModelBytes) {
-                                    "حجم مدل بیش از حد مجاز است؛ حداکثر ۵۱۲ مگابایت."
+                                    "حجم مدل بیش از حد مجاز است؛ حداکثر ۵۰۰ مگابایت."
                                 }
                                 output.write(buffer, 0, count)
                             }
