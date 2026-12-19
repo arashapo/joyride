@@ -40,7 +40,7 @@ MIT License. Original Joyride project by fun.inc; this branch contains the stand
 
 ## Optional on-device language model
 
-A compatible `.litertlm` language model can be imported from the assistant screen with **انتخاب مدل هوش مصنوعی آفلاین**. The model is copied to app-private storage and loaded locally with LiteRT-LM on the CPU. It is not bundled in the APK and is not downloaded automatically. After the first import, the app attempts to load the saved model on later launches. The model file may be hundreds of megabytes; the user chooses whether to provide it. No account, API key, subscription, or cloud inference is used.
+A compatible `.litertlm` language model can be imported from the assistant screen with **انتخاب مدل هوش مصنوعی آفلاین**. The model is copied to app-private storage and loaded locally with LiteRT-LM on the CPU. It is not bundled in the APK and is not downloaded automatically. After the first import, the app attempts to load the saved model on later launches. Imports are limited to 512 MiB; choose a genuinely compact, quantized model compatible with LiteRT-LM. The model remains a separate optional file, so it does not increase the APK download size. The project does not bundle multi-gigabyte weights. No account, API key, subscription, or cloud inference is used.
 
 The local language model answers general questions and uses recent local conversation context. Android actions still use a conservative on-device command allowlist; model-generated text is never executed as a device command. A compatible model file is a separate user-provided requirement.
 
@@ -58,7 +58,7 @@ Voice transcripts pass through Persian text normalization and a structured inten
 
 If deterministic understanding cannot classify a sentence, an optional installed LiteRT-LM model may act as a **semantic classifier only**. Its JSON response is parsed into strict enums and a confidence threshold; unknown targets, low-confidence results, and arbitrary model-generated commands are rejected. The model cannot supply Android intents, package names, URLs, code, or executable instructions. Every accepted intent still goes through the app's fixed allowlisted Android handlers.
 
-Without a compatible local model loaded, the built-in Persian grammar still handles the supported phrase patterns, but open-ended or unfamiliar sentences may require clarification. No general-purpose language model is bundled in the APK.
+Without a compatible local model loaded, the built-in Persian grammar still handles the supported phrase patterns, but open-ended or unfamiliar sentences may require clarification. The local model prompt includes compact Persian colloquial-language and context-resolution guidance; this improves how a compatible small model is instructed, but it does not copy Gemma model weights or give a small model Gemma-level intelligence. No general-purpose language model is bundled in the APK.
 
 ## Consent-based preference memory and voice conversation
 
