@@ -46,7 +46,7 @@ class LocalModelAssistant(private val context: Context) {
                     initializeModel(modelFile, onState)
                 } else {
                     main.post {
-                        onState("مدل ذخیره‌شده بیش از سقف ۵۰۰ مگابایت است؛ نسخه قبلیِ قابل استفاده در دسترس نیست یا آن هم بیش از حد مجاز است. هیچ فایل مدل خودکاری حذف نشد.")
+                        onState("مدل فعلی و نسخه پشتیبان برای بارگذاری از سقف ۵۰۰ مگابایت بزرگ‌تر هستند یا بازیابی ممکن نشد؛ فایل باقی‌مانده حذف نشده است.")
                     }
                 }
             } else {
