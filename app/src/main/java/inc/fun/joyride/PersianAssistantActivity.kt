@@ -242,7 +242,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun execute(raw: String) {
-        val q = PersianTextNormalizer.normalize(raw)
+        val q = PersianIntentEngine.canonicalize(raw)
         if (q.isBlank()) { say("صدایی دریافت نکردم؛ دوباره بگویید."); return }
         conversationMemory.add("user", raw)
         if (PersianIntentEngine.isExplicitlyNegated(q)) {
@@ -321,11 +321,20 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                         return
                     }
                     val pm = packageManager
-                    val match = pm.getInstalledApplications(PackageManager.GET_META_DATA).firstOrNull {
-                        pm.getApplicationLabel(it).toString().lowercase(Locale.ROOT).contains(name)
+                    val installedApps = pm.getInstalledApplications(PackageManager.GET_META_DATA).map {
+                        it.packageName to pm.getApplicationLabel(it).toString()
                     }
-                    val intent = match?.let { pm.getLaunchIntentForPackage(it.packageName) }
-                    if (intent != null) launch(intent, "برنامه اجرا شد") else say("برنامه موردنظر پیدا نشد")
+                    when (val match = InstalledAppMatcher.resolve(name, installedApps)) {
+                        is InstalledAppMatcher.Result.Found -> {
+                            val appIntent = pm.getLaunchIntentForPackage(match.packageName)
+                            if (appIntent != null) launch(appIntent, "برنامه اجرا شد")
+                            else say("این برنامه امکان اجرا از فهرست برنامه‌ها را ندارد.")
+                        }
+                        InstalledAppMatcher.Result.Ambiguous ->
+                            say("چند برنامه با این نام پیدا شد؛ لطفاً نام دقیق‌تری بگویید.")
+                        InstalledAppMatcher.Result.NotFound ->
+                            say("برنامه موردنظر پیدا نشد؛ نام آن را دقیق‌تر بگویید.")
+                    }
                 }
                 else -> askLocalModel(raw)
             }
