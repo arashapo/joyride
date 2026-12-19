@@ -460,4 +460,15 @@ class PersianAssistantCoreTest {
         assertTrue(PersianCommandLibrary.categories().size >= 6)
     }
 
+    @Test fun parsesPersianTimerDurationsAndRejectsUnsafeValues() {
+        assertEquals(300, PersianCommandParameters.parseTimerSeconds("تایمر ۵ دقیقه"))
+        assertEquals(90, PersianCommandParameters.parseTimerSeconds("تایمر ۹۰ ثانیه"))
+        assertEquals(1800, PersianCommandParameters.parseTimerSeconds("نیم ساعت تایمر"))
+        assertEquals(5400, PersianCommandParameters.parseTimerSeconds("برای یک ساعت و نیم تایمر بذار"))
+        assertEquals(150, PersianCommandParameters.parseTimerSeconds("دو دقیقه و سی ثانیه"))
+        assertEquals(null, PersianCommandParameters.parseTimerSeconds("تایمر"))
+        assertEquals(null, PersianCommandParameters.parseTimerSeconds("تایمر ۲۵ ساعت"))
+        assertEquals(null, PersianCommandParameters.parseTimerSeconds("تایمر صفر دقیقه"))
+    }
+
 }
