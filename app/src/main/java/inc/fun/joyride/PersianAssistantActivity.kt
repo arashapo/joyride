@@ -188,8 +188,14 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); say("صدای رسانه افزایش یافت") }
                 q.contains("صدای کمتر") || q.contains("صدا رو کم") ->
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); say("صدای رسانه کاهش یافت") }
-                q.startsWith("باز کن") || q.startsWith("اجرا کن") -> {
-                    val name = q.removePrefix("باز کن").removePrefix("اجرا کن").trim()
+                q.startsWith("باز کن") || q.startsWith("اجرا کن") ||
+                    q.endsWith("باز کن") || q.endsWith("اجرا کن") -> {
+                    val name = when {
+                        q.startsWith("باز کن") -> q.removePrefix("باز کن").trim()
+                        q.startsWith("اجرا کن") -> q.removePrefix("اجرا کن").trim()
+                        else -> q.removeSuffix("اجرا کن").removeSuffix("باز کن")
+                            .removeSuffix("را").removePrefix("برنامه").trim()
+                    }
                     if (name.isBlank()) {
                         say("نام برنامه را هم بگویید.")
                         return
