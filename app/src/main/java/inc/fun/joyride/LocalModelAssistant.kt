@@ -45,9 +45,10 @@ class LocalModelAssistant(private val context: Context) {
             if (!modelFile.isFile || modelFile.length() == 0L) {
                 main.post { onState("برای فعال‌کردن هوش مصنوعی محلی، فایل مدل را انتخاب کنید.") }
             } else if (modelFile.length() > maxModelBytes) {
-                val restored = LocalModelFileRecovery.restoreBackupAfterLoadFailure(
-                    modelFile, backupFile, failedFile
-                )
+                val restored = backupFile.isFile && backupFile.length() in 1..maxModelBytes &&
+                    LocalModelFileRecovery.restoreBackupAfterLoadFailure(
+                        modelFile, backupFile, failedFile
+                    )
                 if (restored && modelFile.length() <= maxModelBytes) {
                     initializeModel(modelFile, onState)
                 } else {
@@ -148,9 +149,10 @@ class LocalModelAssistant(private val context: Context) {
             LocalModelFileRecovery.discardBackupAfterSuccessfulLoad(backupFile)
             main.post { onState("مدل هوش مصنوعی آفلاین آماده است.") }
         } catch (firstError: Exception) {
-            val restored = LocalModelFileRecovery.restoreBackupAfterLoadFailure(
-                modelFile, backupFile, failedFile
-            )
+            val restored = backupFile.isFile && backupFile.length() in 1..maxModelBytes &&
+                LocalModelFileRecovery.restoreBackupAfterLoadFailure(
+                    modelFile, backupFile, failedFile
+                )
             if (restored) {
                 try {
                     val fallback = createCandidate(modelFile)
