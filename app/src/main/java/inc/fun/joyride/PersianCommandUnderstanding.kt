@@ -178,7 +178,8 @@ object PersianCommandUnderstanding {
             increasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.INCREASE
             decreasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DECREASE
             setPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.SET
-            openPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.OPEN
+            openPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } ||
+                Regex("""(?:^| )وارد .+ شو$""").containsMatchIn(commandText) -> Operation.OPEN
             else -> Operation.UNSPECIFIED
         }
         val matchedPhrase = matches.first { it.first == target }.second
