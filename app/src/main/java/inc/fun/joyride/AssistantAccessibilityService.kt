@@ -21,14 +21,15 @@ class AssistantAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     private fun readVisibleScreen(): Boolean {
+        // Prefer an actual app window over the keyboard or system overlays.
         val candidateWindows = runCatching { windows }.getOrNull().orEmpty()
-        val roots = candidateWindows.mapNotNull { window ->
-            runCatching { window.root }.getOrNull()
-        }
-        val root = roots.firstOrNull {
+        val appRoots = candidateWindows
+            .filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+            .mapNotNull { window -> runCatching { window.root }.getOrNull() }
+        val root = appRoots.firstOrNull {
             it.packageName?.toString() != packageName && it.isVisibleToUser
         }
-        roots.filter { it !== root }.forEach { runCatching { it.recycle() } }
+        appRoots.filter { it !== root }.forEach { runCatching { it.recycle() } }
         if (root == null) {
             onScreenText?.invoke("صفحه‌ای از برنامه دیگر برای خواندن در دسترس نیست. لطفاً دستیار را از روی حباب شناور صدا بزنید.")
             return true
