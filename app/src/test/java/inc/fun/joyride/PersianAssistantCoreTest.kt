@@ -951,7 +951,7 @@ class PersianAssistantCoreTest {
         assertEquals(PersianCommandUnderstanding.Operation.DECREASE, volumeFollowUp.operation)
 
         val noContext = PersianCommandUnderstanding.understand("همون رو خاموش کن")
-        assertEquals(PersianCommandUnderstanding.Kind.UNKNOWN, noContext.kind)
+        assertEquals(PersianCommandUnderstanding.Kind.AMBIGUOUS, noContext.kind)
     }
 
     @Test fun normalizerIsStableAcrossOneThousandPersianTranscriptVariants() {
@@ -1234,6 +1234,10 @@ class PersianAssistantCoreTest {
         )
         assertEquals(PersianCommandUnderstanding.Kind.APP_LAUNCH, followUp.kind)
         assertEquals("برنامه تلگرام را باز کن", followUp.normalizedCommand)
+        assertEquals(
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
+            PersianCommandUnderstanding.understand("همون رو باز کن").kind
+        )
     }
 
 }
