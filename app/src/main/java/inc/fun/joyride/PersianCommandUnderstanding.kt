@@ -206,7 +206,7 @@ object PersianCommandUnderstanding {
 
     fun understand(raw: String, previousTarget: Target? = null): Result {
         val normalizedInput = PersianIntentEngine.canonicalize(raw)
-        val correctionPrefix = Regex("""^(?:نه[, ]*)?(?:منظورم(?: اینه که| این است که| این بود که)?|اصلاح می کنم که|اصلاحش می کنم که)\\s*""")
+        val correctionPrefix = Regex("""^(?:نه[, ]*)?(?:منظورم(?: اینه که| این است که| این بود که)?|اصلاح می کنم که|اصلاحش می کنم که)\s*""")
         val corrected = normalizedInput.replaceFirst(correctionPrefix, "").trim()
         if (corrected.isNotBlank() && corrected != normalizedInput) {
             return understand(corrected, previousTarget).copy(normalizedCommand = corrected)
