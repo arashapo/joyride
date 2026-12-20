@@ -44,6 +44,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private var activityVisible = false
     private var plannedSteps: List<String> = emptyList()
     private var plannedStepIndex = 0
+    private var lastCommandTarget: PersianCommandUnderstanding.Target? = null
     private lateinit var localModel: LocalModelAssistant
     private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
     private var pendingAutoListen = false
@@ -511,7 +512,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
             return
         }
-        val understanding = interpreted ?: PersianCommandUnderstanding.understand(raw)
+        val understanding = interpreted ?: PersianCommandUnderstanding.understand(raw, lastCommandTarget)
+        if (understanding.kind == PersianCommandUnderstanding.Kind.ACTION && understanding.target != null) {
+            lastCommandTarget = understanding.target
+        }
         // Split an explicitly sequenced request before treating its multiple
         // targets as an ambiguous single command. Each step is still validated
         // against the fixed allowlist and requires its own confirmation tap.
