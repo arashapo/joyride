@@ -15,6 +15,14 @@ import org.junit.Test
 class PersianCommandRegressionTest {
 
     @Test
+    fun repliesToSimplePersianGreetingsWithSalam() {
+        assertEquals("سلام", PersianCommandLibrary.greetingResponse("سلام"))
+        assertEquals("سلام", PersianCommandLibrary.greetingResponse("سلام!"))
+        assertEquals("سلام", PersianCommandLibrary.greetingResponse("درود"))
+        assertNull(PersianCommandLibrary.greetingResponse("سلام، وای فای رو روشن کن"))
+    }
+
+    @Test
     fun parsesSpokenContactChoicesWithoutAcceptingUnlistedChoices() {
         assertEquals(0, PersianCommandParameters.parseContactChoiceIndex("اولی"))
         assertEquals(1, PersianCommandParameters.parseContactChoiceIndex("گزینه دوم"))
