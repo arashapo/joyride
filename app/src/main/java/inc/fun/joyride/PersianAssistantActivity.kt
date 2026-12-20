@@ -533,9 +533,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         if (recordUser) conversationMemory.add("user", raw)
-        if (!fromPlan && interpreted == null &&
-            PersianCommandUnderstanding.isDateTimeQuestion(raw)
-        ) {
+        if (!fromPlan && PersianCommandUnderstanding.isDateTimeQuestion(raw)) {
             say(DeviceDateTime.answerForQuestion(raw))
             return
         }
