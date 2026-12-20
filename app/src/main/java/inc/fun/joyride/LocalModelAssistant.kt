@@ -176,6 +176,10 @@ class LocalModelAssistant(private val context: Context) {
                         require(expected <= 0L || expected <= maxModelBytes) {
                             "حجم مدل از سقف ۶۰۰ مگابایت بیشتر است."
                         }
+                        val requiredSpace = (if (expected > 0L) expected else maxModelBytes) + 50_000_000L
+                        require(context.filesDir.usableSpace >= requiredSpace) {
+                            "فضای خالی کافی برای دریافت و نصب مدل فارسی وجود ندارد."
+                        }
                         temporaryFile.delete()
                         var total = 0L
                         var lastPercent = -1
@@ -205,6 +209,9 @@ class LocalModelAssistant(private val context: Context) {
                         connection.disconnect()
                     }
                     require(temporaryFile.length() > 0L) { "فایل دریافتی خالی است." }
+                    require(expected <= 0L || temporaryFile.length() == expected) {
+                        "دریافت مدل کامل نشد؛ فایل ناقص نصب نشد."
+                    }
                     val magic = FileInputStream(temporaryFile).use { input ->
                         ByteArray(4).also { require(input.read(it) == 4) }
                     }
