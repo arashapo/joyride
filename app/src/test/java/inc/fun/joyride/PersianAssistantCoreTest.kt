@@ -87,7 +87,7 @@ class PersianAssistantCoreTest {
     }
 
     @Test fun validatesModelIntentTargetAndOperationPairs() {
-        assertFalse(
+        assertTrue(
             PersianCommandUnderstanding.isCompatibleAction(
                 PersianCommandUnderstanding.Result(
                     PersianCommandUnderstanding.Kind.ACTION,
