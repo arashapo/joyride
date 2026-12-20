@@ -156,9 +156,9 @@ object PersianCommandParameters {
     /** Parses a standalone numeric value, including common spoken Persian numbers. */
     fun parseSpokenNumber(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
-        Regex("""(?<![\\p{L}\\d])(\\d{1,6})(?![\\p{L}\\d])""").find(text)?.value?.toIntOrNull()?.let { return it }
+        Regex("""(?<![\p{L}\d])(\d{1,6})(?![\p{L}\d])""").find(text)?.value?.toIntOrNull()?.let { return it }
         val atoms = numbers.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }
-        val match = Regex("""(?<![\\p{L}])($atoms(?:\\s+و\\s+(?:$atoms))?)(?![\\p{L}])""").find(text) ?: return null
+        val match = Regex("""(?<![\p{L}])($atoms(?:\s+و\s+(?:$atoms))?)(?![\p{L}])""").find(text) ?: return null
         return numberValue(match.groupValues[1])?.takeIf { it <= Int.MAX_VALUE }?.toInt()
     }
 
@@ -168,9 +168,12 @@ object PersianCommandParameters {
         val raw = PersianTextNormalizer.normalize(input)
         val app = Regex("""(?:برنامه|اپلیکیشن)\s+(.+?)(?=\s+(?:را\s+)?(?:باز|اجرا|ببند|بنداز)|$)""")
             .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }
-        val destination = Regex("""(?:به\s+(?:سمت|مقصد)\s+|مقصد\s+)([^،؛,.]+)""")
-            .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }
-        val recipient = Regex("""(?:برای\s+|به\s+)([\p{L}‌]+(?:\s+[\p{L}‌]+){0,2})(?=\s+(?:پیام|پیامک|زنگ|تماس|متن)|$)""")
+        val routeRequest = listOf("نقشه", "مسیریاب", "مسیر", "مسیریابی", "مقصد").any {
+            PersianIntentEngine.containsPhrase(text, it)
+        }
+        val destination = if (routeRequest) Regex("""(?:به\s+(?:(?:سمت|مقصد)\s+)?|تا\s+|مقصد\s+)([^،؛,.]+)""")
+            .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() } else null
+        val recipient = Regex("""(?:برای\s+|به\s+)([\p{L}‌]+(?:\s+[\p{L}‌]+){0,2})(?=\s+(?:پیام|پیامک|زنگ|تماس|متن|بفرست|ارسال)|$)""")
             .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() && destination == null }
         val number = PersianIntentEngine.extractPhoneNumber(raw)
         val percent = parseVolumePercent(text)
@@ -181,8 +184,7 @@ object PersianCommandParameters {
         val timer = if (listOf("تایمر", "زمان سنج", "شمارش معکوس").any {
                 PersianIntentEngine.containsPhrase(text, it)
             }) parseTimerSeconds(text) else null
-        val numeric = Regex("""(?<![\p{L}\d])\d{1,6}(?![\p{L}\d])""")
-            .find(text)?.value?.toIntOrNull()
+        val numeric = parseSpokenNumber(text)
         val condition = Regex("""(?:اگر|چنانچه|در صورتی که|به شرطی که)\s+(.+?)(?=،|;|؛|\s+آن وقت\s+|\s+اون وقت\s+|$)""")
             .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }
         val ordered = AssistantCommandPlanner.createPlan(input).orEmpty()
