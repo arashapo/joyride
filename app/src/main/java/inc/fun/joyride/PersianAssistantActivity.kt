@@ -709,9 +709,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         // The deterministic phrase engine cannot cover every natural Persian sentence.
         // Give the local Persian model a chance on UNKNOWN as well as AMBIGUOUS input;
         // model-inferred actions still pass the strict allowlist and explicit confirmation.
-        if (understanding.kind == PersianCommandUnderstanding.Kind.AMBIGUOUS ||
-            understanding.kind == PersianCommandUnderstanding.Kind.UNKNOWN
-        ) {
+        if (PersianCommandUnderstanding.shouldConsultLocalModel(understanding.kind)) {
             val conditional = PersianCommandUnderstanding.parseConditional(raw)
             if (conditional != null) {
                 val alternative = conditional.whenFalse?.let { "؛ در غیر این صورت: ${it}" }.orEmpty()
