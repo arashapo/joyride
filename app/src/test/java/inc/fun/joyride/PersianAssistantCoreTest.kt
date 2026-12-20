@@ -94,7 +94,7 @@ class PersianAssistantCoreTest {
                     PersianCommandUnderstanding.Target.VOLUME,
                     PersianCommandUnderstanding.Operation.INCREASE
                 )
-            )
+            ) == null
         )
         assertFalse(
             PersianCommandUnderstanding.isCompatibleAction(
@@ -710,7 +710,7 @@ class PersianAssistantCoreTest {
     }
 
     @Test fun rejectsUnsafeAmbiguousAndOverlongMultiStepPlans() {
-        assertNull(
+        assertTrue(
             AssistantCommandPlanner.createPlan(
                 "وای فای رو روشن کن و بعد بلوتوث رو خاموش نکن"
             )
@@ -725,7 +725,7 @@ class PersianAssistantCoreTest {
                 "وای فای رو روشن کن و بعد بلوتوث رو روشن کن و سپس دوربین رو باز کن و بعد نقشه رو باز کن و سپس تقویم رو باز کن"
             )
         )
-        assertNull(AssistantCommandPlanner.createPlan("وای فای رو روشن کن"))
+        assertTrue(AssistantCommandPlanner.createPlan("وای فای رو روشن کن") == null)
     }
 
 }
