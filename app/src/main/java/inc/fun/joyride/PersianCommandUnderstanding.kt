@@ -211,6 +211,15 @@ object PersianCommandUnderstanding {
         if (PersianIntentEngine.isInformationRequest(text)) {
             return Result(Kind.QUESTION, normalizedCommand = text, confidence = 0.96f)
         }
+        if (listOf("اگر ", "در صورتی که ", "به شرطی که ", "وگرنه", "در غیر این صورت").any {
+                PersianIntentEngine.containsPhrase(text, it)
+            }) {
+            return Result(
+                Kind.AMBIGUOUS,
+                normalizedCommand = text,
+                clarification = "درخواست شما شرطی است؛ هنوز اجرای شرط و مسیر جایگزین پشتیبانی نمی‌شود. لطفاً فرمان را بدون شرط بیان کنید."
+            )
+        }
         val requestedState = requestedStateOperation(text)
         if (PersianIntentEngine.isExplicitlyNegated(text) && requestedState == null) {
             return Result(Kind.NEGATED, normalizedCommand = text, clarification = "این جمله شامل منع انجام فرمان است.")
