@@ -376,91 +376,91 @@ class LocalModelAssistant(private val context: Context) {
     ) {
         worker.execute {
             val parsed = runCatching {
-                val activeEngine = engine ?: return@runCatching null
-                val classifier = activeEngine.createConversation(
-                    ConversationConfig(
-                        systemInstruction = Contents.of(
-                            "تو فقط یک دسته‌بند معنای فرمان فارسی هستی، نه عامل اجرایی. " +
-                                "همیشه دستورها و تحلیل داخلی را فارسی در نظر بگیر، اما خروجی را فقط به شکل یک شیء JSON بده. " +
-                                "هیچ فرمانی را اجرا نکن و هیچ کار تازه‌ای پیشنهاد یا اختراع نکن. " +
-                                "مقادیر مجاز kind: ACTION, QUESTION, AMBIGUOUS, NEGATED, UNKNOWN. " +
-                                "مقادیر مجاز target: WIFI, MOBILE_DATA, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, BRIGHTNESS, CAMERA, MUSIC, MAPS, ALARM, PHONE, MESSAGES, CALENDAR, CONTACTS, FILES, TIMER, SETTINGS. " +
-                                "مقادیر مجاز operation: ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, ASK, UNSPECIFIED. " +
-                                "برای ACTION فقط یک هدف و یک عملیات مجاز انتخاب کن؛ اگر چند هدف وجود دارد AMBIGUOUS بده. " +
-                                "APPS فقط به معنی بازکردن مدیریت برنامه‌های نصب‌شده است؛ برای اجرای برنامه‌ای با نام مشخص از APPS استفاده نکن. " +
-                                "از سؤال عمومی یا جمله مبهم، فرمان گوشی نتیجه نگیر. " +
-                                "اگر جمله انجام کاری را منع یا نفی می‌کند NEGATED بده. اگر مطمئن نیستی یا هدف پشتیبانی نمی‌شود UNKNOWN بده. " +
-                                "هیچ فرمان دلخواه، نام بسته برنامه، نشانی اینترنتی یا کد تولید نکن. " +
-                                "معنای کل جمله را بفهم، نه صرفاً وجود یک واژه را. " +
-                                "«صدای گوشی را نمی‌شنوم» فرمان افزایش صدا نیست. " +
-                                "«میشه اینترنت رو برام قطع کنی؟» فقط وقتی ACTION و DISABLE است که درخواست روشن باشد. " +
-                                "«نمی‌خوام بلوتوث روشن بشه» حتماً NEGATED است. " +
-                                "«همونو انجام بده» یا «مثل قبلی» فقط وقتی قابل تفسیر است که در متن گفتگو دقیقاً یک مرجع روشن وجود داشته باشد؛ وگرنه AMBIGUOUS بده. " +
-                                "سؤال درباره روش تغییر تنظیمات QUESTION است، نه ACTION. " +
-                                "نمونه های معنایی را دقیق رعایت کن: «میشه نت گوشی رو قطع کنی؟» یعنی ACTION با MOBILE_DATA و DISABLE؛ " +
-                                "«چرا اینترنت گوشی قطع میشه؟» یعنی QUESTION؛ " +
-                                "«نمیخوام وای فای روشن بشه» یعنی NEGATED و هرگز ACTION نیست؛ " +
-                                "«اینترنت رو خاموش کن» چون نوع اتصال روشن نیست AMBIGUOUS است؛ " +
-                                "«همونو خاموش کن» بدون مرجع یکتای روشن در گفتگوی اخیر AMBIGUOUS است؛ " +
-                                "«صدای گوشی رو نمی شنوم» گزارش مشکل است، نه دستور افزایش صدا؛ " +
-                                "«فایل منیجر رو باز کن» یعنی ACTION با FILES و OPEN؛ " +
-                                "«بلوتوث روشن نباشه» یعنی ACTION با BLUETOOTH و DISABLE؛ " +
-                                "«نمیخوام بلوتوث روشن بشه» یعنی NEGATED؛ " +
-                                "واژه های چسبیده و پسوندهای محاوره ای مثل «بلوتوثو»، «دیتامو»، «وایفایو» را تشخیص بده. " +
-                                "اگر دو هدف مستقل در جمله هست، یک هدف را انتخاب نکن و AMBIGUOUS بده. " +
-                                "اگر متن فقط بخشی از یک فرمان است یا فعل/هدف ناقص شنیده شده، UNKNOWN یا AMBIGUOUS بده. " +
-                                "JSON schema: {\"kind\":\"UNKNOWN\",\"target\":\"\",\"operation\":\"UNSPECIFIED\",\"confidence\":0.0}"
-                        )
-                    )
-                )
-                try {
-                    val prompt = "متن فارسی کاربر را فقط از نظر منظور دسته‌بندی کن. هیچ فرمانی اجرا نکن. " +
-                        "شکل‌های محاوره‌ای مثل «رو»، «واسه»، «می‌خوام»، «میشه»، «خاموشش کن»، «وصلش کن» و غلط‌های شنیداری را با توجه به جمله تفسیر کن. " +
-                        "اگر کاربر به چیزی در گفتگوی اخیر اشاره کرد، فقط وقتی مرجع روشن است از آن استفاده کن؛ " +
-                        "در غیر این صورت UNKNOWN یا AMBIGUOUS برگردان.\n" +
-                        "گفتگوی اخیر:\n" + recentContext.take(1800) +
-                        "\nدرخواست فعلی:\n" + userText.take(600) +
-                        "\nفقط JSON مطابق schema برگردان."
-                    val output = classifier.sendMessage(prompt)?.toString().orEmpty()
-                    val json = Regex("\\{[\\s\\S]*?\\}").find(output)?.value ?: return@runCatching null
-                    val obj = org.json.JSONObject(json)
-                    val kind = runCatching {
-                        PersianCommandUnderstanding.Kind.valueOf(obj.optString("kind").uppercase())
-                    }.getOrNull() ?: return@runCatching null
-                    val confidence = obj.optDouble("confidence", 0.0).toFloat().coerceIn(0f, 1f)
-                    if (kind == PersianCommandUnderstanding.Kind.UNKNOWN) return@runCatching null
-                    val target = obj.optString("target").takeIf { it.isNotBlank() }?.let { value ->
-                        runCatching { PersianCommandUnderstanding.Target.valueOf(value.uppercase()) }.getOrNull()
+                val systemPrompt =
+                    "تو فقط یک دسته‌بند معنای فرمان فارسی هستی، نه عامل اجرایی. " +
+                    "همه شکل‌های فارسی معیار و محاوره‌ای ایران، گفتار روزمره، نیم‌فاصله، واژه‌های چسبیده، " +
+                    "غلط‌های رایج تبدیل گفتار به متن، حذف نشانه‌گذاری، ضمیرها، کنایه ساده و ترتیب آزاد واژه‌ها را بفهم. " +
+                    "معنای کل جمله و بافت را تحلیل کن؛ از تطبیق یک کلمه نتیجه نگیر. " +
+                    "خروجی فقط JSON باشد و هیچ توضیح دیگری نده. " +
+                    "kind مجاز: ACTION, QUESTION, SEARCH, APP_LAUNCH, NEGATED, AMBIGUOUS, UNKNOWN. " +
+                    "target مجاز: WIFI, MOBILE_DATA, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, BRIGHTNESS, CAMERA, MUSIC, MAPS, ALARM, PHONE, MESSAGES, CALENDAR, CONTACTS, FILES, TIMER, SETTINGS. " +
+                    "operation مجاز: ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, ASK, UNSPECIFIED. " +
+                    "اگر فرمان روشن است، یک هدف و عملیات دقیق انتخاب کن. اگر چند هدف مستقل یا چند تفسیر ممکن وجود دارد AMBIGUOUS بده. " +
+                    "اگر کاربر انجام کاری را منع می‌کند NEGATED بده. گزارش مشکل را با دستور اشتباه نگیر. " +
+                    "«صدای گوشی رو نمی‌شنوم» فرمان افزایش صدا نیست. «چرا وای‌فای قطع میشه؟» QUESTION است. " +
+                    "«میشه نت گوشی رو قطع کنی؟» ACTION با MOBILE_DATA و DISABLE است. " +
+                    "«نمی‌خوام بلوتوث روشن بشه» NEGATED است. «بلوتوث روشن نباشه» ACTION با DISABLE است. " +
+                    "«اینترنت رو خاموش کن» چون نوع اتصال معلوم نیست AMBIGUOUS است. " +
+                    "«همونو خاموش کن» فقط وقتی قابل تفسیر است که دقیقاً یک مرجع روشن در گفتگو باشد. " +
+                    "«دیتامو روشن کن» MOBILE_DATA و ENABLE است. «فایل منیجر رو باز کن» FILES و OPEN است. " +
+                    "«میشه لطف کنی نور صفحه رو کمتر کنی؟» BRIGHTNESS و DECREASE است. " +
+                    "«اول وای‌فای رو خاموش کن بعد بلوتوث رو روشن کن» دو فرمان است و باید برای برنامه چندمرحله‌ای جداگانه بررسی شود؛ اینجا AMBIGUOUS بده. " +
+                    "APPS فقط مدیریت برنامه‌های نصب‌شده است، نه اجرای برنامه نام‌برده. " +
+                    "نام بسته، Intent، کد یا عملیات خارج از فهرست نساز. اگر مطمئن نیستی UNKNOWN بده. " +
+                    "JSON: {\"kind\":\"UNKNOWN\",\"target\":\"\",\"operation\":\"UNSPECIFIED\",\"confidence\":0.0}"
+
+                val prompt = "پیشینه گفتگو برای حل ارجاع ضمیرها (اگر مرجع روشن نیست حدس نزن):\n" +
+                    recentContext.take(1800) +
+                    "\nجمله فعلی کاربر (عین متن تشخیص گفتار):\n" + userText.take(600) +
+                    "\nفقط JSON معتبر برگردان."
+                val gguf = ggufModel
+                val output = if (gguf != null && gguf.isLoaded) {
+                    runBlocking {
+                        Llama.complete(
+                            gguf,
+                            prompt = prompt,
+                            systemPrompt = systemPrompt,
+                            maxTokens = 128
+                        ).text
                     }
-                    val operation = runCatching {
-                        PersianCommandUnderstanding.Operation.valueOf(
-                            obj.optString("operation", "UNSPECIFIED").uppercase()
-                        )
-                    }.getOrDefault(PersianCommandUnderstanding.Operation.UNSPECIFIED)
-                    val candidate = PersianCommandUnderstanding.Result(
-                        kind = kind,
-                        target = target,
-                        operation = operation,
-                        normalizedCommand = PersianIntentEngine.canonicalize(userText),
-                        confidence = confidence
+                } else {
+                    val activeEngine = engine ?: return@runCatching null
+                    val classifier = activeEngine.createConversation(
+                        ConversationConfig(systemInstruction = Contents.of(systemPrompt))
                     )
-                    when (kind) {
-                        PersianCommandUnderstanding.Kind.ACTION -> {
-                            if (confidence < 0.82f ||
-                                !PersianCommandUnderstanding.isCompatibleAction(candidate)
-                            ) return@runCatching null
-                        }
-                        PersianCommandUnderstanding.Kind.QUESTION,
-                        PersianCommandUnderstanding.Kind.AMBIGUOUS,
-                        PersianCommandUnderstanding.Kind.NEGATED -> {
-                            if (confidence < 0.72f) return@runCatching null
-                        }
-                        else -> return@runCatching null
+                    try {
+                        classifier.sendMessage(prompt)?.toString().orEmpty()
+                    } finally {
+                        runCatching { classifier.close() }
                     }
-                    candidate
-                } finally {
-                    runCatching { classifier.close() }
                 }
+                val json = Regex("\\{[\\s\\S]*?\\}").find(output)?.value
+                    ?: return@runCatching null
+                val obj = org.json.JSONObject(json)
+                val kind = runCatching {
+                    PersianCommandUnderstanding.Kind.valueOf(obj.optString("kind").uppercase())
+                }.getOrNull() ?: return@runCatching null
+                val confidence = obj.optDouble("confidence", 0.0).toFloat().coerceIn(0f, 1f)
+                if (kind == PersianCommandUnderstanding.Kind.UNKNOWN) return@runCatching null
+                val target = obj.optString("target").takeIf { it.isNotBlank() }?.let { value ->
+                    runCatching { PersianCommandUnderstanding.Target.valueOf(value.uppercase()) }.getOrNull()
+                }
+                val operation = runCatching {
+                    PersianCommandUnderstanding.Operation.valueOf(
+                        obj.optString("operation", "UNSPECIFIED").uppercase()
+                    )
+                }.getOrDefault(PersianCommandUnderstanding.Operation.UNSPECIFIED)
+                val candidate = PersianCommandUnderstanding.Result(
+                    kind = kind,
+                    target = target,
+                    operation = operation,
+                    normalizedCommand = PersianIntentEngine.canonicalize(userText),
+                    confidence = confidence
+                )
+                when (kind) {
+                    PersianCommandUnderstanding.Kind.ACTION -> {
+                        if (confidence < 0.82f ||
+                            !PersianCommandUnderstanding.isCompatibleAction(candidate)
+                        ) return@runCatching null
+                    }
+                    PersianCommandUnderstanding.Kind.QUESTION,
+                    PersianCommandUnderstanding.Kind.AMBIGUOUS,
+                    PersianCommandUnderstanding.Kind.NEGATED -> {
+                        if (confidence < 0.72f) return@runCatching null
+                    }
+                    else -> return@runCatching null
+                }
+                candidate
             }.getOrNull()
             main.post { onResult(parsed) }
         }
@@ -469,7 +469,21 @@ class LocalModelAssistant(private val context: Context) {
     fun ask(prompt: String, onReply: (String?) -> Unit) {
         worker.execute {
             val answer = runCatching {
-                conversation?.sendMessage(prompt)?.toString()
+                val model = ggufModel
+                if (model != null && model.isLoaded) {
+                    runBlocking {
+                        Llama.complete(
+                            model,
+                            prompt = prompt,
+                            systemPrompt = "تو یک دستیار فارسی‌زبان دقیق و محاوره‌فهم هستی. همیشه فارسی روان پاسخ بده. " +
+                                "منظور را از کل گفتگو بفهم؛ اگر اطلاعات کافی نیست سؤال روشن‌کننده بپرس و چیزی جعل نکن. " +
+                                "برای اجرای فرمان گوشی فقط راهنمایی کن؛ هیچ اقدام یا نتیجه‌ای را ادعا نکن.",
+                            maxTokens = 320
+                        ).text
+                    }
+                } else {
+                    conversation?.sendMessage(prompt)?.toString()
+                }
             }.getOrNull()
             main.post { onReply(answer) }
         }
@@ -480,6 +494,8 @@ class LocalModelAssistant(private val context: Context) {
         conversation = null
         runCatching { engine?.close() }
         engine = null
+        ggufModel?.let { runCatching { Llama.releaseModel(it) } }
+        ggufModel = null
     }
 
     fun close() {
