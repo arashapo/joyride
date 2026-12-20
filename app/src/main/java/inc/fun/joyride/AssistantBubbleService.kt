@@ -60,7 +60,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private var bubbleState = STATE_IDLE
     private var listening = false
     private var speechReady = false
-    private var lastNotification: Notification? = null
+    private lateinit var lastNotification: Notification
 
     override fun onCreate() {
         super.onCreate()
