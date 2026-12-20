@@ -681,7 +681,32 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 val alternative = conditional.whenFalse?.let { "؛ در غیر این صورت: ${it}" }.orEmpty()
                 say("شرط را تشخیص دادم: ${conditional.condition}؛ در صورت برقرار بودن: ${conditional.whenTrue}${alternative}. اجرای شاخه‌های شرطی هنوز فعال نیست؛ لطفاً شاخه موردنظر را به‌صورت یک فرمان مستقل بگویید.")
             } else {
-                say(understanding.clarification ?: "در جمله چند موضوع مختلف شنیدم؛ لطفاً فقط یکی را مشخص کنید.")
+                status.text = "جمله مبهم است؛ موتور فارسی در حال بررسی معنی کامل آن است…"
+                val recentContext = conversationMemory.recent().takeLast(6).joinToString("\\n") { (role, message) ->
+                    (if (role == "user") "کاربر: " else "دستیار: ") + message
+                }
+                localModel.interpretCommand(raw, recentContext) { modelResult ->
+                    if (isFinishing || isDestroyed) return@interpretCommand
+                    when (modelResult?.kind) {
+                        PersianCommandUnderstanding.Kind.ACTION -> {
+                            val label = modelResult.target?.canonical ?: "فرمان"
+                            AlertDialog.Builder(this)
+                                .setTitle("تأیید برداشت فارسی")
+                                .setMessage("برداشت مدل فارسی: $label، ${modelResult.operation.name}. آیا همین منظور شماست؟")
+                                .setNegativeButton("لغو", null)
+                                .setPositiveButton("تأیید") { _, _ ->
+                                    execute(raw, modelResult, recordUser = false)
+                                }
+                                .show()
+                        }
+                        PersianCommandUnderstanding.Kind.QUESTION -> askLocalModel(raw)
+                        PersianCommandUnderstanding.Kind.AMBIGUOUS ->
+                            say(modelResult.clarification ?: "هنوز دو برداشت ممکن وجود دارد؛ لطفاً منظورتان را دقیق‌تر بگویید.")
+                        PersianCommandUnderstanding.Kind.NEGATED ->
+                            say("متوجه شدم که انجام این کار را نمی‌خواهید؛ هیچ تغییری اعمال نکردم.")
+                        else -> say(understanding.clarification ?: "منظور جمله روشن نشد؛ لطفاً دقیق‌تر بگویید.")
+                    }
+                }
             }
             return
         }
