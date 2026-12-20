@@ -160,6 +160,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             gravity = Gravity.CENTER
             setTextColor(0xFFD4DCE8.toInt())
         }
+        planButton = Button(this).apply { visibility = View.GONE }
         val close = Button(this).apply {
             text = "بستن"
             setOnClickListener { finish() }
