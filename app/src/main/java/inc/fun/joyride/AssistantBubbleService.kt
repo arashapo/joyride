@@ -9,6 +9,7 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.icu.util.PersianCalendar
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
@@ -28,6 +29,8 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.TextView
 import java.net.URLEncoder
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 /**
@@ -396,6 +399,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             return
         }
+        if (answerDateTimeIfRequested(raw)) return
         val understood = interpreted ?: PersianCommandUnderstanding.understand(raw)
         if (understood.kind == PersianCommandUnderstanding.Kind.NEGATED) {
             reply("متوجه شدم که نمی‌خواهید این کار انجام شود؛ هیچ تغییری اعمال نکردم."); return
@@ -519,6 +523,38 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             target == PersianCommandUnderstanding.Target.SETTINGS -> openSettings(Settings.ACTION_SETTINGS, "تنظیمات باز شد.")
             else -> reply("فرمان را شنیدم، اما هنوز اجرای این نوع درخواست از روی گوی به سرویس منتقل نشده است.")
         }
+    }
+
+    private fun answerDateTimeIfRequested(raw: String): Boolean {
+        val text = PersianIntentEngine.canonicalize(raw)
+        val asksDate = listOf(
+            "امروز چندمه", "امروز چندم", "تاریخ امروز", "امروز چه تاریخیه",
+            "امروز چه روزیه", "امروز چه روزی است", "امروز چند شنبه است",
+            "امروز چندشنبه است", "امروز چه روزی هست"
+        ).any { PersianIntentEngine.containsPhrase(text, it) }
+        val asksTime = listOf(
+            "الان ساعت چنده", "ساعت چنده", "ساعت الان چنده",
+            "الان چه ساعتیه", "ساعت الان", "الان ساعت"
+        ).any { PersianIntentEngine.containsPhrase(text, it) }
+        if (!asksDate && !asksTime) return false
+
+        val now = System.currentTimeMillis()
+        val persian = PersianCalendar(now).apply { timeInMillis = now }
+        val locale = Locale("fa", "IR")
+        val weekday = persian.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.LONG, locale) ?: "امروز"
+        val month = persian.getDisplayName(Calendar.MONTH, Calendar.LONG, locale) ?: ""
+        fun digits(value: String): String = value.map { ch ->
+            if (ch in '0'..'9') ('۰'.code + (ch - '0')).toChar() else ch
+        }.joinToString("")
+        val date = "${digits(persian.get(Calendar.DATE).toString())} ${month} ${digits(persian.get(PersianCalendar.YEAR).toString())}"
+        val time = digits(java.text.SimpleDateFormat("HH:mm", locale).format(Date(now)))
+        val answer = when {
+            asksDate && asksTime -> "امروز $weekday، $date است و ساعت $time است."
+            asksDate -> "امروز $weekday، $date است."
+            else -> "الان ساعت $time است."
+        }
+        reply(answer)
+        return true
     }
 
     private fun askLocalQuestion(raw: String) {
