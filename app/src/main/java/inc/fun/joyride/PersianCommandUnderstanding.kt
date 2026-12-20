@@ -182,7 +182,7 @@ object PersianCommandUnderstanding {
     }
 
 
-    /** Recognizes requests for the device's current clock and calendar, not date-setting commands. */
+    /** Recognizes current device clock/calendar questions, not date-setting commands. */
     fun isDateTimeQuestion(input: String): Boolean {
         val text = PersianIntentEngine.canonicalize(input)
         val markers = listOf(
@@ -190,7 +190,8 @@ object PersianCommandUnderstanding {
             "الان ساعت چند", "چه ساعتیه", "ساعت رو بگو", "ساعت را بگو",
             "تاریخ چنده", "تاریخ امروز", "امروز چندمه", "امروز چندم ماهه",
             "امروز چه روزیه", "امروز چه روزی است", "امروز چند شنبه است",
-            "امروز چندشنبه است", "امروز چند شنبه", "الان چندمه",
+            "امروز چندشنبه است", "امروز چند شنبه", "امروز روز چندمه",
+            "امروز روز چنده", "الان چندمه", "امروز چندم", "امروز چه تاریخی",
             "تاریخ و زمان", "روز ماه سال", "روز و ماه و سال",
             "تاریخ شمسی", "تاریخ میلادی", "تاریخ امروز رو بگو",
             "تاریخ امروز را بگو", "امروز رو بگو", "امروز را بگو",
@@ -203,7 +204,27 @@ object PersianCommandUnderstanding {
             (PersianIntentEngine.containsPhrase(text, "امروز") &&
                 (PersianIntentEngine.containsPhrase(text, "تاریخ") ||
                     PersianIntentEngine.containsPhrase(text, "روز") ||
-                    PersianIntentEngine.containsPhrase(text, "چندمه")))
+                    PersianIntentEngine.containsPhrase(text, "چندمه") ||
+                    PersianIntentEngine.containsPhrase(text, "چندم ماه")))
+    }
+
+    /** "چه روزیه؟" is commonly a day-of-month question; "چندشنبه؟" asks for weekday. */
+    fun isWeekdayQuestion(input: String): Boolean {
+        val text = PersianIntentEngine.canonicalize(input)
+        return listOf("چندشنبه", "چند شنبه", "روز هفته", "چه روزی از هفته")
+            .any { PersianIntentEngine.containsPhrase(text, it) }
+    }
+
+    fun isDayOfMonthQuestion(input: String): Boolean {
+        val text = PersianIntentEngine.canonicalize(input)
+        if (isWeekdayQuestion(text)) return false
+        return listOf(
+            "امروز چه روزیه", "امروز چه روزی است", "امروز چندمه",
+            "امروز چندم", "امروز روز چندمه", "امروز روز چنده",
+            "امروز چندم ماهه", "الان چندمه"
+        ).any { PersianIntentEngine.containsPhrase(text, it) } ||
+            (PersianIntentEngine.containsPhrase(text, "امروز") &&
+                PersianIntentEngine.containsPhrase(text, "روز"))
     }
 
 
