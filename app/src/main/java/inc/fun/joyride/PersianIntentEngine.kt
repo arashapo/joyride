@@ -124,7 +124,11 @@ object PersianIntentEngine {
             "وضعیت باتری", "حافظه", "فضای خالی", "اینترنت همراه", "اینترنت موبایل", "نت موبایل", "داده همراه"
         )
         attachedObjectTargets.forEach { target ->
-            text = text.replace(Regex("(${java.util.regex.Pattern.quote(target)})(?:شون|مون|تون|رو|مو|و|م|ت|ش)(?=\\s|$)"), "$1 را")
+            val normalizedTarget = PersianTextNormalizer.normalize(target)
+            text = text.replace(
+                Regex("(\${java.util.regex.Pattern.quote(normalizedTarget)})(?:شون|مون|تون|رو|مو|و|م|ت|ش)(?=\\s|$)"),
+                "$1 را"
+            )
         }
         return text
     }
