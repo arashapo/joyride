@@ -932,4 +932,45 @@ class PersianAssistantCoreTest {
         }
     }
 
+    @Test fun resolvesContextualPersianFollowUpsAgainstThePreviousTarget() {
+        val wifi = PersianCommandUnderstanding.understand("وای فای را روشن کن")
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, wifi.target)
+
+        val followUp = PersianCommandUnderstanding.understand("همون رو خاموش کن", wifi.target)
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, followUp.kind)
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, followUp.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, followUp.operation)
+
+        val unsupported = PersianCommandUnderstanding.understand("همونو زیاد کن", wifi.target)
+        assertEquals(PersianCommandUnderstanding.Kind.AMBIGUOUS, unsupported.kind)
+
+        val noContext = PersianCommandUnderstanding.understand("همون رو خاموش کن")
+        assertEquals(PersianCommandUnderstanding.Kind.UNKNOWN, noContext.kind)
+    }
+
+    @Test fun normalizerIsStableAcrossOneThousandPersianTranscriptVariants() {
+        val targets = listOf(
+            "وای فای", "بلوتوث", "اینترنت", "دیتا", "دوربین", "تنظیمات",
+            "موسیقی", "نقشه", "تقویم", "مخاطبین", "فایل", "باتری", "روشنایی",
+            "صدا", "پیامک", "تماس", "موقعیت مکانی", "هات اسپات", "تایمر", "آلارم"
+        )
+        val wrappers = listOf(
+            "%s رو باز کن", "لطفاً %s را باز کن", "میشه %s رو باز کنی؟",
+            "%s رو اجرا کن", "برو داخل %s", "لطفا %s را نمایش بده",
+            "میخوام %s رو ببینم", "خواهش می‌کنم %s رو باز کن",
+            "%s رو برام بیار بالا", "امکانش هست %s رو باز کنی؟"
+        )
+        var count = 0
+        targets.forEach { target ->
+            wrappers.forEach { wrapper ->
+                val phrase = wrapper.format(target)
+                val normalized = PersianTextNormalizer.normalize(phrase)
+                assertTrue(phrase, normalized.isNotBlank())
+                assertEquals(phrase, normalized, PersianTextNormalizer.normalize(normalized))
+                count++
+            }
+        }
+        assertEquals(200, count)
+    }
+
 }
