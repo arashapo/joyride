@@ -347,6 +347,19 @@ object PersianCommandUnderstanding {
     }
 
     /** Explicit requests to read the currently visible app/page. */
+    fun isSendLastReadTextRequest(raw: String): Boolean {
+        val text = PersianIntentEngine.canonicalize(raw)
+        val refersToReadText = listOf(
+            "همین متن", "همون متن", "اون متن", "متنی که خواندی",
+            "متنی که خوندی", "متن خوانده شده", "متن صفحه"
+        ).any { PersianIntentEngine.containsPhrase(text, it) }
+        val asksToSend = listOf(
+            "بفرست", "ارسال کن", "پیامک کن", "اس ام اس کن",
+            "پیام بده", "ارسالش کن", "بفرستش"
+        ).any { PersianIntentEngine.containsPhrase(text, it) }
+        return refersToReadText && asksToSend
+    }
+
     fun isReadScreenRequest(raw: String): Boolean {
         val text = PersianIntentEngine.canonicalize(raw)
         val pageTerms = listOf(
