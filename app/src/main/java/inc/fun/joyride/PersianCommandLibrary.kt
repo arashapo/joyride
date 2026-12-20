@@ -63,6 +63,14 @@ object PersianCommandLibrary {
         )
     )
 
+    fun greetingResponse(input: String): String? {
+        val normalized = PersianIntentEngine.canonicalize(input)
+            .replace(Regex("[\\u200c\\s]+"), " ")
+            .trim()
+            .trim('؟', '?', '!', '.', '،', ',')
+        return if (normalized in setOf("سلام", "سلام علیکم", "درود", "صبح بخیر", "عصر بخیر")) "سلام" else null
+    }
+
     fun isHelpRequest(input: String): Boolean {
         val text = PersianIntentEngine.canonicalize(input)
         return listOf(
