@@ -9,7 +9,6 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.icu.util.PersianCalendar
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
@@ -29,7 +28,6 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.TextView
 import java.net.URLEncoder
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -591,18 +589,17 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         if (!asksDate && !asksTime) return false
 
         val now = System.currentTimeMillis()
-        val persian = PersianCalendar(now).apply { timeInMillis = now }
-        val locale = Locale("fa", "IR")
-        val weekday = persian.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.LONG, locale) ?: "امروز"
-        val month = persian.getDisplayName(Calendar.MONTH, Calendar.LONG, locale) ?: ""
-        fun digits(value: String): String = value.map { ch ->
-            if (ch in '0'..'9') ('۰'.code + (ch - '0')).toChar() else ch
-        }.joinToString("")
-        val date = "${digits(persian.get(Calendar.DATE).toString())} ${month} ${digits(persian.get(PersianCalendar.YEAR).toString())}"
-        val time = digits(java.text.SimpleDateFormat("HH:mm", locale).format(Date(now)))
+        val date = android.icu.text.DateFormat.getDateInstance(
+            android.icu.text.DateFormat.FULL,
+            Locale.forLanguageTag("fa-IR-u-ca-persian")
+        ).format(Date(now))
+        val time = android.icu.text.DateFormat.getTimeInstance(
+            android.icu.text.DateFormat.SHORT,
+            Locale.forLanguageTag("fa-IR")
+        ).format(Date(now))
         val answer = when {
-            asksDate && asksTime -> "امروز $weekday، $date است و ساعت $time است."
-            asksDate -> "امروز $weekday، $date است."
+            asksDate && asksTime -> "امروز $date است و ساعت $time است."
+            asksDate -> "امروز $date است."
             else -> "الان ساعت $time است."
         }
         reply(answer)
