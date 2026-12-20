@@ -2,6 +2,8 @@ package inc.`fun`.joyride
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -39,6 +41,7 @@ class AssistantPermissionActivity : Activity() {
         root.addView(title)
         root.addView(status)
         addAction(root, "فعال‌سازی میکروفون", ::requestMicrophone)
+        addAction(root, "فعال‌سازی دسترسی دستیار به رابط برنامه‌ها", ::requestAccessibility)
         addAction(root, "اجازه نمایش حباب روی برنامه‌ها", {
             if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
                 openSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -68,6 +71,34 @@ class AssistantPermissionActivity : Activity() {
         root.addView(Button(this).apply { text = label; setOnClickListener { action() } })
     }
 
+    private fun isAccessibilityEnabled(): Boolean {
+        val expected = ComponentName(this, AssistantAccessibilityService::class.java).flattenToString()
+        val enabled = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
+    }
+
+    private fun requestAccessibility() {
+        if (isAccessibilityEnabled()) {
+            refreshStatus()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("دسترسی دسترس‌پذیری")
+            .setMessage(
+                "این دسترسی می‌تواند برای تعامل با رابط برنامه‌های دیگر و اجرای فرمان‌هایی که خودتان درخواست می‌کنید استفاده شود. " +
+                    "به دلیل ماهیت این مجوز، سرویس از نظر فنی امکان مشاهده محتوای پنجره فعال را دارد؛ " +
+                    "نسخه فعلی رویدادها یا محتوای صفحه را ذخیره یا ارسال نمی‌کند. فعال‌سازی فقط با انتخاب خودتان در تنظیمات اندروید انجام می‌شود."
+            )
+            .setNegativeButton("فعلاً نه", null)
+            .setPositiveButton("رفتن به تنظیمات") { _, _ ->
+                openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            .show()
+    }
+
     private fun requestMicrophone() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 501)
@@ -94,7 +125,7 @@ class AssistantPermissionActivity : Activity() {
         val battery = if (Build.VERSION.SDK_INT < 23 ||
             (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
         ) "بدون محدودیت باتری" else "ممکن است محدود شود"
-        status.text = "میکروفون: $mic\nحباب شناور: $overlay\nتغییر روشنایی: $write\nاعلان‌ها: $notifications\nباتری: $battery\n\nمجوز دریافت رویداد راه‌اندازی در برنامه ثبت شده است. اندروید گزینه عمومی و یکسانی برای شروع خودکار در همه گوشی‌ها ندارد؛ اگر سازنده محدودیت جداگانه‌ای دارد، آن را از صفحه اطلاعات همین برنامه بررسی کنید. خاموش‌کردن اجباری برنامه می‌تواند شروع خودکار را متوقف کند."
+        val accessibility = if (isAccessibilityEnabled()) "فعال" else "نیازمند فعال‌سازی در تنظیمات"\n        status.text = "دسترس‌پذیری: $accessibility\nمیکروفون: $mic\nحباب شناور: $overlay\nتغییر روشنایی: $write\nاعلان‌ها: $notifications\nباتری: $battery\n\nمجوز دریافت رویداد راه‌اندازی در برنامه ثبت شده است. اندروید گزینه عمومی و یکسانی برای شروع خودکار در همه گوشی‌ها ندارد؛ اگر سازنده محدودیت جداگانه‌ای دارد، آن را از صفحه اطلاعات همین برنامه بررسی کنید. خاموش‌کردن اجباری برنامه می‌تواند شروع خودکار را متوقف کند."
     }
 
     override fun onResume() {
