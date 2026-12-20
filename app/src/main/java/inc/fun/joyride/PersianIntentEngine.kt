@@ -126,7 +126,7 @@ object PersianIntentEngine {
         attachedObjectTargets.forEach { target ->
             val normalizedTarget = PersianTextNormalizer.normalize(target)
             text = text.replace(
-                Regex("(\${java.util.regex.Pattern.quote(normalizedTarget)})(?:شون|مون|تون|رو|مو|و|م|ت|ش)(?=\\s|$)"),
+                Regex("(${java.util.regex.Pattern.quote(normalizedTarget)})(?:شون|مون|تون|رو|مو|و|م|ت|ش)(?=\\s|$)"),
                 "$1 را"
             )
         }
