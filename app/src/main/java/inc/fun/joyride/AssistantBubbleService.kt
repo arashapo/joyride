@@ -71,7 +71,12 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         createNotificationChannel()
         startBubbleForeground()
         showBubble()
-        tts = TextToSpeech(this, this)
+        tts = if (runCatching { packageManager.getPackageInfo("com.oncillaai.tinyava", 0) }.isSuccess) {
+            runCatching { TextToSpeech(this, this, "com.oncillaai.tinyava") }
+                .getOrElse { TextToSpeech(this, this) }
+        } else {
+            TextToSpeech(this, this)
+        }
         localModel.loadExisting { message -> if (message.startsWith("بارگذاری مدل انجام نشد")) showStatus(message, STATE_IDLE) }
     }
 
