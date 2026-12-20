@@ -208,6 +208,19 @@ object PersianCommandParameters {
         return text.takeIf { it.isNotBlank() && it.length <= 80 }
     }
 
+    /** Returns only message text explicitly enclosed in quotation marks. */
+    fun extractQuotedMessageBody(input: String): String? {
+        val patterns = listOf(
+            Regex("""«([^»]+)»"""),
+            Regex("""“([^”]+)”"""),
+            Regex("""\"([^"]+)\""""),
+            Regex("""'([^']+)'""")
+        )
+        return patterns.firstNotNullOfOrNull { pattern ->
+            pattern.find(input)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }
+        }
+    }
+
     /** Extracts explicit entities and leaves ambiguous phrases unset. */
     fun extract(input: String): Extracted {
         val text = PersianIntentEngine.canonicalize(input)
