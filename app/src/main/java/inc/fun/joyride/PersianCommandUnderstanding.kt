@@ -196,9 +196,9 @@ object PersianCommandUnderstanding {
                 Operation.DISABLE
             Regex("""(?:خاموش|غیرفعال)\s+(?:نباشه|نباشد|نشه|نشود)""").containsMatchIn(value) ->
                 Operation.ENABLE
-            Regex("""(?:خاموش|غیرفعال)\s+(?:باشه|باشد|بمونه|بماند)""").containsMatchIn(value) ->
+            Regex("""(?:خاموش|غیرفعال)(?:\s+(?:باشه|باشد|بمونه|بماند|هست|است))?$""").containsMatchIn(value) ->
                 Operation.DISABLE
-            Regex("""(?:روشن|فعال)\s+(?:باشه|باشد|بمونه|بماند)""").containsMatchIn(value) ->
+            Regex("""(?:روشن|فعال)(?:\s+(?:باشه|باشد|بمونه|بماند|هست|است))?$""").containsMatchIn(value) ->
                 Operation.ENABLE
             else -> null
         }
@@ -326,7 +326,7 @@ object PersianCommandUnderstanding {
                 requestedState != null -> requestedState
                 (previousTarget == Target.VOLUME || previousTarget == Target.BRIGHTNESS) &&
                     listOf("بیشتر", "بلندتر", "بالا", "زیادتر").any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.INCREASE
-                previousTarget in setOf(Target.VOLUME, Target.BRIGHTNESS) &&
+                (previousTarget == Target.VOLUME || previousTarget == Target.BRIGHTNESS) &&
                     listOf("کمتر", "پایین", "آروم تر", "آهسته تر").any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DECREASE
                 enablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.ENABLE
                 disablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DISABLE
