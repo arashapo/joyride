@@ -876,10 +876,11 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                     when (val match = InstalledAppMatcher.resolve(name, installedApps)) {
                         is InstalledAppMatcher.Result.Found -> {
-                            lastAppLaunchName = name
                             val appIntent = pm.getLaunchIntentForPackage(match.packageName)
-                            if (appIntent != null) launch(appIntent, "برنامه اجرا شد")
-                            else say("این برنامه امکان اجرا از فهرست برنامه‌ها را ندارد.")
+                            if (appIntent != null) {
+                                lastAppLaunchName = name
+                                launch(appIntent, "برنامه اجرا شد")
+                            } else say("این برنامه امکان اجرا از فهرست برنامه‌ها را ندارد.")
                         }
                         InstalledAppMatcher.Result.Ambiguous ->
                             say("چند برنامه با این نام پیدا شد؛ لطفاً نام دقیق‌تری بگویید.")
