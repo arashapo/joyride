@@ -95,23 +95,6 @@ class AssistantAccessibilityService : AccessibilityService() {
         }
     }
 
-    internal fun isRecipientField(viewId: String?, description: String?): Boolean {
-        val identity = "${viewId.orEmpty()} ${description.orEmpty()}".lowercase()
-        return listOf("recipient", "address", "contact", "گیرنده", "مخاطب")
-            .any { identity.contains(it) }
-    }
-
-    internal fun isMessageComposer(
-        viewId: String?,
-        description: String?,
-        hint: String?
-    ): Boolean {
-        if (isRecipientField(viewId, description)) return false
-        val identity = "${viewId.orEmpty()} ${description.orEmpty()} ${hint.orEmpty()}".lowercase()
-        return listOf("message", "compose", "sms_body", "text_input", "پیام", "متن پیام")
-            .any { identity.contains(it) }
-    }
-
     private fun digitsOnly(value: String): String = value.map { ch ->
         when (ch) {
             in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
@@ -193,6 +176,23 @@ class AssistantAccessibilityService : AccessibilityService() {
         @Volatile private var lastCapturedScreenText: String? = null
         @Volatile private var pendingSms: PendingSms? = null
         @Volatile var onScreenText: ((String) -> Unit)? = null
+
+        internal fun isRecipientField(viewId: String?, description: String?): Boolean {
+            val identity = "${viewId.orEmpty()} ${description.orEmpty()}".lowercase()
+            return listOf("recipient", "address", "contact", "گیرنده", "مخاطب")
+                .any { identity.contains(it) }
+        }
+
+        internal fun isMessageComposer(
+            viewId: String?,
+            description: String?,
+            hint: String?
+        ): Boolean {
+            if (isRecipientField(viewId, description)) return false
+            val identity = "${viewId.orEmpty()} ${description.orEmpty()} ${hint.orEmpty()}".lowercase()
+            return listOf("message", "compose", "sms_body", "text_input", "پیام", "متن پیام")
+                .any { identity.contains(it) }
+        }
 
         fun lastReadText(): String? = lastCapturedScreenText
 
