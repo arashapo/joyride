@@ -1025,4 +1025,21 @@ class PersianAssistantCoreTest {
         }
     }
 
+    @Test fun neverExecutesOnlyOneBranchOfAnUnsupportedConditionalCommand() {
+        val phrases = listOf(
+            "اگر وای فای وصل بود دوربین رو باز کن",
+            "دوربین رو باز کن اگر شارژ کم بود",
+            "در صورتی که بلوتوث روشن بود نقشه رو باز کن",
+            "به شرطی که اینترنت وصل بود مرورگر رو اجرا کن",
+            "دوربین رو باز کن وگرنه تنظیمات رو باز کن"
+        )
+        phrases.forEach { phrase ->
+            assertEquals(
+                phrase,
+                PersianCommandUnderstanding.Kind.AMBIGUOUS,
+                PersianCommandUnderstanding.understand(phrase).kind
+            )
+        }
+    }
+
 }
