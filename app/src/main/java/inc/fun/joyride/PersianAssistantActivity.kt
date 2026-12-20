@@ -708,6 +708,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     PersianIntentEngine.matchesAny(command, "شماره گیر") -> {
                     val number = extracted.number ?: PersianIntentEngine.extractPhoneNumber(command)
                     if (number.isNullOrBlank()) {
+                        extracted.recipient?.let { status.text = "نام مخاطب تشخیص داده شد: $it؛ مخاطب را از فهرست انتخاب کنید." }
                         pickContactFor("call")
                     } else {
                         confirmCall(number)
@@ -720,6 +721,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     val recipient = extracted.number ?: PersianIntentEngine.extractPhoneNumber(command)
                     pendingSmsBody = PersianIntentEngine.extractExplicitMessageBody(raw)
                     if (recipient.isNullOrBlank()) {
+                        extracted.recipient?.let { status.text = "گیرنده تشخیص داده شد: $it؛ مخاطب را از فهرست انتخاب کنید." }
                         pickContactFor("sms")
                     } else {
                         openSmsComposer(recipient, pendingSmsBody)
