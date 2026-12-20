@@ -1524,4 +1524,29 @@ class PersianAssistantCoreTest {
         )
     }
 
+
+    @Test fun extractsUnquotedSmsBodyFromNaturalSpokenPersian() {
+        assertEquals(
+            "سلام خوبی",
+            PersianCommandParameters.extractMessageBody("برو متن سلام خوبی رو برای علی ارسال کن")
+        )
+        assertEquals(
+            "فردا ساعت پنج تماس بگیر",
+            PersianCommandParameters.extractMessageBody("متن فردا ساعت پنج تماس بگیر رو برای مریم بفرست")
+        )
+        assertEquals(
+            "سلام خوبی",
+            PersianCommandParameters.extractMessageBody("متن «سلام خوبی» را برای علی ارسال کن")
+        )
+        assertEquals(null, PersianCommandParameters.extractMessageBody("برای علی پیامک بفرست"))
+        assertEquals(null, PersianCommandParameters.extractMessageBody("متن سلام خوبی"))
+    }
+
+    @Test fun extractsRecipientWhenNaturalSmsCommandUsesTheSendVerb() {
+        assertEquals(
+            "علی",
+            PersianCommandParameters.extract("برو متن سلام خوبی رو برای علی ارسال کن").recipient
+        )
+    }
+
 }
