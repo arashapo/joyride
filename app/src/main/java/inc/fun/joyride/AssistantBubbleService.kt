@@ -69,6 +69,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private var pendingPlanIndex = 0
     private var planAwaitingStart = false
     private var planExecutionActive = false
+    private var lastReplyMessage: String = ""
     private lateinit var lastNotification: Notification
 
     override fun onCreate() {
@@ -279,11 +280,25 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             return
         }
         if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            demoteFromMicrophone()
             showStatus("تشخیص گفتار آفلاین روی این نسخه اندروید در دسترس نیست.", STATE_IDLE)
             return
         }
-        if (recognizer == null) createRecognizer()
-        val speech = recognizer ?: run { showStatus("موتور تشخیص گفتار آماده نشد.", STATE_IDLE); return }
+        if (recognizer == null) {
+            try {
+                createRecognizer()
+            } catch (error: Exception) {
+                listening = false
+                demoteFromMicrophone()
+                showStatus("ساخت موتور گفتار آفلاین ممکن نشد: ${error.message ?: "خطای نامشخص"}", STATE_IDLE)
+                return
+            }
+        }
+        val speech = recognizer ?: run {
+            demoteFromMicrophone()
+            showStatus("موتور تشخیص گفتار آماده نشد.", STATE_IDLE)
+            return
+        }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
@@ -370,6 +385,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun reply(message: String) {
+        lastReplyMessage = message
         var spokenMessage = message
         if (planExecutionActive && !planAwaitingStart) {
             if (pendingPlanIndex < pendingPlan.size) {
@@ -415,8 +431,12 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         speechReady = voice != null
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) { setBubbleState(STATE_WORKING) }
-            override fun onDone(utteranceId: String?) { setBubbleState(STATE_IDLE, "آماده‌ام؛ برای فرمان بعدی لمس کنید.") }
-            override fun onError(utteranceId: String?) { setBubbleState(STATE_IDLE) }
+            override fun onDone(utteranceId: String?) {
+                setBubbleState(STATE_IDLE, lastReplyMessage.ifBlank { "آماده‌ام؛ برای فرمان بعدی لمس کنید." })
+            }
+            override fun onError(utteranceId: String?) {
+                setBubbleState(STATE_IDLE, lastReplyMessage.ifBlank { "پخش صدا انجام نشد." })
+            }
         })
     }
 
