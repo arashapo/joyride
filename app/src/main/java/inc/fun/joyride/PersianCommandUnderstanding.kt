@@ -75,6 +75,10 @@ object PersianCommandUnderstanding {
         "واردش شو", "برو داخلش", "برنامه رو بیار بالا", "صفحه اش رو باز کن", "باز کنم", "باز کنید", "باز نمایید", "باز بفرمایید", "نشون بدی", "اجرا کنم", "اجرا کنید",
         "برو توش", "ببرم تو", "ببر داخل", "برو سراغ", "بیا تو", "بیار بالا برام", "بازش کن لطفا", "بازش کن لطفاً", "میشه باز کنی", "میشه اجرا کنی")
 
+    /** Unknown and ambiguous natural speech need semantic-model fallback. */
+    internal fun shouldConsultLocalModel(kind: Kind): Boolean =
+        kind == Kind.UNKNOWN || kind == Kind.AMBIGUOUS
+
     fun isCompatibleAction(result: Result): Boolean {
         if (result.kind != Kind.ACTION) return false
         val target = result.target ?: return false
