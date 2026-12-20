@@ -179,7 +179,7 @@ class AssistantAccessibilityService : AccessibilityService() {
 
         internal fun isRecipientField(viewId: String?, description: String?): Boolean {
             val identity = "${viewId.orEmpty()} ${description.orEmpty()}".lowercase()
-            return listOf("recipient", "address", "contact", "گیرنده", "مخاطب")
+            return listOf("recipient", "address", "گیرنده", "مخاطب")
                 .any { identity.contains(it) }
         }
 
