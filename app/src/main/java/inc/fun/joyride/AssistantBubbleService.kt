@@ -191,7 +191,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             background = GradientDrawable().apply {
                 setColor(0xE6222630.toInt())
                 cornerRadius = 18 * density
-                setStroke((1 * density).toInt(), 0x667FFFFFF.toInt())
+                setStroke((1 * density).toInt(), 0x667FFFFF.toInt())
             }
             elevation = 10f * density
         }
@@ -411,6 +411,39 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             return
         }
         val command = understood.normalizedCommand.ifBlank { PersianIntentEngine.canonicalize(raw) }
+        if (understood.kind == PersianCommandUnderstanding.Kind.APP_LAUNCH ||
+            PersianIntentEngine.isAppLaunchRequest(command)
+        ) {
+            val name = when {
+                command.startsWith("باز کن ") -> command.removePrefix("باز کن ").trim()
+                command.startsWith("اجرا کن ") -> command.removePrefix("اجرا کن ").trim()
+                command.startsWith("برو تو ") -> command.removePrefix("برو تو ").trim()
+                command.startsWith("برو داخل ") -> command.removePrefix("برو داخل ").trim()
+                command.startsWith("برنامه ") -> command.removePrefix("برنامه ").trim()
+                    .removeSuffix(" اجرا کن").removeSuffix(" باز کن")
+                    .removeSuffix(" بازش کن").removeSuffix(" بیار بالا")
+                    .removeSuffix(" راه بنداز").trim()
+                else -> listOf("اجرا کن", "باز کن", "بازش کن", "بیار بالا", "راه بنداز")
+                    .firstOrNull { command.endsWith(" $it") }
+                    ?.let { command.removeSuffix(" $it").trim() } ?: command
+            }.removeSuffix(" را").removeSuffix(" رو").trim()
+            if (name.isBlank()) {
+                reply("نام برنامه را هم بگویید.")
+                return
+            }
+            val installedApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+                .map { it.packageName to packageManager.getApplicationLabel(it).toString() }
+            when (val match = InstalledAppMatcher.resolve(name, installedApps)) {
+                is InstalledAppMatcher.Result.Found -> {
+                    val appIntent = packageManager.getLaunchIntentForPackage(match.packageName)
+                    if (appIntent != null) open(appIntent, "برنامه اجرا شد.")
+                    else reply("این برنامه امکان اجرا از فهرست برنامه‌ها را ندارد.")
+                }
+                InstalledAppMatcher.Result.Ambiguous -> reply("چند برنامه با این نام پیدا شد؛ لطفاً نام دقیق‌تری بگویید.")
+                InstalledAppMatcher.Result.NotFound -> reply("برنامه موردنظر پیدا نشد؛ نام آن را دقیق‌تر بگویید.")
+            }
+            return
+        }
         if (understood.kind == PersianCommandUnderstanding.Kind.SEARCH ||
             PersianIntentEngine.matchesAny(command, "جستجو", "سرچ", "گوگل")) {
             val term = PersianIntentEngine.extractSearchQuery(command).ifBlank { raw }
