@@ -29,6 +29,10 @@ import java.util.Locale
  * recognition service; intent matching and command execution remain on-device.
  */
 class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
+    companion object {
+        private const val TINY_AVA_ENGINE_PACKAGE = "com.oncillaai.tinyava"
+        private const val TINY_AVA_RELEASES_URL = "https://github.com/mallahyari/tiny-ava/releases/latest"
+    }
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private lateinit var status: TextView
@@ -53,7 +57,12 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        tts = TextToSpeech(this, this)
+        tts = if (isPackageInstalled(TINY_AVA_ENGINE_PACKAGE)) {
+            runCatching { TextToSpeech(this, this, TINY_AVA_ENGINE_PACKAGE) }
+                .getOrElse { TextToSpeech(this, this) }
+        } else {
+            TextToSpeech(this, this)
+        }
         conversationMemory = ConversationMemory(this)
         localModel = LocalModelAssistant(this)
         pendingAutoListen = intent.getBooleanExtra("AUTO_LISTEN", false)
@@ -82,6 +91,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
         }
     }
+
+    private fun isPackageInstalled(packageName: String): Boolean =
+        runCatching { packageManager.getPackageInfo(packageName, 0) }.isSuccess
 
     private fun isBubbleEnabled(): Boolean =
         getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", true)
@@ -178,12 +190,19 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         root.addView(conversationModeButton)
         val installVoiceButton = Button(this).apply {
-            text = "تنظیم یا نصب صدای فارسی آفلاین"
+            text = "نصب یا انتخاب صدای زنانه فارسی آفلاین"
             setOnClickListener {
-                runCatching {
-                    startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
-                }.onFailure {
-                    say("صفحه نصب صدای آفلاین در این دستگاه در دسترس نیست.")
+                val engineApp = packageManager.getLaunchIntentForPackage(TINY_AVA_ENGINE_PACKAGE)
+                if (engineApp != null) {
+                    startActivity(engineApp)
+                    status.text = "آوا باز شد؛ صدای پریسا یا مانا را انتخاب کنید. Joyride موتور آوا را مستقیماً به‌کار می‌گیرد."
+                } else {
+                    runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TINY_AVA_RELEASES_URL)))
+                        status.text = "برای صدای زنانه فارسی آفلاین، موتور tiny-ava را نصب کنید؛ پس از نصب، Joyride آن را خودکار شناسایی می‌کند."
+                    }.onFailure {
+                        say("صفحه دریافت موتور صدای آفلاین باز نشد.")
+                    }
                 }
             }
         }
@@ -311,12 +330,22 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             status.text = "موتور گفتار آماده نشد."
             return
         }
-        val offlinePersianVoice = tts?.voices?.firstOrNull { voice ->
-            voice.locale.language == "fa" &&
-                !voice.features.contains(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS)
-        }
+        tts?.setLanguage(Locale("fa", "IR"))
+        val availableVoices = tts?.voices.orEmpty()
+        val offlinePersianVoice =
+            availableVoices.firstOrNull { it.name == "fa-IR-parisa-local" }
+                ?: availableVoices.firstOrNull { it.name == "fa-IR-mana-local" }
+                ?: availableVoices.firstOrNull { voice ->
+                    voice.locale.language == "fa" &&
+                        !voice.features.contains(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS)
+                }
         if (offlinePersianVoice != null) {
             tts?.voice = offlinePersianVoice
+            status.text = when (offlinePersianVoice.name) {
+                "fa-IR-parisa-local" -> "صدای زنانه فارسی آفلاین پریسا فعال شد."
+                "fa-IR-mana-local" -> "صدای زنانه فارسی آفلاین مانا فعال شد."
+                else -> "صدای فارسی آفلاین نصب‌شده فعال شد."
+            }
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
                 override fun onError(utteranceId: String?) {}
