@@ -35,6 +35,7 @@ object PersianCommandParameters {
         return "(?:$atoms)(?:\\s+و\\s+(?:$atoms)){0,2}"
     }
 
+    private fun hasPeriod(text: String, period: String): Boolean =
         PersianIntentEngine.containsPhrase(text, period)
 
     /** Parses a spoken alarm clock time; the caller must resolve AM/PM when needed. */
