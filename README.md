@@ -13,6 +13,8 @@ A Persian-first, local Android voice assistant.
 - Spoken timers accept compound numbers (for example, «بیست و پنج دقیقه»); alarm parsing accepts half-hour times (for example, «هفت و نیم»), converts explicit morning/noon/afternoon/evening/night periods correctly, rejects conflicting period words, and asks for clarification when AM/PM is ambiguous.
 - The floating assistant orb is enabled by default on first launch and requests Android overlay permission. Tapping it opens the assistant and starts a voice request. The user can disable it in the app. Its saved position is clamped to the visible display after configuration changes; if Android blocks foreground-service startup, the app reports the failure instead of claiming the bubble is active.
 - Explicitly sequenced multi-step commands can be split into up to twenty supported steps, including punctuation before «سپس» or «بعدش». Each step requires a separate user tap before it runs, and a visible cancel control can stop the remaining steps.
+- Short Persian follow-ups such as «همون رو خاموش کن» can refer to the most recent supported device target from the local conversation history. Unsupported operations on that target are rejected instead of guessed.
+- Conditional requests using «اگر»، «در صورتی که»، «به شرطی که» or «وگرنه» are explicitly rejected for clarification until safe conditional branching is implemented; the app does not silently execute only one branch.
 - The microphone permission is requested only when the user starts voice input (or taps the explicitly enabled orb). The microphone is not kept open in the background. Android restricts background microphone access; this is not an always-listening wake-word engine.
 
 ## Sign-in and privacy
