@@ -1323,4 +1323,29 @@ class PersianAssistantCoreTest {
         }
     }
 
+    @Test fun distinguishesDayOfMonthFromWeekdayQuestions() {
+        listOf(
+            "امروز چه روزیه؟",
+            "امروز چندمه؟",
+            "امروز روز چندمه؟",
+            "امروز چندم ماهه؟"
+        ).forEach { phrase ->
+            assertTrue(phrase, PersianCommandUnderstanding.isDateTimeQuestion(phrase))
+            assertTrue(phrase, PersianCommandUnderstanding.isDayOfMonthQuestion(phrase))
+            assertFalse(phrase, PersianCommandUnderstanding.isWeekdayQuestion(phrase))
+        }
+        listOf("امروز چندشنبه است؟", "امروز چه روزی از هفته است؟").forEach { phrase ->
+            assertTrue(phrase, PersianCommandUnderstanding.isDateTimeQuestion(phrase))
+            assertTrue(phrase, PersianCommandUnderstanding.isWeekdayQuestion(phrase))
+            assertFalse(phrase, PersianCommandUnderstanding.isDayOfMonthQuestion(phrase))
+        }
+    }
+
+    @Test fun formatsPersianOrdinalDayNamesNaturally() {
+        assertEquals("یکم", DeviceDateTime.persianOrdinalDay(1))
+        assertEquals("بیستم", DeviceDateTime.persianOrdinalDay(20))
+        assertEquals("بیست‌ویکم", DeviceDateTime.persianOrdinalDay(21))
+        assertEquals("سی‌ویکم", DeviceDateTime.persianOrdinalDay(31))
+    }
+
 }
