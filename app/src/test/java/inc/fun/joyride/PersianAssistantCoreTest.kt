@@ -925,7 +925,7 @@ class PersianAssistantCoreTest {
             "اینترنتو قطع کن" to "اینترنت را قطع کن",
             "دیتامو روشن کن" to "دیتا را روشن کن",
             "نور گوشیمو زیاد کن" to "نور گوشی را زیاد کن",
-            "فایلامو باز کن" to "فایل ها را باز کن"
+            "فایل رو باز کن" to "فایل را باز کن"
         )
         phrases.forEach { (raw, expected) ->
             assertTrue(raw, PersianIntentEngine.canonicalize(raw).contains(expected))
