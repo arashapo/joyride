@@ -1222,6 +1222,7 @@ class PersianAssistantCoreTest {
 
     @Test fun resolvesPronounReferencesToTheMostRecentLaunchedApp() {
         assertEquals("واتساپ", PersianCommandParameters.extractAppName("برنامه واتساپ را باز کن"))
+        assertEquals(null, PersianCommandParameters.extractAppName("تنظیمات را باز کن"))
         assertEquals("تلگرام", PersianCommandParameters.extractAppName("برو توی تلگرام"))
         assertEquals(
             "تلگرام",
