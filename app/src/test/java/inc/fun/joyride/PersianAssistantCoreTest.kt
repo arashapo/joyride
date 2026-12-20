@@ -1436,4 +1436,92 @@ class PersianAssistantCoreTest {
     }
 
 
+
+    @Test fun normalizesRealisticPersianSpeechRecognizerVariants() {
+        assertEquals(
+            "می خواهم وای فای را خاموش کن",
+            PersianIntentEngine.canonicalize("میخوام وایفایو خاموشش کن")
+        )
+        assertEquals(
+            "می شود بلوتوث را روشن کن",
+            PersianIntentEngine.canonicalize("میشه بلوتوثو روشنش کن")
+        )
+        assertEquals(
+            "برای من فایل منیجر را باز کن",
+            PersianIntentEngine.canonicalize("برام فایل منیجرو باز کن")
+        )
+        assertEquals(
+            "نمی خواهم اینترنت موبایل قطع شود",
+            PersianIntentEngine.canonicalize("نمیخوام اینترنت موبایلم قطع شه")
+        )
+    }
+
+    @Test fun understandsPoliteQuestionShapedPersianCommandsAsActions() {
+        listOf(
+            "میشه وای فای رو خاموش کنی؟",
+            "لطف می کنی بلوتوث رو روشن کنی؟",
+            "چرا وای فای رو خاموش کن",
+            "می تونی نور صفحه رو روی پنجاه درصد تنظیم کنی؟"
+        ).forEach { phrase ->
+            val result = PersianCommandUnderstanding.understand(phrase)
+            assertEquals(phrase, PersianCommandUnderstanding.Kind.ACTION, result.kind)
+        }
+        assertEquals(
+            PersianCommandUnderstanding.Operation.DISABLE,
+            PersianCommandUnderstanding.understand("میشه وای فای رو خاموش کنی؟").operation
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.BLUETOOTH,
+            PersianCommandUnderstanding.understand("لطف می کنی بلوتوث رو روشن کنی؟").target
+        )
+    }
+
+    @Test fun doesNotTurnGenuineInformationQuestionsIntoActions() {
+        listOf(
+            "چرا وای فای خاموش می شود؟",
+            "بلوتوث چطور کار می کند؟",
+            "اینترنت موبایل چیست؟"
+        ).forEach { phrase ->
+            assertEquals(
+                phrase,
+                PersianCommandUnderstanding.Kind.QUESTION,
+                PersianCommandUnderstanding.understand(phrase).kind
+            )
+        }
+    }
+
+    @Test fun recognizesColloquialTargetsAndKeepsInternetTypesDistinct() {
+        assertEquals(
+            PersianCommandUnderstanding.Target.MOBILE_DATA,
+            PersianCommandUnderstanding.understand("نت گوشی رو روشن کن").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.FILES,
+            PersianCommandUnderstanding.understand("فایل منیجر رو باز کن").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.CONTACTS,
+            PersianCommandUnderstanding.understand("دفترچه تلفن رو باز کن").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
+            PersianCommandUnderstanding.understand("اینترنت رو روشن کن").kind
+        )
+    }
+
+    @Test fun preservesNegationAndDesiredStateMeaningAcrossColloquialSpeech() {
+        assertEquals(
+            PersianCommandUnderstanding.Operation.ENABLE,
+            PersianCommandUnderstanding.understand("نمیخوام وای فای خاموش بشه").operation
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.understand("نمیخوام وای فای روشن بشه").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Operation.DISABLE,
+            PersianCommandUnderstanding.understand("وای فای روشن نباشه").operation
+        )
+    }
+
 }
