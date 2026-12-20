@@ -64,10 +64,10 @@ object PersianCommandUnderstanding {
         "لطفا خاموشش کن", "غیرفعالش کن", "اتصالش رو قطع کن", "دیگه روشن نباشه",
         "خاموش باقی بمونه", "خاموشش نگه دار", "خاموشش بذار", "بذار خاموش باشه", "غیرفعال باقی بمونه"
     )
-    private val increasePhrases = listOf("زیاد کن", "زیادتر کن", "بیشتر کن", "صدای بیشتر", "نور بیشتر", "بیشترش کن", "ببر بالا", "ببرش بالا", "بکش بالا", "ببرش ته", "تا ته زیاد کن", "یه کم ببر بالا",
+    private val increasePhrases = listOf("زیاد کن", "زیادتر کن", "بیشتر کن", "صدای بیشتر", "صدا بیشتر", "صدا را زیاد", "ولوم را زیاد", "نور بیشتر", "نور را زیاد", "بیشترش کن", "ببر بالا", "ببرش بالا", "بکش بالا", "ببرش ته", "تا ته زیاد کن", "یه کم ببر بالا",
         "ببر تا آخر", "بلندتر کن", "صداشو ببر بالا", "افزایش بده", "تا آخر زیاد کن", "بذار آخر",
         "یه مقدار بیشترش کن", "کمی زیادترش کن", "بالاترش ببر", "بذار روی بیشترین حالت", "یه ذره زیاد کن", "تا ته ببر بالا", "بیشترینش کن")
-    private val decreasePhrases = listOf("کم کن", "کمتر کن", "صدای کمتر", "نور کمتر", "کمترش کن", "بیار پایین", "بیارش پایین", "بکش پایین", "یه کم بیار پایین", "آهسته تر کن", "ساکت تر کن",
+    private val decreasePhrases = listOf("کم کن", "کمتر کن", "صدای کمتر", "صدا کمتر", "صدا را کم", "ولوم را کم", "نور کمتر", "نور را کم", "کمترش کن", "بیار پایین", "بیارش پایین", "بکش پایین", "یه کم بیار پایین", "آهسته تر کن", "ساکت تر کن",
         "صداشو کم کن", "آروم تر کن", "آروم‌تر کن", "آروم کن", "کاهش بده", "تا آخر کم کن",
         "یه مقدار کمترش کن", "کمی پایین‌تر بیارش", "بذار روی کمترین حالت", "کمترش کن لطفا", "یه ذره کم کن", "تا ته بیار پایین", "کمترینش کن")
     private val setPhrases = listOf("تنظیم کن", "تنظیمش کن", "بذار", "قرار بده", "ثبت کن")
@@ -210,18 +210,26 @@ object PersianCommandUnderstanding {
         val whenFalse: String? = null
     )
 
-    /** Parses a conditional sentence without executing either branch. */
+    /** Parses conditional clauses without executing either branch. */
     fun parseConditional(raw: String): ConditionalClause? {
         val text = PersianIntentEngine.canonicalize(raw)
-        val match = Regex("""^(?:اگر|چنانچه|در صورتی که|به شرطی که)\s+(.+?)\s+(?:آن وقت|اون وقت|در این صورت|آنگاه)\s+(.+)$""")
-            .find(text) ?: return null
-        val condition = match.groupValues[1].trim()
-        val branches = match.groupValues[2].split(
+        val prefix = Regex("""^(?:اگر|چنانچه|در صورتی که|به شرطی که)\s+""")
+        if (!prefix.containsMatchIn(text)) return null
+        val body = text.replaceFirst(prefix, "").trim()
+        val branches = body.split(
             Regex("""\s+(?:وگرنه|در غیر این صورت|و در غیر این صورت)\s+"""),
             limit = 2
         )
-        if (condition.isBlank() || branches.firstOrNull().isNullOrBlank()) return null
-        return ConditionalClause(condition, branches[0].trim(), branches.getOrNull(1)?.trim())
+        val main = branches.firstOrNull().orEmpty()
+        val alternate = branches.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }
+        val explicit = Regex("""^(.+?)\s+(?:آن وقت|اون وقت|در این صورت|آنگاه)\s+(.+)$""").find(main)
+        val comma = Regex("""^(.+?)[،؛;]\s*(.+)$""").find(main)
+        val condition = (explicit?.groupValues?.get(1) ?: comma?.groupValues?.get(1))?.trim()
+            ?: return null
+        val whenTrue = (explicit?.groupValues?.get(2) ?: comma?.groupValues?.get(2))?.trim()
+            ?: return null
+        if (condition.isBlank() || whenTrue.isBlank()) return null
+        return ConditionalClause(condition, whenTrue, alternate)
     }
 
     fun isCancelFollowUp(raw: String): Boolean {
