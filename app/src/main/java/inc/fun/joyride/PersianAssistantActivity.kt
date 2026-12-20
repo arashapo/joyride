@@ -536,7 +536,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         if (!fromPlan && interpreted == null &&
             PersianCommandUnderstanding.isDateTimeQuestion(raw)
         ) {
-            say(DeviceDateTime.currentDateTimeReport())
+            say(DeviceDateTime.answerForQuestion(raw))
             return
         }
         val rememberPrefixes = listOf(
