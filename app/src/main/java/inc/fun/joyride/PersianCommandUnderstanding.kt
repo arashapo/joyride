@@ -196,7 +196,7 @@ object PersianCommandUnderstanding {
             listOf(ordinal, ordinal.replace(" و ", "و "), ordinal.replace(" ", ""))
         }
         val hasOrdinal = ordinalVariants.any { PersianIntentEngine.containsPhrase(text, it) } ||
-            Regex("""امروز\\s+\\d{1,2}(?:\\s*(?:ام|م))?(?=\\s|$)""").containsMatchIn(text)
+            Regex("""امروز\s+\d{1,2}(?:\s*(?:ام|م))?(?=\s|$)""").containsMatchIn(text)
         val hasStatement = listOf("هست", "است", "هستش", "می باشد", "درسته", "درست است")
             .any { PersianIntentEngine.containsPhrase(text, it) }
         return hasOrdinal && hasStatement
@@ -266,7 +266,7 @@ object PersianCommandUnderstanding {
         ).any { PersianIntentEngine.containsPhrase(text, it) } ||
             (PersianIntentEngine.containsPhrase(text, "امروز") &&
                 (PersianIntentEngine.containsPhrase(text, "روز") ||
-                    PersianIntentEngine.containsPhrase(text, "چندم")))
+                    PersianIntentEngine.containsPhrase(text, "چندم"))) || isTodayOrdinalStatement(text)
     }
 
     /** Finds a target word that appears to be cut off; it never resolves it as a command. */
