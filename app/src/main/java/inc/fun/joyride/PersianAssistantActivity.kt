@@ -125,6 +125,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onResume() {
         super.onResume()
         activityVisible = true
+        AssistantAccessibilityService.onScreenText = { screenText ->
+            if (!isFinishing && !isDestroyed) speakScreenText(screenText)
+        }
         if (continuousConversationEnabled && recognizer != null) {
             window.decorView.post { if (continuousConversationEnabled) startListening() }
         }
@@ -533,6 +536,12 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         if (recordUser) conversationMemory.add("user", raw)
+        if (!fromPlan && PersianCommandUnderstanding.isReadScreenRequest(raw)) {
+            if (!AssistantAccessibilityService.requestReadScreen()) {
+                say("برای خواندن صفحه، ابتدا دسترسی دسترس‌پذیری همراه فارسی را از تنظیمات اندروید فعال کنید؛ سپس فرمان را از حباب شناور بگویید.")
+            }
+            return
+        }
         if (!fromPlan && PersianCommandUnderstanding.isDateTimeQuestion(raw)) {
             say(DeviceDateTime.answerForQuestion(raw))
             return
@@ -1180,8 +1189,35 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onPause() {
         activityVisible = false
+        AssistantAccessibilityService.onScreenText = null
         recognizer?.cancel()
         super.onPause()
+    }
+
+    private fun speakScreenText(screenText: String) {
+        if (screenText.isBlank()) {
+            say("متن قابل خواندن پیدا نشد.")
+            return
+        }
+        val clipped = screenText.take(8000)
+        status.text = "متن صفحه دریافت شد؛ در حال خواندن…"
+        transcript.text = "متن صفحه فعلی:\\n$clipped"
+        val engine = tts
+        if (engine == null) {
+            say("متن صفحه دریافت شد، اما صدای فارسی آماده نیست.")
+            return
+        }
+        clipped.chunked(2500).forEachIndexed { index, part ->
+            engine.speak(
+                part,
+                if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
+                null,
+                "screen_read_$index"
+            )
+        }
+        if (screenText.length > clipped.length) {
+            engine.speak("بخش بیشتری از متن وجود دارد که برای جلوگیری از خواندن بیش از حد، در این نوبت حذف شد.", TextToSpeech.QUEUE_ADD, null, "screen_read_limit")
+        }
     }
 
     override fun onDestroy() {
