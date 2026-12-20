@@ -250,19 +250,17 @@ object PersianCommandParameters {
      * quotation marks. The recipient and send verb delimit the body; ambiguous
      * or unbounded text is rejected rather than guessed.
      */
-    fun extractMessageBody(input: String): String? {
-        extractQuotedMessageBody(input)?.let { return it.takeIf { body -> body.length <= 500 } }
-        val raw = input.trim()
-        val marker = Regex("""(?<![\p{L}])(?:متن(?:\s+پیامک)?|پیام(?:ک)?)(?![\p{L}])""")
-            .find(raw) ?: return null
-        val start = marker.range.last + 1
-        val tail = raw.substring(start).trimStart(' ', ':', '،', ',', '؛', ';')
-        if (tail.isBlank()) return null
-
+    /** Extracts structured command parameters from the original Persian utterance. */
+    fun extract(input: String): Extracted {
+        val text = PersianIntentEngine.canonicalize(input)
+        val app = extractAppName(input)
+        val destination = Regex("""(?:به\s+(?:مقصد|سمت|طرف)\s+|مسیر\s+(?:به\s+)?)((?:[^،؛;.!?]+?))(?=\s+(?:را|رو)\s+(?:روی|در)\s+نقشه|[،؛;.!?]|$)""")
+            .find(text)?.groupValues?.get(1)?.trim()
+            ?.takeIf { it.isNotBlank() && it.length <= 100 }
         val recipient = Regex("""(?:برای|به)\s+(.+?)(?=\s+(?:پیامک?|اس\s+ام\s+اس|ارسال|بفرست|بفرما|زنگ|تماس|متن)|$)""")
             .find(text)?.groupValues?.get(1)?.trim()
             ?.takeIf { it.isNotBlank() && it.split(Regex("\\s+")).size <= 3 && destination == null }
-        val number = PersianIntentEngine.extractPhoneNumber(raw)
+        val number = PersianIntentEngine.extractPhoneNumber(input)
         val percent = parseVolumePercent(text)
         val alarm = parseAlarmTime(text)
         val resolvedAlarm = alarm?.let { time ->
@@ -272,10 +270,22 @@ object PersianCommandParameters {
                 PersianIntentEngine.containsPhrase(text, it)
             }) parseTimerSeconds(text) else null
         val numeric = parseSpokenNumber(text)
-        val condition = Regex("""(?:اگر|چنانچه|در صورتی که|به شرطی که)\s+(.+?)(?=،|;|؛|\s+آن وقت\s+|\s+اون وقت\s+|$)""")
+        val condition = Regex("""(?:اگر|چنانچه|در صورتی که|به شرطی که)\s+(.+?)(?=،|;|؛|\s+(?:آن وقت|اون وقت|ان وقت|آنگاه)\s+|$)""")
             .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }
         val ordered = AssistantCommandPlanner.createPlan(input).orEmpty()
         return Extracted(app, recipient, number, numeric, percent, resolvedAlarm, timer, destination, condition, ordered)
     }
 
+    /**
+     * Returns only a bounded, explicitly marked message body. Unmarked speech
+     * is not guessed to be message content.
+     */
+    fun extractMessageBody(input: String): String? {
+        extractQuotedMessageBody(input)?.let { return it.takeIf { body -> body.length <= 500 } }
+        val raw = input.trim()
+        val marker = Regex("""(?:متن(?:\s+پیامک?)?|با\s+متن)\s*[:،]?\s*(.+)$""")
+            .find(raw) ?: return null
+        return marker.groupValues[1].trim()
+            .takeIf { it.isNotBlank() && it.length <= 500 }
+    }
 }
