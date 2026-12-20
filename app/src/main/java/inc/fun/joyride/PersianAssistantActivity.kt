@@ -393,6 +393,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 override fun onStart(utteranceId: String?) {}
                 override fun onError(utteranceId: String?) {}
                 override fun onDone(utteranceId: String?) {
+                    setBubbleState(AssistantBubbleService.STATE_IDLE)
                     if (continuousConversationEnabled && activityVisible) {
                         window.decorView.post {
                             if (continuousConversationEnabled && activityVisible) startListening()
@@ -416,12 +417,13 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
         recognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { status.text = "گوش می‌دهم…" }
+            override fun onReadyForSpeech(params: Bundle?) { status.text = "گوش می‌دهم…"; setBubbleState(AssistantBubbleService.STATE_LISTENING) }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { status.text = "در حال بررسی فرمان…" }
+            override fun onEndOfSpeech() { status.text = "در حال بررسی فرمان…"; setBubbleState(AssistantBubbleService.STATE_WORKING) }
             override fun onError(error: Int) {
+                setBubbleState(AssistantBubbleService.STATE_IDLE)
                 status.text = when (error) {
                     SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
                         "بسته زبان فارسی برای تشخیص گفتار آفلاین نصب نیست؛ زبان فارسی آفلاین موتور گفتار گوشی را نصب کنید."
@@ -448,6 +450,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
             override fun onResults(results: Bundle?) {
+                setBubbleState(AssistantBubbleService.STATE_WORKING)
                 val hypotheses = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                 val phrase = PersianTranscriptSelector.select(hypotheses)
                 if (phrase == null) {
@@ -463,6 +466,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun startListening() {
+        setBubbleState(AssistantBubbleService.STATE_LISTENING)
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingAutoListen = true
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
@@ -482,6 +486,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun say(message: String) {
+        setBubbleState(AssistantBubbleService.STATE_WORKING)
         status.text = message
         if (::conversationMemory.isInitialized) {
             conversationMemory.add("assistant", message)
@@ -493,9 +498,12 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         if (tts != null) {
             tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "assistant_reply")
-        } else if (continuousConversationEnabled && activityVisible) {
+        } else {
+            setBubbleState(AssistantBubbleService.STATE_IDLE)
+            if (continuousConversationEnabled && activityVisible) {
             // Keep turn-taking usable when this device has no offline Persian TTS voice.
             window.decorView.post { if (continuousConversationEnabled && activityVisible) startListening() }
+            }
         }
     }
 
@@ -505,6 +513,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         recordUser: Boolean = true,
         fromPlan: Boolean = false
     ) {
+        setBubbleState(AssistantBubbleService.STATE_WORKING)
         // A fresh user command invalidates any unfinished plan. Planned steps
         // pass fromPlan=true so their remaining, individually confirmed steps survive.
         if (!fromPlan && plannedSteps.isNotEmpty()) {
