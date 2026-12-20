@@ -1576,4 +1576,61 @@ class PersianAssistantCoreTest {
         )
     }
 
+
+    @Test fun modelTranscriptResolverCanOnlyChooseAnExistingHighConfidenceHypothesis() {
+        val choices = listOf("وای فای رو خاموش کن", "بلوتوث رو روشن کن")
+        assertEquals(
+            "بلوتوث رو روشن کن",
+            LocalModelAssistant.chooseTranscriptFromModelOutput(
+                """{"id":1,"confidence":0.93}""",
+                choices
+            )
+        )
+        assertEquals(
+            null,
+            LocalModelAssistant.chooseTranscriptFromModelOutput(
+                """{"id":2,"confidence":0.99}""",
+                choices
+            )
+        )
+        assertEquals(
+            null,
+            LocalModelAssistant.chooseTranscriptFromModelOutput(
+                """{"id":0,"confidence":0.4}""",
+                choices
+            )
+        )
+        assertEquals(
+            null,
+            LocalModelAssistant.chooseTranscriptFromModelOutput("متن نامعتبر", choices)
+        )
+    }
+
+    @Test fun recognizesMoreNaturalPersianPoliteAndIndirectRequests() {
+        val cases = listOf(
+            "زحمت میکشی وای فای رو خاموش کنی" to PersianCommandUnderstanding.Operation.DISABLE,
+            "لطف میکنی بلوتوث رو روشن کنی" to PersianCommandUnderstanding.Operation.ENABLE,
+            "دیگه نمیخوام دیتای گوشی وصل باشه" to PersianCommandUnderstanding.Operation.DISABLE,
+            "میخوام نور صفحه کمتر بشه" to PersianCommandUnderstanding.Operation.DECREASE
+        )
+        cases.forEach { (phrase, expectedOperation) ->
+            assertEquals(
+                phrase,
+                expectedOperation,
+                PersianCommandUnderstanding.understand(phrase).operation
+            )
+        }
+    }
+
+    @Test fun doesNotInferAnActionFromProblemReportsOrUnclearReferences() {
+        listOf(
+            "صدای گوشی رو نمی شنوم",
+            "اینترنت چرا کار نمی کنه",
+            "همونو انجام بده"
+        ).forEach { phrase ->
+            val result = PersianCommandUnderstanding.understand(phrase)
+            assertNotEquals(phrase, PersianCommandUnderstanding.Kind.ACTION, result.kind)
+        }
+    }
+
 }
