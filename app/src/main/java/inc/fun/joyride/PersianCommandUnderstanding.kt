@@ -204,6 +204,45 @@ object PersianCommandUnderstanding {
         }
     }
 
+    data class ConditionalClause(
+        val condition: String,
+        val whenTrue: String,
+        val whenFalse: String? = null
+    )
+
+    /** Parses a conditional sentence without executing either branch. */
+    fun parseConditional(raw: String): ConditionalClause? {
+        val text = PersianIntentEngine.canonicalize(raw)
+        val match = Regex("""^(?:اگر|چنانچه|در صورتی که|به شرطی که)\\s+(.+?)\\s+(?:آن وقت|اون وقت|در این صورت|آنگاه)\\s+(.+)$""")
+            .find(text) ?: return null
+        val condition = match.groupValues[1].trim()
+        val branches = match.groupValues[2].split(
+            Regex("""\\s+(?:وگرنه|در غیر این صورت|و در غیر این صورت)\\s+"""),
+            limit = 2
+        )
+        if (condition.isBlank() || branches.firstOrNull().isNullOrBlank()) return null
+        return ConditionalClause(condition, branches[0].trim(), branches.getOrNull(1)?.trim())
+    }
+
+    fun isCancelFollowUp(raw: String): Boolean {
+        val text = PersianIntentEngine.canonicalize(raw)
+        return listOf(
+            "لغو کن", "لغوش کن", "اون رو لغو کن", "اونو لغو کن",
+            "همون رو لغو کن", "قبلی رو لغو کن", "بی خیالش شو", "منصرف شدم"
+        ).any { PersianIntentEngine.containsPhrase(text, it) }
+    }
+
+    fun isNextFollowUp(raw: String): Boolean {
+        val text = PersianIntentEngine.canonicalize(raw)
+        return listOf("بعدش", "بعدی", "مرحله بعد", "ادامه بده", "برو بعدی", "بعد رو انجام بده")
+            .any { PersianIntentEngine.containsPhrase(text, it) }
+    }
+
+    fun isCorrection(raw: String): Boolean {
+        val text = PersianIntentEngine.canonicalize(raw)
+        return Regex("""^(?:نه[, ]*)?(?:منظورم|اصلاح می کنم|اصلاحش می کنم)""").containsMatchIn(text)
+    }
+
     fun understand(raw: String, previousTarget: Target? = null): Result {
         val normalizedInput = PersianIntentEngine.canonicalize(raw)
         val correctionPrefix = Regex("""^(?:نه[, ]*)?(?:منظورم(?: اینه که| این است که| این بود که)?|اصلاح می کنم که|اصلاحش می کنم که)\s*""")
