@@ -67,6 +67,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         conversationMemory = ConversationMemory(this)
         localModel = LocalModelAssistant(this)
         pendingAutoListen = intent.getBooleanExtra("AUTO_LISTEN", false)
+        continuousConversationEnabled = pendingAutoListen
         buildUi()
         maybeOfferQwenOnFirstLaunch()
         localModel.loadExisting { message ->
@@ -90,6 +91,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         setIntent(intent)
         if (intent.getBooleanExtra("AUTO_LISTEN", false)) {
             pendingAutoListen = true
+            continuousConversationEnabled = true
+            if (::conversationModeButton.isInitialized) conversationModeButton.text = "توقف گفتگوی صوتی پیوسته"
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 window.decorView.post { startListening() }
             } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
@@ -189,7 +192,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(status)
         root.addView(listen)
         conversationModeButton = Button(this).apply {
-            text = "گفتگوی صوتی پیوسته (تا وقتی برنامه باز است)"
+            text = if (continuousConversationEnabled) "توقف گفتگوی صوتی پیوسته" else "گفتگوی صوتی پیوسته (تا وقتی برنامه باز است)"
             setOnClickListener {
                 continuousConversationEnabled = !continuousConversationEnabled
                 text = if (continuousConversationEnabled) {
