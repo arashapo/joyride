@@ -629,6 +629,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         val command = if (understanding.kind == PersianCommandUnderstanding.Kind.ACTION) {
             understanding.normalizedCommand
         } else q
+        val extracted = PersianCommandParameters.extract(command)
         if (understanding.kind == PersianCommandUnderstanding.Kind.SEARCH) {
             val term = PersianIntentEngine.extractSearchQuery(command).ifBlank { raw }
             val url = "https://www.google.com/search?q=" + java.net.URLEncoder.encode(term, "UTF-8")
@@ -686,7 +687,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     PersianIntentEngine.matchesAny(command, "نور صفحه") ->
                     when (understanding.operation) {
                         PersianCommandUnderstanding.Operation.SET -> {
-                            val percent = PersianCommandParameters.parseVolumePercent(command)
+                            val percent = extracted.percent ?: PersianCommandParameters.parseVolumePercent(command)
                             if (percent == null) {
                                 say("درصد روشنایی موردنظر را بگویید؛ مثلاً روشنایی را روی پنجاه درصد تنظیم کن.")
                             } else setBrightnessPercent(percent)
@@ -705,7 +706,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 understanding.target == PersianCommandUnderstanding.Target.PHONE ||
                     PersianIntentEngine.matchesAny(command, "تماس") ||
                     PersianIntentEngine.matchesAny(command, "شماره گیر") -> {
-                    val number = PersianIntentEngine.extractPhoneNumber(command)
+                    val number = extracted.number ?: PersianIntentEngine.extractPhoneNumber(command)
                     if (number.isNullOrBlank()) {
                         pickContactFor("call")
                     } else {
@@ -716,7 +717,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     PersianIntentEngine.matchesAny(command, "پیامک") ||
                     PersianIntentEngine.matchesAny(command, "اس ام اس") ||
                     PersianIntentEngine.matchesAny(command, "پیام بده") -> {
-                    val recipient = PersianIntentEngine.extractPhoneNumber(command)
+                    val recipient = extracted.number ?: PersianIntentEngine.extractPhoneNumber(command)
                     pendingSmsBody = PersianIntentEngine.extractExplicitMessageBody(raw)
                     if (recipient.isNullOrBlank()) {
                         pickContactFor("sms")
@@ -740,7 +741,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 understanding.target == PersianCommandUnderstanding.Target.TIMER ||
                     PersianIntentEngine.matchesAny(command, "تایمر") -> {
-                    val seconds = PersianCommandParameters.parseTimerSeconds(command)
+                    val seconds = extracted.timerSeconds ?: PersianCommandParameters.parseTimerSeconds(command)
                     if (seconds == null) {
                         say("مدت تایمر را واضح بگویید؛ مثلاً ۵ دقیقه، یک ساعت و نیم، یا ۳۰ ثانیه. حداکثر ۲۴ ساعت است.")
                     } else {
@@ -789,7 +790,12 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     PersianIntentEngine.matchesAny(command, "آهنگ") || PersianIntentEngine.matchesAny(command, "موسیقی") || PersianIntentEngine.matchesAny(command, "موزیک") ->
                     launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), "برنامه موسیقی باز شد")
                 understanding.target == PersianCommandUnderstanding.Target.MAPS ||
-                    PersianIntentEngine.matchesAny(command, "نقشه") || PersianIntentEngine.matchesAny(command, "مسیر") -> launch(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=")), "نقشه باز شد")
+                    PersianIntentEngine.matchesAny(command, "نقشه") || PersianIntentEngine.matchesAny(command, "مسیر") -> {
+                    val mapUri = extracted.destination?.let {
+                        android.net.Uri.parse("geo:0,0?q=" + java.net.URLEncoder.encode(it, "UTF-8"))
+                    } ?: android.net.Uri.parse("geo:0,0?q=")
+                    launch(Intent(Intent.ACTION_VIEW, mapUri), if (extracted.destination == null) "نقشه باز شد" else "مقصد در نقشه جستجو شد")
+                }
                 PersianIntentEngine.matchesAny(command, "جستجو") || PersianIntentEngine.matchesAny(command, "سرچ") || PersianIntentEngine.matchesAny(command, "گوگل") -> {
                     val term = PersianIntentEngine.extractSearchQuery(command).ifBlank { raw }
                     val url = "https://www.google.com/search?q=" + java.net.URLEncoder.encode(term, "UTF-8")
@@ -797,7 +803,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 understanding.target == PersianCommandUnderstanding.Target.VOLUME &&
                     understanding.operation == PersianCommandUnderstanding.Operation.SET -> {
-                    val percent = PersianCommandParameters.parseVolumePercent(command)
+                    val percent = extracted.percent ?: PersianCommandParameters.parseVolumePercent(command)
                     if (percent == null) {
                         say("درصد صدای موردنظر را بگویید؛ مثلاً صدا را روی پنجاه درصد تنظیم کن.")
                     } else {
@@ -818,7 +824,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 PersianIntentEngine.matchesAny(command, "صدای کمتر") || PersianIntentEngine.matchesAny(command, "صدا رو کم") ->
                     { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); say("صدای رسانه کاهش یافت") }
                 PersianIntentEngine.isAppLaunchRequest(command) -> {
-                    var name = command
+                    var name = extracted.appName ?: command
                     val politePrefixes = listOf(
                         "لطفاً ", "لطفا ", "می شود ", "میشه ", "می توانی ", "میتوانی ",
                         "برو تو ", "برو داخل "
