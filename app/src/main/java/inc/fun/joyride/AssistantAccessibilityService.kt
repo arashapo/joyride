@@ -101,7 +101,7 @@ class AssistantAccessibilityService : AccessibilityService() {
             in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
             else -> ch
         }
-    }.filter { it.isDigit() }
+    }.filter { it.isDigit() }.joinToString("")
 
     private fun normalizeText(value: String): String =
         value.replace(Regex("\\s+"), " ").trim()
