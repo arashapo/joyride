@@ -405,7 +405,7 @@ class LocalModelAssistant(private val context: Context) {
                     "غلط‌های رایج تبدیل گفتار به متن، حذف نشانه‌گذاری، ضمیرها، کنایه ساده و ترتیب آزاد واژه‌ها را بفهم. " +
                     "معنای کل جمله و بافت را تحلیل کن؛ از تطبیق یک کلمه نتیجه نگیر. " +
                     "خروجی فقط JSON باشد و هیچ توضیح دیگری نده. " +
-                    "kind مجاز: ACTION, QUESTION, SEARCH, APP_LAUNCH, NEGATED, AMBIGUOUS, UNKNOWN. " +
+                    "kind مجاز: ACTION, QUESTION, NEGATED, AMBIGUOUS, UNKNOWN. " +
                     "target مجاز: WIFI, MOBILE_DATA, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, BRIGHTNESS, CAMERA, MUSIC, MAPS, ALARM, PHONE, MESSAGES, CALENDAR, CONTACTS, FILES, TIMER, SETTINGS. " +
                     "operation مجاز: ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, ASK, UNSPECIFIED. " +
                     "اگر فرمان روشن است، یک هدف و عملیات دقیق انتخاب کن. اگر چند هدف مستقل یا چند تفسیر ممکن وجود دارد AMBIGUOUS بده. " +
@@ -417,6 +417,12 @@ class LocalModelAssistant(private val context: Context) {
                     "«همونو خاموش کن» فقط وقتی قابل تفسیر است که دقیقاً یک مرجع روشن در گفتگو باشد. " +
                     "«دیتامو روشن کن» MOBILE_DATA و ENABLE است. «فایل منیجر رو باز کن» FILES و OPEN است. " +
                     "«میشه لطف کنی نور صفحه رو کمتر کنی؟» BRIGHTNESS و DECREASE است. " +
+                    "«دلم می‌خواد صدای آهنگ بیشتر باشه» VOLUME و INCREASE است. " +
+                    "«دیگه نمی‌خوام دیتای گوشی وصل باشه» MOBILE_DATA و DISABLE است. " +
+                    "«نمی‌خوام وای‌فای قطع بشه» WIFI و ENABLE است. " +
+                    "«صدای گوشی رو نمی‌شنوم» گزارش مشکل است و UNKNOWN بده؛ آن را افزایش صدا تفسیر نکن. " +
+                    "«چرا برنامه باز نمی‌شه؟» QUESTION است، نه OPEN. " +
+                    "«نه، منظورم بلوتوث بود» اصلاح گفته قبلی است؛ فقط با مرجع روشن در بافت گفتگو تفسیر کن. " +
                     "«اول وای‌فای رو خاموش کن بعد بلوتوث رو روشن کن» دو فرمان است و باید برای برنامه چندمرحله‌ای جداگانه بررسی شود؛ اینجا AMBIGUOUS بده. " +
                     "APPS فقط مدیریت برنامه‌های نصب‌شده است، نه اجرای برنامه نام‌برده. " +
                     "نام بسته، Intent، کد یا عملیات خارج از فهرست نساز. اگر مطمئن نیستی UNKNOWN بده. " +
