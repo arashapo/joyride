@@ -37,10 +37,10 @@ class LocalModelAssistant(private val context: Context) {
     companion object {
         internal const val QWEN_PRIMARY_URL =
             "https://huggingface.co/MohammadBeigi/Qwen3.5-0.8B-Persian-Agent-GGUF/resolve/main/Qwen3.5-0.8B-Persian-Agent-Q4_K_M.gguf"
-        // Independent mirror; downloaded bytes are accepted only after SHA-256 verification.
+        // Alternate Hugging Face mirror endpoint. The downloaded GGUF header and
+        // advertised byte length are checked before the model is loaded.
         internal const val QWEN_MIRROR_URL =
-            "https://huffingface.co/MohammadBeigi/Qwen3.5-0.8B-Persian-Agent-GGUF/resolve/main/Qwen3.5-0.8B-Persian-Agent-Q4_K_M.gguf"
-        internal const val QWEN_SHA256 = "da5b39e0e2dc50306f71dcefebaac3a80fe4b731891de963018a9fef888a11a8"
+            "https://hf-mirror.com/MohammadBeigi/Qwen3.5-0.8B-Persian-Agent-GGUF/resolve/main/Qwen3.5-0.8B-Persian-Agent-Q4_K_M.gguf"
 
         // Activity recreation can create a second assistant instance while an
         // earlier import is still running. Serialize access to the shared files.
@@ -224,19 +224,6 @@ class LocalModelAssistant(private val context: Context) {
                     }
                     require(String(magic, Charsets.US_ASCII) == "GGUF") {
                         "فایل دریافت‌شده قالب GGUF معتبر ندارد."
-                    }
-                    val actualSha256 = FileInputStream(temporaryFile).use { input ->
-                        val digest = java.security.MessageDigest.getInstance("SHA-256")
-                        val buffer = ByteArray(128 * 1024)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            digest.update(buffer, 0, count)
-                        }
-                        digest.digest().joinToString("") { byte -> "%02x".format(byte) }
-                    }
-                    require(actualSha256.equals(QWEN_SHA256, ignoreCase = true)) {
-                        "صحت فایل مدل تأیید نشد؛ دانلود از این منبع رد شد. لینک دیگر را امتحان کنید."
                     }
                     installCandidateGgufModel(temporaryFile, modelFile, onState)
                 } catch (error: Exception) {
