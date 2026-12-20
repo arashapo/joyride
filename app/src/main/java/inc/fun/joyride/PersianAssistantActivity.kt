@@ -241,7 +241,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         root.addView(permissionsButton)
         modelButton = Button(this).apply {
-            text = "🧠 انتخاب مدل هوش مصنوعی آفلاین"
+            text = "🧠 انتخاب مدل زبانی فارسی آفلاین"
             setOnClickListener {
                 val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
@@ -253,7 +253,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         root.addView(modelButton)
         val modelGuide = TextView(this).apply {
-            text = "مدل سازگار کم‌حجم فعلی: Gemma 3 270M IT با قالب LiteRT-LM. این مدل چندزبانه است و فارسی‌اختصاصی نیست؛ برای فرمان‌های فارسی، قواعد فارسی خود برنامه موتور اصلی هستند و مدل فقط یک دسته‌بند اختیاری است. فهم محاوره و جمله‌های پیچیده با این مدل تضمین‌شده نیست. فایل مدل جدا از APK است و حداکثر ۵۰۰ مگابایت (۵۰۰٬۰۰۰٬۰۰۰ بایت) است."
+            text = "مدل پیشنهادی فارسی‌محور: Qwen3.5-0.8B Persian Agent در قالب GGUF و نسخه Q4_K_M (حدود ۵۳۳ مگابایت). این مدل روی داده‌های فارسی آموزش تکمیلی دیده و با موتور llama.cpp روی CPU اجرا می‌شود. فایل مدل جدا از APK است و سقف واردکردن آن ۶۰۰ مگابایت است. مدل جایگزین LiteRT-LM نیز برای سازگاری قبلی پشتیبانی می‌شود؛ اما مدل فارسی GGUF اولویت دارد."
             textSize = 13f
             setTextColor(0xFFB8C4D8.toInt())
             setPadding(8, 8, 8, 8)
@@ -1062,7 +1062,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 preferences.joinToString("\n") { "- $it" }
         localModel.ask("پیشینه گفتگو:\n$context$preferenceContext\n\nدرخواست فعلی کاربر: $userText") { answer ->
             if (isFinishing || isDestroyed) return@ask
-            if (answer.isNullOrBlank()) say("مدل آفلاین هنوز بارگذاری نشده است. از دکمه انتخاب مدل، فایل سازگار .litertlm را وارد کنید.")
+            if (answer.isNullOrBlank()) say("مدل محلی هنوز بارگذاری نشده است. برای فهم طبیعی فارسی، فایل مدل فارسی با قالب GGUF را وارد کنید.")
             else say(answer)
         }
     }
