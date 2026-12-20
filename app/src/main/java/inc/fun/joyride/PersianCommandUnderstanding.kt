@@ -348,10 +348,16 @@ object PersianCommandUnderstanding {
         val alternate = branches.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }
         val explicit = Regex("""^(.+?)\s+(?:آن وقت|ان وقت|اون وقت|در این صورت|آنگاه|انگاه)\s+(.+)$""").find(main)
         val comma = Regex("""^(.+?)[،؛;]\s*(.+)$""").find(main)
-        val condition = (explicit?.groupValues?.get(1) ?: comma?.groupValues?.get(1))?.trim()
-            ?: return null
-        val whenTrue = (explicit?.groupValues?.get(2) ?: comma?.groupValues?.get(2))?.trim()
-            ?: return null
+        // PersianTextNormalizer removes comma punctuation. Recover the
+        // condition/action boundary from common state predicates when that
+        // punctuation was the only separator.
+        val status = Regex(
+            """^(.+?(?:روشن|خاموش|وصل|قطع|کم|زیاد|فعال|غیرفعال)\\s+(?:بود|بوده|است|هست|نیست|نبود|نباشد|نباشه))\\s+(.+)$"""
+        ).find(main)
+        val condition = (explicit?.groupValues?.get(1) ?: comma?.groupValues?.get(1)
+            ?: status?.groupValues?.get(1))?.trim() ?: return null
+        val whenTrue = (explicit?.groupValues?.get(2) ?: comma?.groupValues?.get(2)
+            ?: status?.groupValues?.get(2))?.trim() ?: return null
         if (condition.isBlank() || whenTrue.isBlank()) return null
         return ConditionalClause(condition, whenTrue, alternate)
     }
