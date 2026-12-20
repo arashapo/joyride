@@ -162,7 +162,7 @@ object PersianCommandParameters {
     /** Parses a standalone numeric value, including common spoken Persian numbers. */
     fun parseSpokenNumber(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
-        Regex("""(?<![\p{L}\d])(\d{1,6})(?![\p{L}\d])""").find(text)?.value?.toIntOrNull()?.let { return it }
+        val match = Regex("""(?<![\p{L}])(\${spokenNumberPattern()})(?![\p{L}])""").find(text) ?: return null
         val match = Regex("""(?<![\\p{L}])(${spokenNumberPattern()})(?![\\p{L}])""").find(text) ?: return null
         return numberValue(match.groupValues[1])?.takeIf { it <= Int.MAX_VALUE }?.toInt()
     }
