@@ -1218,6 +1218,14 @@ class PersianAssistantCoreTest {
         assertTrue(PersianCommandUnderstanding.isCorrection("نه منظورم اینه که صدا رو کم کن"))
     }
 
+    @Test fun parsesSpokenOrdinalContactChoicesWithoutGuessing() {
+        assertEquals(0, PersianCommandParameters.parseContactChoiceIndex("اولی"))
+        assertEquals(1, PersianCommandParameters.parseContactChoiceIndex("دومی"))
+        assertEquals(2, PersianCommandParameters.parseContactChoiceIndex("شماره سه"))
+        assertEquals(4, PersianCommandParameters.parseContactChoiceIndex("گزینه پنجم"))
+        assertEquals(null, PersianCommandParameters.parseContactChoiceIndex("علی"))
+    }
+
     @Test fun extractsOnlyExplicitlyQuotedOutgoingSmsBody() {
         assertEquals(
             "سلام خوبی",
