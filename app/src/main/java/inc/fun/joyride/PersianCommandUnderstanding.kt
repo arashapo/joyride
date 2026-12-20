@@ -181,6 +181,30 @@ object PersianCommandUnderstanding {
         return text.substring(0, purposeAfterVerb.first).trim()
     }
 
+    /** Finds a target word that appears to be cut off; it never resolves it as a command. */
+    private fun incompleteTargetCandidates(raw: String): List<Target> {
+        var text = PersianIntentEngine.canonicalize(raw).trim().trimEnd('؟', '?', '.', '!')
+        listOf("لطفا ", "لطفاً ", "خواهشا ", "خواهشاً ").forEach {
+            if (text.startsWith(it)) text = text.removePrefix(it).trimStart()
+        }
+        if (text.length < 3) return emptyList()
+        return Target.entries.filter { target ->
+            target.phrases.any { phrase ->
+                val candidate = PersianIntentEngine.canonicalize(phrase)
+                candidate.startsWith(text) && candidate != text
+            }
+        }
+    }
+
+    /** Detects a clipped imperative such as «روشن کـ...», which must not reach the model as a guess. */
+    private fun isIncompleteActionFragment(raw: String): Boolean {
+        val text = PersianIntentEngine.canonicalize(raw).trim().trimEnd('؟', '?', '.', '!')
+        if (text.length < 4) return false
+        val actions = enablePhrases + disablePhrases + increasePhrases + decreasePhrases +
+            setPhrases + openPhrases
+        return actions.any { PersianIntentEngine.canonicalize(it).startsWith(text) }
+    }
+
     /**
      * Persian state-preference phrasing is not always a refusal.
      * «روشن نباشه» requests DISABLE, while «خاموش نباشه» requests ENABLE.
@@ -387,9 +411,30 @@ object PersianCommandUnderstanding {
                 clarification = "در جمله چند موضوع مختلف وجود دارد؛ منظورتان کدام‌یک است؟"
             )
         }
-        val target = matchedTargets.singleOrNull() ?: return if (PersianIntentEngine.isAppLaunchRequest(text)) {
-            Result(Kind.APP_LAUNCH, normalizedCommand = text, confidence = 0.90f)
-        } else Result(Kind.UNKNOWN, normalizedCommand = text)
+        val target = matchedTargets.singleOrNull() ?: run {
+            val partialTargets = incompleteTargetCandidates(commandText)
+            if (partialTargets.isNotEmpty()) {
+                val choices = partialTargets.map { it.canonical }.distinct().joinToString(" یا ")
+                return Result(
+                    Kind.AMBIGUOUS,
+                    normalizedCommand = text,
+                    clarification = "نام هدف ناقص شنیده شد؛ منظورتان $choices است؟ لطفاً کامل بگویید."
+                )
+            }
+            if (isIncompleteActionFragment(commandText) ||
+                (enablePhrases + disablePhrases + increasePhrases + decreasePhrases + setPhrases + openPhrases)
+                    .any { PersianIntentEngine.containsPhrase(commandText, it) }
+            ) {
+                return Result(
+                    Kind.AMBIGUOUS,
+                    normalizedCommand = text,
+                    clarification = "فرمان ناقص است؛ لطفاً مشخص کنید چه چیزی را و دقیقاً چه کاری انجام بدهم."
+                )
+            }
+            return if (PersianIntentEngine.isAppLaunchRequest(text)) {
+                Result(Kind.APP_LAUNCH, normalizedCommand = text, confidence = 0.90f)
+            } else Result(Kind.UNKNOWN, normalizedCommand = text)
+        }
         val operation = requestedState ?: when {
             enablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.ENABLE
             disablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DISABLE
@@ -397,10 +442,20 @@ object PersianCommandUnderstanding {
             decreasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DECREASE
             target in setOf(Target.VOLUME, Target.BRIGHTNESS) &&
                 PersianCommandParameters.parseVolumePercent(commandText) != null -> Operation.SET
+            target == Target.TIMER && PersianCommandParameters.parseTimerSeconds(commandText) != null -> Operation.SET
+            target == Target.ALARM && PersianCommandParameters.parseAlarmTime(commandText) != null -> Operation.SET
             setPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.SET
             openPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } ||
                 Regex("""(?:^| )وارد .+ شو$""").containsMatchIn(commandText) -> Operation.OPEN
             else -> Operation.UNSPECIFIED
+        }
+        if (operation == Operation.UNSPECIFIED) {
+            return Result(
+                Kind.AMBIGUOUS,
+                target = target,
+                normalizedCommand = text,
+                clarification = "موضوع «${target.canonical}» را متوجه شدم، اما فرمان کامل نیست؛ می‌خواهید آن را باز کنم، روشن/خاموش کنم یا کار دیگری انجام بدهم؟"
+            )
         }
         val matchedPhrase = matches.first { it.first == target }.second
         val canonical = text.replace(matchedPhrase, target.canonical)
