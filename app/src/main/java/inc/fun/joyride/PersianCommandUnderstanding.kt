@@ -72,7 +72,8 @@ object PersianCommandUnderstanding {
         "یه مقدار کمترش کن", "کمی پایین‌تر بیارش", "بذار روی کمترین حالت", "کمترش کن لطفا", "یه ذره کم کن", "تا ته بیار پایین", "کمترینش کن")
     private val setPhrases = listOf("تنظیم کن", "تنظیمش کن", "بذار", "قرار بده", "ثبت کن")
     private val openPhrases = listOf("باز کن", "بازش کن", "باز کنی", "بازش کنی", "اجرا کن", "اجرا کنی", "اجراش کنی", "بیارش بالا", "بیاورش بالا", "بیار بالا", "بیاور بالا", "نشون بده", "نمایش بده", "نشونم بده", "بیار جلو", "برو تو", "برو توی", "برو داخل", "برو به",
-        "واردش شو", "برو داخلش", "برنامه رو بیار بالا", "صفحه اش رو باز کن", "باز کنم", "باز کنید", "باز نمایید", "باز بفرمایید", "نشون بدی", "اجرا کنم", "اجرا کنید")
+        "واردش شو", "برو داخلش", "برنامه رو بیار بالا", "صفحه اش رو باز کن", "باز کنم", "باز کنید", "باز نمایید", "باز بفرمایید", "نشون بدی", "اجرا کنم", "اجرا کنید",
+        "برو توش", "ببرم تو", "ببر داخل", "برو سراغ", "بیا تو", "بیار بالا برام", "بازش کن لطفا", "بازش کن لطفاً", "میشه باز کنی", "میشه اجرا کنی")
 
     fun isCompatibleAction(result: Result): Boolean {
         if (result.kind != Kind.ACTION) return false
@@ -385,7 +386,13 @@ object PersianCommandUnderstanding {
         val text = normalizedInput
         if (text.isBlank()) return Result(Kind.UNKNOWN)
 
-        if (PersianIntentEngine.isInformationRequest(text)) {
+        val actionMarkers = enablePhrases + disablePhrases + increasePhrases +
+            decreasePhrases + setPhrases + openPhrases
+        val containsActionVerb = actionMarkers.any { PersianIntentEngine.containsPhrase(text, it) } ||
+            Regex("""(?:^|\\s)وارد\\s+.+\\s+شو(?:$|\\s)""").containsMatchIn(text)
+        // A polite/question-shaped command ("می‌شه وای‌فای رو خاموش کنی؟")
+        // remains an action request; only genuine information questions are QUESTION.
+        if (PersianIntentEngine.isInformationRequest(text) && !containsActionVerb) {
             return Result(Kind.QUESTION, normalizedCommand = text, confidence = 0.96f)
         }
         val politeIfPrefix = listOf(
