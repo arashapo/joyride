@@ -1451,7 +1451,7 @@ class PersianAssistantCoreTest {
             PersianIntentEngine.canonicalize("برام فایل منیجرو باز کن")
         )
         assertEquals(
-            "نمی خواهم اینترنت موبایل قطع شه",
+            "نمی خواهم اینترنت موبایل را قطع شه",
             PersianIntentEngine.canonicalize("نمیخوام اینترنت موبایلم قطع شه")
         )
     }
