@@ -51,6 +51,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private var pendingAutoListen = false
     private var pendingContactAction: String? = null
     private var pendingSmsBody: String = ""
+    private var lastReadScreenText: String? = null
+    private var pendingPreparedSmsRecipientName: String? = null
     private lateinit var conversationMemory: ConversationMemory
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -126,7 +128,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         super.onResume()
         activityVisible = true
         AssistantAccessibilityService.onScreenText = { screenText ->
-            if (!isFinishing && !isDestroyed) speakScreenText(screenText)
+            if (!isFinishing && !isDestroyed) {
+                lastReadScreenText = AssistantAccessibilityService.lastReadText()
+                speakScreenText(screenText)
+            }
         }
         if (continuousConversationEnabled && recognizer != null) {
             window.decorView.post { if (continuousConversationEnabled) startListening() }
@@ -540,6 +545,22 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             if (!AssistantAccessibilityService.requestReadScreen()) {
                 say("برای خواندن صفحه، ابتدا دسترسی دسترس‌پذیری همراه فارسی را از تنظیمات اندروید فعال کنید؛ سپس فرمان را از حباب شناور بگویید.")
             }
+            return
+        }
+        if (!fromPlan && PersianCommandUnderstanding.isSendLastReadTextRequest(raw)) {
+            val body = lastReadScreenText
+            if (body.isNullOrBlank()) {
+                say("متن خوانده‌شده‌ای در حافظه موقت ندارم؛ ابتدا صفحه موردنظر را بخوانید.")
+                return
+            }
+            pendingSmsBody = body
+            pendingPreparedSmsRecipientName = PersianCommandParameters.extract(raw).recipient
+            say(if (pendingPreparedSmsRecipientName.isNullOrBlank()) {
+                "متن آماده است؛ مخاطب را از فهرست مخاطبین انتخاب کنید."
+            } else {
+                "مخاطب تشخیص داده شد؛ از فهرست مخاطبین همان شخص را انتخاب کنید."
+            })
+            pickContactFor("prepared_sms")
             return
         }
         if (!fromPlan && PersianCommandUnderstanding.isDateTimeQuestion(raw)) {
@@ -1026,6 +1047,32 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             .show()
     }
 
+    private fun confirmPreparedSms(recipientName: String?, number: String, body: String) {
+        if (body.isBlank()) {
+            say("متنی برای ارسال وجود ندارد.")
+            return
+        }
+        val destination = recipientName?.let { "$it ($number)" } ?: number
+        val preview = body.take(3000) + if (body.length > 3000) "\\n… ادامه متن نیز ارسال می‌شود." else ""
+        AlertDialog.Builder(this)
+            .setTitle("تأیید نهایی ارسال پیامک")
+            .setMessage("گیرنده: $destination\\n\\nمتن پیام:\\n$preview\\n\\nفقط اگر گیرنده و متن درست است، ارسال را تأیید کنید.")
+            .setNegativeButton("لغو") { _, _ ->
+                pendingSmsBody = ""
+                say("ارسال پیامک لغو شد.")
+            }
+            .setPositiveButton("تأیید و ارسال") { _, _ ->
+                val queued = AssistantAccessibilityService.queueConfirmedSmsSend(number, body)
+                openSmsComposer(number, body)
+                if (queued) {
+                    say("درخواست ارسال تأیید شد؛ پس از تطبیق دقیق متن و شماره در برنامه پیامک، دکمه ارسال زده می‌شود. اگر برنامه اجازه ندهد، خودتان ارسال کنید.")
+                } else {
+                    say("پیام آماده شد؛ امکان ارسال خودکار فراهم نیست. برای ارسال، دکمه ارسال را در برنامه پیامک بزنید.")
+                }
+            }
+            .show()
+    }
+
     private fun openSmsComposer(number: String, body: String) {
         val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number"))
         if (body.isNotBlank()) intent.putExtra("sms_body", body)
@@ -1136,6 +1183,12 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 say("شماره تلفن مخاطب خوانده نشد.")
             } else if (action == "call") {
                 confirmCall(number)
+            } else if (action == "prepared_sms") {
+                val body = pendingSmsBody
+                pendingSmsBody = ""
+                val recipientName = pendingPreparedSmsRecipientName
+                pendingPreparedSmsRecipientName = null
+                confirmPreparedSms(recipientName, number, body)
             } else {
                 val body = pendingSmsBody
                 pendingSmsBody = ""
