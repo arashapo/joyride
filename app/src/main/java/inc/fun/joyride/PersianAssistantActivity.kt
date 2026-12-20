@@ -51,11 +51,14 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
     private var overlayPermissionPrompted = false
     private var pendingAutoListen = false
+    private var bubbleMode = false
     private var pendingContactAction: String? = null
     private var pendingSmsBody: String = ""
     private lateinit var conversationMemory: ConversationMemory
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        bubbleMode = intent.getBooleanExtra("BUBBLE_MODE", false)
+        if (bubbleMode) setTheme(R.style.BubbleAssistant)
         super.onCreate(savedInstanceState)
         tts = if (isPackageInstalled(TINY_AVA_ENGINE_PACKAGE)) {
             runCatching { TextToSpeech(this, this, TINY_AVA_ENGINE_PACKAGE) }
@@ -66,7 +69,13 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         conversationMemory = ConversationMemory(this)
         localModel = LocalModelAssistant(this)
         pendingAutoListen = intent.getBooleanExtra("AUTO_LISTEN", false)
-        buildUi()
+        if (bubbleMode) buildBubbleUi() else buildUi()
+        if (bubbleMode) {
+            window.setBackgroundDrawableResource(android.R.color.transparent)
+            window.setDimAmount(0f)
+            window.setLayout((300 * resources.displayMetrics.density).toInt(), android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+            window.attributes = window.attributes.apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = (90 * resources.displayMetrics.density).toInt() }
+        }
         localModel.loadExisting { message -> status.text = message }
         startOrRequestFloatingBubble()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -84,6 +93,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        bubbleMode = intent.getBooleanExtra("BUBBLE_MODE", bubbleMode)
         if (intent.getBooleanExtra("AUTO_LISTEN", false)) {
             pendingAutoListen = true
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -126,6 +136,38 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             val serviceIntent = Intent(this, AssistantBubbleService::class.java)
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
         }
+    }
+
+    private fun buildBubbleUi() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(22, 18, 22, 18)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xF21A2638.toInt())
+                cornerRadius = 24f * resources.displayMetrics.density
+                setStroke((1 * resources.displayMetrics.density).toInt(), 0x887FAAFF.toInt())
+            }
+        }
+        status = TextView(this).apply {
+            text = "در حال آماده‌سازی دستیار…"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.WHITE)
+        }
+        transcript = TextView(this).apply {
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFD4DCE8.toInt())
+        }
+        val close = Button(this).apply {
+            text = "بستن"
+            setOnClickListener { finish() }
+        }
+        panel.addView(status)
+        panel.addView(transcript)
+        panel.addView(close)
+        setContentView(panel)
     }
 
     private fun buildUi() {
