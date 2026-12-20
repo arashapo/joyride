@@ -204,7 +204,7 @@ object PersianCommandUnderstanding {
         }
     }
 
-    fun understand(raw: String): Result {
+    fun understand(raw: String, previousTarget: Target? = null): Result {
         val text = PersianIntentEngine.canonicalize(raw)
         if (text.isBlank()) return Result(Kind.UNKNOWN)
 
@@ -252,6 +252,37 @@ object PersianCommandUnderstanding {
             matches.filter { it.first != Target.PHONE && it.first != Target.VOLUME }
         } else matches
         val matchedTargets = relevantMatches.map { it.first }.distinct()
+        if (matchedTargets.isEmpty() && previousTarget != null &&
+            listOf("همون", "همان", "اونو", "اون را", "همون را", "قبلی را", "همون قبلی").any {
+                PersianIntentEngine.containsPhrase(commandText, it)
+            }
+        ) {
+            val followUpOperation = when {
+                requestedState != null -> requestedState
+                enablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.ENABLE
+                disablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DISABLE
+                increasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.INCREASE
+                decreasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DECREASE
+                setPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.SET
+                openPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.OPEN
+                else -> Operation.UNSPECIFIED
+            }
+            if (followUpOperation != Operation.UNSPECIFIED) {
+                val contextual = Result(
+                    Kind.ACTION,
+                    previousTarget,
+                    followUpOperation,
+                    commandText,
+                    confidence = 0.82f
+                )
+                if (isCompatibleAction(contextual)) return contextual
+                return Result(
+                    Kind.AMBIGUOUS,
+                    normalizedCommand = text,
+                    clarification = "منظورتان مورد قبلی است؛ اما این عملیات برای آن پشتیبانی نمی‌شود."
+                )
+            }
+        }
         if (matchedTargets.size > 1) {
             return Result(
                 Kind.AMBIGUOUS,
