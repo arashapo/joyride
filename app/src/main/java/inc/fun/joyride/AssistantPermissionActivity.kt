@@ -125,7 +125,8 @@ class AssistantPermissionActivity : Activity() {
         val battery = if (Build.VERSION.SDK_INT < 23 ||
             (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
         ) "بدون محدودیت باتری" else "ممکن است محدود شود"
-        val accessibility = if (isAccessibilityEnabled()) "فعال" else "نیازمند فعال‌سازی در تنظیمات"\n        status.text = "دسترس‌پذیری: $accessibility\nمیکروفون: $mic\nحباب شناور: $overlay\nتغییر روشنایی: $write\nاعلان‌ها: $notifications\nباتری: $battery\n\nمجوز دریافت رویداد راه‌اندازی در برنامه ثبت شده است. اندروید گزینه عمومی و یکسانی برای شروع خودکار در همه گوشی‌ها ندارد؛ اگر سازنده محدودیت جداگانه‌ای دارد، آن را از صفحه اطلاعات همین برنامه بررسی کنید. خاموش‌کردن اجباری برنامه می‌تواند شروع خودکار را متوقف کند."
+        val accessibility = if (isAccessibilityEnabled()) "فعال" else "نیازمند فعال‌سازی در تنظیمات"
+        status.text = "دسترس‌پذیری: $accessibility\nمیکروفون: $mic\nحباب شناور: $overlay\nتغییر روشنایی: $write\nاعلان‌ها: $notifications\nباتری: $battery\n\nمجوز دریافت رویداد راه‌اندازی در برنامه ثبت شده است. اندروید گزینه عمومی و یکسانی برای شروع خودکار در همه گوشی‌ها ندارد؛ اگر سازنده محدودیت جداگانه‌ای دارد، آن را از صفحه اطلاعات همین برنامه بررسی کنید. خاموش‌کردن اجباری برنامه می‌تواند شروع خودکار را متوقف کند."
     }
 
     override fun onResume() {
