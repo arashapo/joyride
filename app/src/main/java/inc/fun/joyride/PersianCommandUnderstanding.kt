@@ -181,6 +181,32 @@ object PersianCommandUnderstanding {
         return text.substring(0, purposeAfterVerb.first).trim()
     }
 
+
+    /** Recognizes requests for the device's current clock and calendar, not date-setting commands. */
+    fun isDateTimeQuestion(input: String): Boolean {
+        val text = PersianIntentEngine.canonicalize(input)
+        val markers = listOf(
+            "ساعت چنده", "ساعت چند است", "ساعت الان چنده", "الان ساعت چنده",
+            "الان ساعت چند", "چه ساعتیه", "ساعت رو بگو", "ساعت را بگو",
+            "تاریخ چنده", "تاریخ امروز", "امروز چندمه", "امروز چندم ماهه",
+            "امروز چه روزیه", "امروز چه روزی است", "امروز چند شنبه است",
+            "امروز چندشنبه است", "امروز چند شنبه", "الان چندمه",
+            "تاریخ و زمان", "روز ماه سال", "روز و ماه و سال",
+            "تاریخ شمسی", "تاریخ میلادی", "تاریخ امروز رو بگو",
+            "تاریخ امروز را بگو", "امروز رو بگو", "امروز را بگو",
+            "تاریخ گوشی چنده", "ساعت گوشی چنده", "زمان فعلی", "تاریخ فعلی"
+        )
+        return markers.any { PersianIntentEngine.containsPhrase(text, it) } ||
+            (PersianIntentEngine.containsPhrase(text, "الان") &&
+                (PersianIntentEngine.containsPhrase(text, "ساعت") ||
+                    PersianIntentEngine.containsPhrase(text, "تاریخ"))) ||
+            (PersianIntentEngine.containsPhrase(text, "امروز") &&
+                (PersianIntentEngine.containsPhrase(text, "تاریخ") ||
+                    PersianIntentEngine.containsPhrase(text, "روز") ||
+                    PersianIntentEngine.containsPhrase(text, "چندمه")))
+    }
+
+
     /** Finds a target word that appears to be cut off; it never resolves it as a command. */
     private fun incompleteTargetCandidates(raw: String): List<Target> {
         var text = PersianIntentEngine.canonicalize(raw).trim().trimEnd('؟', '?', '.', '!')
