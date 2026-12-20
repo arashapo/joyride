@@ -1166,6 +1166,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             val uri = if (resultCode == RESULT_OK) data?.data else null
             if (uri == null || action == null) {
                 pendingSmsBody = ""
+                pendingPreparedSmsRecipientName = null
                 say("انتخاب مخاطب لغو شد.")
                 return
             }
@@ -1180,6 +1181,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }.getOrNull()?.let { PersianIntentEngine.normalizePhoneNumber(it) }
             if (number.isNullOrBlank()) {
                 pendingSmsBody = ""
+                pendingPreparedSmsRecipientName = null
                 say("شماره تلفن مخاطب خوانده نشد.")
             } else if (action == "call") {
                 confirmCall(number)
