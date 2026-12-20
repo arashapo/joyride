@@ -160,6 +160,7 @@ class LocalModelAssistant(private val context: Context) {
                     val url = URL(
                         "https://huggingface.co/MohammadBeigi/Qwen3.5-0.8B-Persian-Agent-GGUF/resolve/main/Qwen3.5-0.8B-Persian-Agent-Q4_K_M.gguf"
                     )
+                    var expectedLength = -1L
                     val connection = (url.openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"
                         connectTimeout = 30_000
@@ -172,11 +173,11 @@ class LocalModelAssistant(private val context: Context) {
                         require(connection.responseCode in 200..299) {
                             "سرور مدل پاسخ معتبر نداد (HTTP ${connection.responseCode})."
                         }
-                        val expected = connection.contentLengthLong
-                        require(expected <= 0L || expected <= maxModelBytes) {
+                        expectedLength = connection.contentLengthLong
+                        require(expectedLength <= 0L || expectedLength <= maxModelBytes) {
                             "حجم مدل از سقف ۶۰۰ مگابایت بیشتر است."
                         }
-                        val requiredSpace = (if (expected > 0L) expected else maxModelBytes) + 50_000_000L
+                        val requiredSpace = (if (expectedLength > 0L) expectedLength else maxModelBytes) + 50_000_000L
                         require(context.filesDir.usableSpace >= requiredSpace) {
                             "فضای خالی کافی برای دریافت و نصب مدل فارسی وجود ندارد."
                         }
@@ -195,8 +196,8 @@ class LocalModelAssistant(private val context: Context) {
                                         "حجم مدل از سقف ۶۰۰ مگابایت بیشتر شد."
                                     }
                                     output.write(buffer, 0, count)
-                                    if (expected > 0L) {
-                                        val percent = ((total * 100) / expected).toInt().coerceIn(0, 100)
+                                    if (expectedLength > 0L) {
+                                        val percent = ((total * 100) / expectedLength).toInt().coerceIn(0, 100)
                                         if (percent != lastPercent) {
                                             lastPercent = percent
                                             main.post { onProgress(percent) }
@@ -209,7 +210,7 @@ class LocalModelAssistant(private val context: Context) {
                         connection.disconnect()
                     }
                     require(temporaryFile.length() > 0L) { "فایل دریافتی خالی است." }
-                    require(expected <= 0L || temporaryFile.length() == expected) {
+                    require(expectedLength <= 0L || temporaryFile.length() == expectedLength) {
                         "دریافت مدل کامل نشد؛ فایل ناقص نصب نشد."
                     }
                     val magic = FileInputStream(temporaryFile).use { input ->
