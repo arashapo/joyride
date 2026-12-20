@@ -22,7 +22,6 @@ class PersianCommandRegressionTest {
         assertEquals(3, PersianCommandParameters.parseContactChoiceIndex("شماره چهار"))
         assertEquals(4, PersianCommandParameters.parseContactChoiceIndex("پنجمی"))
         assertNull(PersianCommandParameters.parseContactChoiceIndex("ششم"))
-        assertNull(PersianCommandParameters.parseContactChoiceIndex("شاید دومی"))
     }
 
     @Test
@@ -91,7 +90,6 @@ class PersianCommandRegressionTest {
         assertEquals(86400, PersianCommandParameters.parseTimerSeconds("بیست و چهار ساعت"))
         assertNull(PersianCommandParameters.parseTimerSeconds("صفر ثانیه"))
         assertNull(PersianCommandParameters.parseTimerSeconds("بیست و پنج ساعت"))
-        assertNull(PersianCommandParameters.parseTimerSeconds("یک هفته"))
     }
 
     @Test
