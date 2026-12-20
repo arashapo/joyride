@@ -31,7 +31,7 @@ object DeviceDateTime {
             PersianCommandUnderstanding.isWeekdayQuestion(input) ->
                 "امروز $weekday است.".toPersianDigits()
             PersianCommandUnderstanding.isDayOfMonthQuestion(input) ->
-                "امروز ${persianOrdinalDay(day)} ماه $month است.".toPersianDigits()
+                "امروز ${persianOrdinalDay(day)} $month است.".toPersianDigits()
             else -> currentDateTimeReport(nowMillis)
         }
     }
