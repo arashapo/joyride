@@ -1549,4 +1549,31 @@ class PersianAssistantCoreTest {
         )
     }
 
+
+    @Test fun understandsPositiveDesiredStateAndDoesNotInvertExplicitRefusal() {
+        assertEquals(
+            PersianCommandUnderstanding.Operation.ENABLE,
+            PersianCommandUnderstanding.understand("میخوام وای فای روشن باشه").operation
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Operation.DISABLE,
+            PersianCommandUnderstanding.understand("میخوام وای فای خاموش باشه").operation
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.understand("نمیخوام وای فای روشن باشه").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Operation.ENABLE,
+            PersianCommandUnderstanding.understand("نمیخوام وای فای خاموش باشه").operation
+        )
+    }
+
+    @Test fun recognizesStandaloneMobileDataInColloquialSpeech() {
+        assertEquals(
+            PersianCommandUnderstanding.Target.MOBILE_DATA,
+            PersianCommandUnderstanding.understand("دیتامو روشن کن").target
+        )
+    }
+
 }
