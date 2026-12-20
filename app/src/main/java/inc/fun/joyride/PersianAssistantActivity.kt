@@ -11,9 +11,6 @@ import android.os.Bundle
 import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.Settings
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
@@ -23,13 +20,30 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import java.util.Locale
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.zip.ZipInputStream
+import org.json.JSONObject
+import org.vosk.Model
+import org.vosk.Recognizer
+import org.vosk.android.RecognitionListener
+import org.vosk.android.SpeechService
 
 /**
  * Offline intent router. Speech recognition is supplied by Android's installed
  * recognition service; intent matching and command execution remain on-device.
  */
 class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
-    private var recognizer: SpeechRecognizer? = null
+    private var voskModel: Model? = null
+    private var voskRecognizer: Recognizer? = null
+    private var voskSpeechService: SpeechService? = null
+    @Volatile private var voskLoading = false
+    private var voskListening = false
     private var tts: TextToSpeech? = null
     private lateinit var status: TextView
     private lateinit var transcript: TextView
@@ -41,7 +55,6 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var preferenceMemoryButton: Button
     private lateinit var conversationModeButton: Button
     private var continuousConversationEnabled = false
-    private var usingOnDeviceRecognizer = false
     private var ttsReadyForPersian = false
     private var activityVisible = false
     private var plannedSteps: List<String> = emptyList()
@@ -143,7 +156,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 speakScreenText(screenText)
             }
         }
-        if (continuousConversationEnabled && recognizer != null) {
+        if (continuousConversationEnabled && voskModel != null && !voskListening) {
             window.decorView.post { if (continuousConversationEnabled) startListening() }
         }
         if (isBubbleEnabled()) startFloatingBubbleService()
@@ -204,7 +217,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     status.text = "گفتگوی پیوسته فعال است؛ برای توقف، همین دکمه را بزنید."
                     startListening()
                 } else {
-                    recognizer?.cancel()
+                    stopVoskListening()
                     status.text = "گفتگوی پیوسته متوقف شد."
                 }
             }
@@ -398,93 +411,110 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    /**
+     * Loads a dedicated Persian acoustic model. This does not use Android's
+     * installed speech packs or the phone's speech recognition provider.
+     */
     private fun prepareRecognizer() {
-        val onDeviceAvailable = android.os.Build.VERSION.SDK_INT >= 31 &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            status.text = "هیچ سرویس تشخیص گفتاری در گوشی فعال نیست؛ سرویس گفتار فارسی را در تنظیمات اندروید فعال کنید."
-            recognizer = null
-            return
-        }
-        usingOnDeviceRecognizer = onDeviceAvailable
-        recognizer?.destroy()
-        recognizer = if (onDeviceAvailable) {
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-        } else {
-            // Compatibility fallback: use the phone's configured speech service.
-            // Offline preference is not forced when no on-device engine exists.
-            SpeechRecognizer.createSpeechRecognizer(this)
-        }
-        status.text = if (usingOnDeviceRecognizer) {
-            "موتور گفتار آفلاین آماده است."
-        } else {
-            "موتور آفلاین در دسترس نیست؛ از سرویس گفتار پیش‌فرض گوشی استفاده می‌شود."
-        }
-        recognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {
-                if (isFinishing || isDestroyed || !activityVisible) return
-                status.text = "گوش می‌دهم…"
-            }
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {
-                if (isFinishing || isDestroyed || !activityVisible) return
-                status.text = "در حال بررسی فرمان…"
-            }
-            override fun onError(error: Int) {
-                if (isFinishing || isDestroyed || !activityVisible) return
-                status.text = when (error) {
-                    SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
-                        "بسته زبان فارسی برای تشخیص گفتار آفلاین نصب نیست؛ زبان فارسی آفلاین موتور گفتار گوشی را نصب کنید."
-                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
-                        "موتور تشخیص گفتار آفلاین این گوشی از زبان فارسی پشتیبانی نمی‌کند."
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
-                        "دسترسی میکروفون داده نشده است؛ مجوز میکروفون را از تنظیمات برنامه فعال کنید."
-                    SpeechRecognizer.ERROR_NO_MATCH ->
-                        "گفتار واضح تشخیص داده نشد؛ دوباره و کوتاه‌تر بگویید."
-                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                        "صدایی دریافت نشد؛ دوباره فرمان بدهید."
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
-                        "موتور گفتار مشغول است؛ لحظه‌ای دیگر تلاش کنید."
-                    else -> "تشخیص گفتار آفلاین خطا داد (کد $error)."
-                }
-                if (pendingAutoListen) pendingAutoListen = false
-                val recoverable = error == SpeechRecognizer.ERROR_NO_MATCH ||
-                    error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
-                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
-                if (recoverable && continuousConversationEnabled && activityVisible) {
-                    window.decorView.postDelayed({
-                        if (continuousConversationEnabled && activityVisible) startListening()
-                    }, 700)
-                }
-            }
-            override fun onResults(results: Bundle?) {
-                if (isFinishing || isDestroyed || !activityVisible) return
-                val hypotheses = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                val phrase = PersianTranscriptSelector.select(hypotheses)
-                if (phrase == null) {
-                    status.text = "برداشت‌های گفتار متفاوت‌اند؛ مدل فارسی در حال بررسی آن‌هاست…"
-                    val recentContext = conversationMemory.recent().takeLast(6).joinToString("\\n") { (role, message) ->
-                        (if (role == "user") "کاربر: " else "دستیار: ") + message
+        if (voskModel != null || voskLoading) return
+        voskLoading = true
+        status.text = "در حال دریافت و آماده‌سازی موتور تشخیص گفتار فارسی آفلاین (بار اول حدود ۵۳ مگابایت)…"
+        Thread {
+            try {
+                val modelDirectory = ensurePersianVoskModel()
+                val loadedModel = Model(modelDirectory.absolutePath)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) {
+                        loadedModel.close()
+                        voskLoading = false
+                        return@runOnUiThread
                     }
-                    localModel.resolveTranscriptAlternatives(hypotheses, recentContext) { resolved ->
-                        if (isFinishing || isDestroyed) return@resolveTranscriptAlternatives
-                        if (resolved.isNullOrBlank()) {
-                            say("از گزینه‌های شنیده‌شده منظور روشن نشد؛ لطفاً جمله را دوباره و واضح‌تر بگویید.")
-                        } else {
-                            transcript.text = "متن انتخاب‌شده: $resolved"
-                            execute(resolved)
+                    voskModel = loadedModel
+                    voskLoading = false
+                    status.text = "موتور مستقل تشخیص گفتار فارسی آماده است؛ بدون نیاز به زبان گفتاری گوشی."
+                    if (pendingAutoListen || continuousConversationEnabled) startListening()
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    voskLoading = false
+                    status.text = "آماده‌سازی موتور فارسی ناموفق بود: ${error.message ?: "خطای ناشناخته"}"
+                    pendingAutoListen = false
+                }
+            }
+        }.start()
+    }
+
+    private fun ensurePersianVoskModel(): File {
+        val modelDirectory = File(filesDir, "vosk-model-fa")
+        val requiredModelFile = File(modelDirectory, "am/final.mdl")
+        if (requiredModelFile.isFile && File(modelDirectory, "conf/model.conf").isFile) {
+            return modelDirectory
+        }
+
+        modelDirectory.deleteRecursively()
+        if (!modelDirectory.mkdirs() && !modelDirectory.isDirectory) {
+            throw IOException("ساخت پوشه مدل ممکن نشد")
+        }
+
+        val archive = File(cacheDir, "vosk-model-small-fa-0.42.zip")
+        val connection = (URL(PERSIAN_VOSK_MODEL_URL).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 30_000
+            readTimeout = 120_000
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+        }
+        try {
+            connection.connect()
+            if (connection.responseCode !in 200..299) {
+                throw IOException("دریافت مدل با کد HTTP ${connection.responseCode} شکست خورد")
+            }
+            connection.inputStream.use { input ->
+                FileOutputStream(archive).use { output -> input.copyTo(output) }
+            }
+        } finally {
+            connection.disconnect()
+        }
+
+        var extractedBytes = 0L
+        ZipInputStream(BufferedInputStream(FileInputStream(archive))).use { zip ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val relativePath = entry.name.split('/').drop(1).joinToString("/")
+                if (relativePath.isBlank()) {
+                    zip.closeEntry()
+                    continue
+                }
+                val outputFile = File(modelDirectory, relativePath)
+                val rootPath = modelDirectory.canonicalPath + File.separator
+                if (!outputFile.canonicalPath.startsWith(rootPath)) {
+                    throw IOException("مسیر نامعتبر داخل بسته مدل")
+                }
+                if (entry.isDirectory) {
+                    outputFile.mkdirs()
+                } else {
+                    outputFile.parentFile?.mkdirs()
+                    FileOutputStream(outputFile).use { output ->
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            extractedBytes += count
+                            if (extractedBytes > 160L * 1024L * 1024L) {
+                                throw IOException("حجم بازشده مدل بیش از حد مجاز است")
+                            }
+                            output.write(buffer, 0, count)
                         }
                     }
-                    return
                 }
-                transcript.text = "فرمان: $phrase"
-                execute(phrase)
+                zip.closeEntry()
             }
-            override fun onPartialResults(partialResults: Bundle?) {}
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
+        }
+        archive.delete()
+        if (!requiredModelFile.isFile || !File(modelDirectory, "conf/model.conf").isFile) {
+            modelDirectory.deleteRecursively()
+            throw IOException("فایل‌های مدل فارسی کامل دریافت نشدند")
+        }
+        return modelDirectory
     }
 
     private fun startListening() {
@@ -493,17 +523,86 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
             return
         }
-        if (recognizer == null) prepareRecognizer()
-        if (recognizer == null) { say("تشخیص گفتار آفلاین روی گوشی آماده نیست."); return }
-        pendingAutoListen = false
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, usingOnDeviceRecognizer)
+        val model = voskModel
+        if (model == null) {
+            pendingAutoListen = true
+            prepareRecognizer()
+            return
         }
-        runCatching { recognizer?.startListening(intent) }
-            .onFailure { status.text = "شروع تشخیص گفتار ممکن نشد." }
+        if (voskListening) return
+
+        try {
+            val activeRecognizer = Recognizer(model, 16_000.0f)
+            val service = SpeechService(activeRecognizer, 16_000.0f)
+            voskRecognizer = activeRecognizer
+            voskSpeechService = service
+            voskListening = true
+            pendingAutoListen = false
+            status.text = "گوش می‌دهم… تشخیص گفتار فارسی کاملاً روی خود برنامه انجام می‌شود."
+            service.startListening(object : RecognitionListener {
+                override fun onPartialResult(hypothesis: String) {
+                    val partial = parseVoskText(hypothesis, "partial")
+                    if (partial.isNotBlank() && activityVisible) {
+                        transcript.text = "در حال شنیدن: $partial"
+                    }
+                }
+
+                override fun onResult(hypothesis: String) {
+                    val phrase = parseVoskText(hypothesis, "text")
+                    if (phrase.isBlank() || isFinishing || isDestroyed) return
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        transcript.text = "فرمان: $phrase"
+                        stopVoskListening()
+                        execute(phrase)
+                    }
+                }
+
+                override fun onFinalResult(hypothesis: String) {
+                    // A final result is emitted when listening is explicitly stopped.
+                    // onResult already handles completed utterances after silence.
+                }
+
+                override fun onError(exception: Exception) {
+                    runOnUiThread {
+                        stopVoskListening()
+                        if (!isFinishing && !isDestroyed) {
+                            status.text = "خطای میکروفون یا موتور فارسی: ${exception.message ?: "نامشخص"}"
+                        }
+                    }
+                }
+
+                override fun onTimeout() {
+                    runOnUiThread {
+                        stopVoskListening()
+                        if (continuousConversationEnabled && activityVisible) {
+                            window.decorView.post { startListening() }
+                        } else if (!isFinishing && !isDestroyed) {
+                            status.text = "زمان شنیدن تمام شد؛ برای فرمان بعدی میکروفون را بزنید."
+                        }
+                    }
+                }
+            })
+        } catch (error: Exception) {
+            stopVoskListening()
+            status.text = "شروع میکروفون فارسی ممکن نشد: ${error.message ?: "خطای ناشناخته"}"
+        }
+    }
+
+    private fun parseVoskText(json: String, key: String): String =
+        runCatching { JSONObject(json).optString(key).trim() }.getOrDefault("")
+
+    private fun stopVoskListening() {
+        val service = voskSpeechService
+        voskSpeechService = null
+        voskListening = false
+        if (service != null) {
+            runCatching { service.stop() }
+            runCatching { service.shutdown() }
+        }
+        val activeRecognizer = voskRecognizer
+        voskRecognizer = null
+        runCatching { activeRecognizer?.close() }
     }
 
     private fun recentCommandTarget(): PersianCommandUnderstanding.Target? {
@@ -1541,7 +1640,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onPause() {
         activityVisible = false
         AssistantAccessibilityService.onScreenText = null
-        recognizer?.cancel()
+        stopVoskListening()
         super.onPause()
     }
 
@@ -1573,13 +1672,18 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         continuousConversationEnabled = false
-        recognizer?.cancel()
-        recognizer?.destroy()
-        recognizer = null
+        stopVoskListening()
+        runCatching { voskModel?.close() }
+        voskModel = null
         localModel.close()
         tts?.stop()
         tts?.shutdown()
         tts = null
         super.onDestroy()
     }
+
+    companion object {
+        private const val PERSIAN_VOSK_MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-fa-0.42.zip"
+    }
+
 }
