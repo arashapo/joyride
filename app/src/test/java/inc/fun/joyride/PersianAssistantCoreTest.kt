@@ -1008,4 +1008,20 @@ class PersianAssistantCoreTest {
         assertEquals(null, AssistantCommandPlanner.createPlan((steps + "باز کن دوربین").joinToString(" و بعد ")))
     }
 
+    @Test fun canonicalizesMoreAttachedPersianObjectSuffixes() {
+        val cases = listOf(
+            "تقویمو باز کن" to "تقویم را باز کن",
+            "پیامکو باز کن" to "پیامک را باز کن",
+            "باتریمو نشون بده" to "باتری را نشون بده",
+            "موزیکو پخش کن" to "موزیک را پخش کن",
+            "آلارمو تنظیم کن" to "آلارم را تنظیم کن",
+            "تایمرو باز کن" to "تایمر را باز کن",
+            "گالریو باز کن" to "گالری را باز کن",
+            "مرورگرو باز کن" to "مرورگر را باز کن"
+        )
+        cases.forEach { (raw, expected) ->
+            assertTrue(raw, PersianIntentEngine.canonicalize(raw).contains(expected))
+        }
+    }
+
 }
