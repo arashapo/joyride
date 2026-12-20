@@ -47,8 +47,14 @@ class AssistantBubbleService : Service() {
 
     private fun createOpenAssistantPendingIntent(): PendingIntent {
         val openIntent = Intent(this, PersianAssistantActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION
+            )
             putExtra("AUTO_LISTEN", true)
+            putExtra("BUBBLE_CAPTURE_MODE", true)
         }
         return PendingIntent.getActivity(
             this, 1, openIntent,
@@ -143,8 +149,14 @@ class AssistantBubbleService : Service() {
             pending.send()
         } catch (_: PendingIntent.CanceledException) {
             val launch = Intent(this, PersianAssistantActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_NO_ANIMATION
+                )
                 .putExtra("AUTO_LISTEN", true)
+                .putExtra("BUBBLE_CAPTURE_MODE", true)
             runCatching { startActivity(launch) }
         }
     }
