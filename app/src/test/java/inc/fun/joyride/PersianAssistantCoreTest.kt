@@ -1348,4 +1348,45 @@ class PersianAssistantCoreTest {
         assertEquals("سی‌ویکم", DeviceDateTime.persianOrdinalDay(31))
     }
 
+    @Test fun recognizesManyNaturalPersianCurrentDateAndTimeQuestionForms() {
+        listOf(
+            "امروز تاریخ چنده؟",
+            "تاریخ امروز چیه",
+            "الان تاریخ چنده",
+            "الان چه روزیه؟",
+            "امروز چندم ماهیم؟",
+            "روز ماه چنده؟",
+            "امروز چه ماهی هستیم؟",
+            "الان تو چه ماهی هستیم",
+            "سال چنده؟",
+            "امسال چندیم؟",
+            "الان چه سالیه؟",
+            "تاریخ شمسی امروز رو بگو",
+            "تاریخ میلادی امروز چیه",
+            "امروز به میلادی چندمه؟",
+            "بهم بگو امروز چندمه",
+            "لطفا تاریخ امروز رو اعلام کن",
+            "ساعت الان چنده؟",
+            "الان چه ساعتیه؟",
+            "وقت چنده؟",
+            "امروز چه روزی از هفته است؟"
+        ).forEach { phrase ->
+            assertTrue("Should recognize: $phrase", PersianCommandUnderstanding.isDateTimeQuestion(phrase))
+        }
+    }
+
+    @Test fun rejectsDateRelatedCommandsAndHistoricalQuestions() {
+        listOf(
+            "تنظیمات تاریخ را باز کن",
+            "تاریخ گوشی را تغییر بده",
+            "برای فردا ساعت هفت زنگ بگذار",
+            "تاریخ تولد علی چیست؟",
+            "علی چه سالی متولد شده؟",
+            "یادآور برای فردا تنظیم کن"
+        ).forEach { phrase ->
+            assertFalse("Should not recognize: $phrase", PersianCommandUnderstanding.isDateTimeQuestion(phrase))
+        }
+    }
+
+
 }
