@@ -157,11 +157,11 @@ object PersianCommandParameters {
     fun extract(input: String): Extracted {
         val text = PersianIntentEngine.canonicalize(input)
         val raw = PersianTextNormalizer.normalize(input)
-        val app = Regex("""(?:برنامه|اپلیکیشن)\\s+(.+?)(?=\\s+(?:را\\s+)?(?:باز|اجرا|ببند|بنداز)|$)""")
+        val app = Regex("""(?:برنامه|اپلیکیشن)\s+(.+?)(?=\s+(?:را\s+)?(?:باز|اجرا|ببند|بنداز)|$)""")
             .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }
-        val destination = Regex("""(?:به\\s+(?:سمت|مقصد)\\s+|مقصد\\s+)([^،؛,.]+)""")
+        val destination = Regex("""(?:به\s+(?:سمت|مقصد)\s+|مقصد\s+)([^،؛,.]+)""")
             .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }
-        val recipient = Regex("""(?:برای\\s+|به\\s+)([\\p{L}‌]+(?:\\s+[\\p{L}‌]+){0,2})(?=\\s+(?:پیام|پیامک|زنگ|تماس|متن)|$)""")
+        val recipient = Regex("""(?:برای\s+|به\s+)([\p{L}‌]+(?:\s+[\p{L}‌]+){0,2})(?=\s+(?:پیام|پیامک|زنگ|تماس|متن)|$)""")
             .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() && destination == null }
         val number = PersianIntentEngine.extractPhoneNumber(raw)
         val percent = parseVolumePercent(text)
@@ -172,9 +172,9 @@ object PersianCommandParameters {
         val timer = if (listOf("تایمر", "زمان سنج", "شمارش معکوس").any {
                 PersianIntentEngine.containsPhrase(text, it)
             }) parseTimerSeconds(text) else null
-        val numeric = Regex("""(?<![\\p{L}\\d])\\d{1,6}(?![\\p{L}\\d])""")
+        val numeric = Regex("""(?<![\p{L}\d])\d{1,6}(?![\p{L}\d])""")
             .find(text)?.value?.toIntOrNull()
-        val condition = Regex("""(?:اگر|چنانچه|در صورتی که|به شرطی که)\\s+(.+?)(?=،|;|؛|\\s+آن وقت\\s+|\\s+اون وقت\\s+|$)""")
+        val condition = Regex("""(?:اگر|چنانچه|در صورتی که|به شرطی که)\s+(.+?)(?=،|;|؛|\s+آن وقت\s+|\s+اون وقت\s+|$)""")
             .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }
         val ordered = AssistantCommandPlanner.createPlan(input).orEmpty()
         return Extracted(app, recipient, number, numeric, percent, resolvedAlarm, timer, destination, condition, ordered)
