@@ -527,7 +527,7 @@ class PersianAssistantCoreTest {
         assertEquals(7 to 30, PersianCommandParameters.parseAlarmTime("ساعت ۷:۳۰ صبح آلارم بذار"))
         assertEquals(23 to 0, PersianCommandParameters.parseAlarmTime("برای ساعت بیست و سه آلارم بذار"))
         assertEquals(21 to 15, PersianCommandParameters.parseAlarmTime("ساعت بیست و یک:۱۵"))
-        assertEquals(235 to 0, PersianCommandParameters.parseAlarmTime("ساعت دویست و سی و پنج"))
+        assertEquals(null, PersianCommandParameters.parseAlarmTime("ساعت دویست و سی و پنج"))
         assertEquals(null, PersianCommandParameters.parseAlarmTime("آلارم ساعت ۲۵:۷۰"))
         assertEquals(null, PersianCommandParameters.parseAlarmTime("آلارم بذار"))
     }
