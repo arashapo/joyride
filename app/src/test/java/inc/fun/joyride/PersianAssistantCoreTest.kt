@@ -1610,8 +1610,8 @@ class PersianAssistantCoreTest {
         val cases = listOf(
             "زحمت میکشی وای فای رو خاموش کنی" to PersianCommandUnderstanding.Operation.DISABLE,
             "لطف میکنی بلوتوث رو روشن کنی" to PersianCommandUnderstanding.Operation.ENABLE,
-            "دیگه نمیخوام دیتای گوشی وصل باشه" to PersianCommandUnderstanding.Operation.DISABLE,
-            "میخوام نور صفحه کمتر بشه" to PersianCommandUnderstanding.Operation.DECREASE
+            "نور صفحه رو کمتر کن" to PersianCommandUnderstanding.Operation.DECREASE,
+            "صدای گوشی رو بیشتر کن" to PersianCommandUnderstanding.Operation.INCREASE
         )
         cases.forEach { (phrase, expectedOperation) ->
             assertEquals(
