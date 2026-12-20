@@ -346,6 +346,21 @@ object PersianCommandUnderstanding {
         return Regex("""^(?:نه[, ]*)?(?:منظورم|اصلاح می کنم|اصلاحش می کنم)""").containsMatchIn(text)
     }
 
+    /** Explicit requests to read the currently visible app/page. */
+    fun isReadScreenRequest(raw: String): Boolean {
+        val text = PersianIntentEngine.canonicalize(raw)
+        val pageTerms = listOf(
+            "صفحه فعلی", "صفحه فعلی رو", "صفحه ای که الان توش هستم",
+            "صفحه ای که الان داخلش هستم", "همین صفحه", "این صفحه",
+            "صفحه مرورگر", "صفحه browser", "صفحه چت", "صفحه گفتگو",
+            "متن صفحه", "محتوای صفحه", "صفحه فیلی"
+        )
+        val readTerms = listOf("بخون", "بخوان", "برام بخون", "برای من بخون", "رو بخون", "را بخوان", "متنش رو بخون")
+        return pageTerms.any { PersianIntentEngine.containsPhrase(text, it) } &&
+            (readTerms.any { PersianIntentEngine.containsPhrase(text, it) } ||
+                pageTerms.any { it == text || text == it + " رو" || text == it + " را" })
+    }
+
     fun understand(raw: String, previousTarget: Target? = null, previousAppName: String? = null): Result {
         val normalizedInput = PersianIntentEngine.canonicalize(raw)
         val correctionPrefix = Regex("""^(?:نه[, ]*)?(?:منظورم(?: اینه که| این است که| این بود که)?|اصلاح می کنم که|اصلاحش می کنم که)\s*""")
