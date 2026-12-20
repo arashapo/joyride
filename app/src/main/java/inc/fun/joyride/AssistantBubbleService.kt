@@ -49,6 +49,7 @@ class AssistantBubbleService : Service() {
         val openIntent = Intent(this, PersianAssistantActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra("AUTO_LISTEN", true)
+            putExtra("BUBBLE_MODE", true)
         }
         return PendingIntent.getActivity(
             this, 1, openIntent,
@@ -145,6 +146,7 @@ class AssistantBubbleService : Service() {
             val launch = Intent(this, PersianAssistantActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra("AUTO_LISTEN", true)
+                .putExtra("BUBBLE_MODE", true)
             runCatching { startActivity(launch) }
         }
     }
