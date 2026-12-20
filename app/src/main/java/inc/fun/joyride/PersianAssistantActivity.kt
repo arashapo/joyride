@@ -57,6 +57,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private var continuousConversationEnabled = false
     private var ttsReadyForPersian = false
     private var activityVisible = false
+    private var bubbleCaptureMode = false
     private var plannedSteps: List<String> = emptyList()
     private var plannedStepIndex = 0
     private var lastCommandTarget: PersianCommandUnderstanding.Target? = null
@@ -76,12 +77,15 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        bubbleCaptureMode = intent.getBooleanExtra("BUBBLE_CAPTURE_MODE", false)
+        if (bubbleCaptureMode) applyBubbleCaptureWindow()
         tts = TextToSpeech(this, this)
         conversationMemory = ConversationMemory(this)
         localModel = LocalModelAssistant(this)
         pendingAutoListen = intent.getBooleanExtra("AUTO_LISTEN", false)
         continuousConversationEnabled = pendingAutoListen
         buildUi()
+        applyBubbleCaptureWindow()
         maybeOfferQwenOnFirstLaunch()
         localModel.loadExisting { message ->
             if (!isFinishing && !isDestroyed) status.text = message
@@ -102,6 +106,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        bubbleCaptureMode = intent.getBooleanExtra("BUBBLE_CAPTURE_MODE", false)
+        applyBubbleCaptureWindow()
         if (intent.getBooleanExtra("AUTO_LISTEN", false)) {
             pendingAutoListen = true
             continuousConversationEnabled = true
@@ -109,6 +115,36 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 window.decorView.post { startListening() }
             } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
+        }
+    }
+
+    /**
+     * A bubble tap must capture speech without replacing the app currently on screen.
+     * Keep this Activity resumed (Android requires a foreground UI for microphone access
+     * on newer versions), but make its window a transparent 1x1 surface.
+     */
+    private fun applyBubbleCaptureWindow() {
+        if (!::status.isInitialized && !bubbleCaptureMode) return
+        if (bubbleCaptureMode) {
+            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            val params = window.attributes
+            params.width = 1
+            params.height = 1
+            params.alpha = 0f
+            params.dimAmount = 0f
+            params.gravity = Gravity.TOP or Gravity.START
+            window.attributes = params
+            window.decorView.alpha = 0f
+        } else {
+            val params = window.attributes
+            params.width = android.view.WindowManager.LayoutParams.MATCH_PARENT
+            params.height = android.view.WindowManager.LayoutParams.MATCH_PARENT
+            params.alpha = 1f
+            params.gravity = Gravity.CENTER
+            window.attributes = params
+            window.decorView.alpha = 1f
+            window.setBackgroundDrawableResource(android.R.color.background_dark)
         }
     }
 
