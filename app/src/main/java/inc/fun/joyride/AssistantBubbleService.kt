@@ -111,6 +111,18 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun demoteFromMicrophone() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            runCatching {
+                startForeground(
+                    NOTIFICATION_ID,
+                    lastNotification,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            }
+        }
+    }
+
     private fun bubbleBackground(state: String): GradientDrawable {
         val colors = when (state) {
             STATE_LISTENING -> intArrayOf(Color.rgb(20, 165, 75), Color.rgb(45, 210, 105))
@@ -246,6 +258,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private fun stopListening(message: String = "شنیدن متوقف شد.") {
         listening = false
         runCatching { recognizer?.cancel() }
+        demoteFromMicrophone()
         showStatus(message, STATE_IDLE)
     }
 
@@ -277,6 +290,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         try { speech.startListening(intent) }
         catch (error: Exception) {
             listening = false
+            demoteFromMicrophone()
             showStatus("شروع شنیدن ممکن نشد: ${error.message ?: "خطای نامشخص"}", STATE_IDLE)
         }
     }
@@ -291,6 +305,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 override fun onEndOfSpeech() { listening = false; setBubbleState(STATE_WORKING, "در حال بررسی فرمان…") }
                 override fun onError(error: Int) {
                     listening = false
+                    demoteFromMicrophone()
                     val message = when (error) {
                         SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "بسته زبان فارسی آفلاین نصب نیست."
                         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "تشخیص گفتار آفلاین از فارسی پشتیبانی نمی‌کند."
@@ -304,6 +319,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 }
                 override fun onResults(results: Bundle?) {
                     listening = false
+                    demoteFromMicrophone()
                     val hypotheses = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                     val phrase = PersianTranscriptSelector.select(hypotheses)
                     if (phrase.isNullOrBlank()) {
