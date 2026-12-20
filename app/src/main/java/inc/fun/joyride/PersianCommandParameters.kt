@@ -244,22 +244,22 @@ object PersianCommandParameters {
     fun extractMessageBody(input: String): String? {
         extractQuotedMessageBody(input)?.let { return it.takeIf { body -> body.length <= 500 } }
         val raw = input.trim()
-        val marker = Regex("""(?<![\\p{L}])(?:متن(?:\\s+پیامک)?|پیام(?:ک)?)(?![\\p{L}])""")
+        val marker = Regex("""(?<![\p{L}])(?:متن(?:\s+پیامک)?|پیام(?:ک)?)(?![\p{L}])""")
             .find(raw) ?: return null
         val start = marker.range.last + 1
         val tail = raw.substring(start).trimStart(' ', ':', '،', ',', '؛', ';')
         if (tail.isBlank()) return null
 
-        val recipient = Regex("""(?<![\\p{L}])(?:برای|واسه|به)\\s+[\\p{L}‌]+(?:\\s+[\\p{L}‌]+){0,2}""")
+        val recipient = Regex("""(?<![\p{L}])(?:برای|واسه|به)\s+[\p{L}‌]+(?:\s+[\p{L}‌]+){0,2}""")
             .find(tail)
-        val sendVerb = Regex("""(?<![\\p{L}])(?:ارسال\\s+کن|بفرست(?:ش)?|بفرما(?:یید)?|پیامک\\s+کن)(?![\\p{L}])""")
+        val sendVerb = Regex("""(?<![\p{L}])(?:ارسال\s+کن|بفرست(?:ش)?|بفرما(?:یید)?|پیامک\s+کن)(?![\p{L}])""")
             .find(tail)
         val end = listOfNotNull(recipient?.range?.first, sendVerb?.range?.first)
             .filter { it > 0 }
             .minOrNull() ?: return null
         var body = tail.substring(0, end).trim()
-        body = body.replace(Regex("""(?:\\s+)(?:رو|را)$"""), "").trim()
-        body = body.trim(' ', '،', ',', ';', '؛', ':', '"', '\\'', '«', '»')
+        body = body.replace(Regex("""(?:\s+)(?:رو|را)$"""), "").trim()
+        body = body.trim(' ', '،', ',', ';', '؛', ':', '"', '\'', '«', '»')
         return body.takeIf { it.isNotBlank() && it.length <= 500 }
     }
 
