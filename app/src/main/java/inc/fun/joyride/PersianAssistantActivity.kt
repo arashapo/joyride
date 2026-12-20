@@ -45,6 +45,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private var plannedSteps: List<String> = emptyList()
     private var plannedStepIndex = 0
     private var lastCommandTarget: PersianCommandUnderstanding.Target? = null
+    private var lastAppLaunchName: String? = null
     private lateinit var localModel: LocalModelAssistant
     private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
     private var pendingAutoListen = false
@@ -464,6 +465,14 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun recentAppLaunchName(): String? {
+        lastAppLaunchName?.let { return it }
+        if (!::conversationMemory.isInitialized) return null
+        return conversationMemory.recent().asReversed().firstNotNullOfOrNull { (role, message) ->
+            if (role != "user") null else PersianCommandParameters.extractAppName(message)
+        }
+    }
+
     private fun say(message: String) {
         status.text = message
         if (::conversationMemory.isInitialized) {
@@ -541,7 +550,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
             return
         }
-        val understanding = interpreted ?: PersianCommandUnderstanding.understand(raw, recentCommandTarget())
+        val understanding = interpreted ?: PersianCommandUnderstanding.understand(raw, recentCommandTarget(), recentAppLaunchName())
         if (understanding.kind == PersianCommandUnderstanding.Kind.ACTION &&
             understanding.target != null &&
             PersianCommandUnderstanding.isCompatibleAction(understanding)
@@ -626,9 +635,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             askLocalModel(raw)
             return
         }
-        val command = if (understanding.kind == PersianCommandUnderstanding.Kind.ACTION) {
-            understanding.normalizedCommand
-        } else q
+        val command = if (understanding.kind == PersianCommandUnderstanding.Kind.ACTION ||
+            understanding.kind == PersianCommandUnderstanding.Kind.APP_LAUNCH
+        ) understanding.normalizedCommand else q
         val extracted = PersianCommandParameters.extract(command)
         if (understanding.kind == PersianCommandUnderstanding.Kind.SEARCH) {
             val term = PersianIntentEngine.extractSearchQuery(command).ifBlank { raw }
@@ -867,6 +876,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                     when (val match = InstalledAppMatcher.resolve(name, installedApps)) {
                         is InstalledAppMatcher.Result.Found -> {
+                            lastAppLaunchName = name
                             val appIntent = pm.getLaunchIntentForPackage(match.packageName)
                             if (appIntent != null) launch(appIntent, "برنامه اجرا شد")
                             else say("این برنامه امکان اجرا از فهرست برنامه‌ها را ندارد.")
