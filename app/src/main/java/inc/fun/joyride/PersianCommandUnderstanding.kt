@@ -389,7 +389,7 @@ object PersianCommandUnderstanding {
         val actionMarkers = enablePhrases + disablePhrases + increasePhrases +
             decreasePhrases + setPhrases + openPhrases
         val containsActionVerb = actionMarkers.any { PersianIntentEngine.containsPhrase(text, it) } ||
-            Regex("""(?:^|\\s)وارد\\s+.+\\s+شو(?:$|\\s)""").containsMatchIn(text)
+            Regex("""(?:^|\s)وارد\s+.+\s+شو(?:$|\s)""").containsMatchIn(text)
         // A polite/question-shaped command ("می‌شه وای‌فای رو خاموش کنی؟")
         // remains an action request; only genuine information questions are QUESTION.
         if (PersianIntentEngine.isInformationRequest(text) && !containsActionVerb) {
