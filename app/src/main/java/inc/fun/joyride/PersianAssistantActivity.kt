@@ -252,36 +252,35 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         root.addView(modelButton)
-        val downloadModelButton = Button(this).apply {
-            text = "⬇️ دریافت مدل فارسی آفلاین (حدود ۵۳۳ مگابایت)"
-            setOnClickListener {
-                AlertDialog.Builder(this@PersianAssistantActivity)
-                    .setTitle("دریافت موتور فارسی")
-                    .setMessage(
-                        "فایل مدل فارسی حدود ۵۳۳ مگابایت است و فقط یک بار دریافت می‌شود. " +
-                            "پس از دریافت، فهم و پاسخ‌گویی مدل روی گوشی و بدون ارسال گفتگو به اینترنت انجام می‌شود. " +
-                            "برای دریافت اولیه اتصال اینترنت لازم است."
-                    )
-                    .setNegativeButton("فعلاً نه", null)
-                    .setPositiveButton("شروع دریافت") { _, _ ->
-                        isEnabled = false
-                        status.text = "در حال اتصال به میزبان مدل فارسی…"
-                        localModel.downloadPersianModel(
-                            onProgress = { percent ->
-                                if (!isFinishing && !isDestroyed) {
-                                    status.text = "دریافت مدل فارسی: $percent٪"
-                                }
-                            },
-                            onState = { message ->
-                                if (!isFinishing && !isDestroyed) {
-                                    isEnabled = true
-                                    say(message)
-                                }
+        val downloadModelButton = Button(this)
+        downloadModelButton.text = "⬇️ دریافت مدل فارسی آفلاین (حدود ۵۳۳ مگابایت)"
+        downloadModelButton.setOnClickListener {
+            AlertDialog.Builder(this@PersianAssistantActivity)
+                .setTitle("دریافت موتور فارسی")
+                .setMessage(
+                    "فایل مدل فارسی حدود ۵۳۳ مگابایت است و فقط یک بار دریافت می‌شود. " +
+                        "پس از دریافت، فهم و پاسخ‌گویی مدل روی گوشی و بدون ارسال گفتگو به اینترنت انجام می‌شود. " +
+                        "برای دریافت اولیه اتصال اینترنت لازم است."
+                )
+                .setNegativeButton("فعلاً نه", null)
+                .setPositiveButton("شروع دریافت") { _, _ ->
+                    downloadModelButton.isEnabled = false
+                    status.text = "در حال اتصال به میزبان مدل فارسی…"
+                    localModel.downloadPersianModel(
+                        onProgress = { percent ->
+                            if (!isFinishing && !isDestroyed) {
+                                status.text = "دریافت مدل فارسی: $percent٪"
                             }
-                        )
-                    }
-                    .show()
-            }
+                        },
+                        onState = { message ->
+                            if (!isFinishing && !isDestroyed) {
+                                downloadModelButton.isEnabled = true
+                                say(message)
+                            }
+                        }
+                    )
+                }
+                .show()
         }
         root.addView(downloadModelButton)
         val modelGuide = TextView(this).apply {
