@@ -1351,6 +1351,9 @@ class PersianAssistantCoreTest {
     @Test fun recognizesManyNaturalPersianCurrentDateAndTimeQuestionForms() {
         listOf(
             "امروز تاریخ چنده؟",
+            "چندمه؟",
+            "چه روزیه؟",
+            "تاریخ چیه؟",
             "تاریخ امروز چیه",
             "الان تاریخ چنده",
             "الان چه روزیه؟",
