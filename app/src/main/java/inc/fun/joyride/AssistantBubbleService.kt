@@ -17,8 +17,24 @@ import android.view.WindowManager
 import android.widget.TextView
 
 class AssistantBubbleService : Service() {
+    companion object {
+        const val ACTION_SET_BUBBLE_STATE = "inc.fun.joyride.action.SET_BUBBLE_STATE"
+        const val EXTRA_BUBBLE_STATE = "bubble_state"
+        const val STATE_IDLE = "idle"
+        const val STATE_LISTENING = "listening"
+        const val STATE_WORKING = "working"
+
+        fun setBubbleState(context: android.content.Context, state: String) {
+            val intent = Intent(context, AssistantBubbleService::class.java).apply {
+                action = ACTION_SET_BUBBLE_STATE
+                putExtra(EXTRA_BUBBLE_STATE, state)
+            }
+            runCatching { context.startService(intent) }
+        }
+    }
     private var windowManager: WindowManager? = null
     private var bubble: TextView? = null
+    private var bubbleState: String = STATE_IDLE
     private val channelId = "persian_assistant_bubble"
 
     override fun onCreate() {
@@ -57,6 +73,31 @@ class AssistantBubbleService : Service() {
         )
     }
 
+    private fun createBubbleBackground(state: String): GradientDrawable {
+        val colors = when (state) {
+            STATE_LISTENING -> intArrayOf(Color.rgb(20, 165, 75), Color.rgb(45, 210, 105))
+            STATE_WORKING -> intArrayOf(Color.rgb(220, 125, 20), Color.rgb(255, 180, 45))
+            else -> intArrayOf(Color.rgb(35, 105, 220), Color.rgb(80, 145, 245))
+        }
+        return GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
+            shape = GradientDrawable.OVAL
+            setStroke((1.5f * resources.displayMetrics.density).toInt(), 0x99FFFFFF.toInt())
+        }
+    }
+
+    private fun updateBubbleState(state: String) {
+        bubbleState = when (state) {
+            STATE_LISTENING, STATE_WORKING -> state
+            else -> STATE_IDLE
+        }
+        bubble?.background = createBubbleBackground(bubbleState)
+        bubble?.contentDescription = when (bubbleState) {
+            STATE_LISTENING -> "دستیار در حال گوش دادن"
+            STATE_WORKING -> "دستیار در حال انجام فرمان"
+            else -> "دستیار آماده"
+        }
+    }
+
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel(
@@ -75,13 +116,7 @@ class AssistantBubbleService : Service() {
             textSize = 27f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(35, 105, 220), Color.rgb(125, 70, 220), Color.rgb(25, 190, 200))
-            ).apply {
-                shape = GradientDrawable.OVAL
-                setStroke((1.5f * resources.displayMetrics.density).toInt(), 0x99FFFFFF.toInt())
-            }
+            background = createBubbleBackground(bubbleState)
             elevation = 12f * resources.displayMetrics.density
             setOnClickListener { openAssistant(pending) }
             contentDescription = "شروع دستیار صوتی"
@@ -152,6 +187,10 @@ class AssistantBubbleService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_SET_BUBBLE_STATE) {
+            updateBubbleState(intent.getStringExtra(EXTRA_BUBBLE_STATE) ?: STATE_IDLE)
+            return START_STICKY
+        }
         val enabled = getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE)
             .getBoolean("enabled", true)
         if (!enabled) {
