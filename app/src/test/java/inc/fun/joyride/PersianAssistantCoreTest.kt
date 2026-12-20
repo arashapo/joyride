@@ -995,4 +995,17 @@ class PersianAssistantCoreTest {
         assertEquals(1000, count)
     }
 
+    @Test fun plansTwentyExplicitlySequencedPersianActions() {
+        val steps = listOf(
+            "باز کن دوربین", "باز کن تقویم", "باز کن نقشه", "باز کن تنظیمات",
+            "باز کن مخاطبین", "باز کن فایل های من", "باز کن ساعت", "باز کن ماشین حساب",
+            "باز کن پیامک", "باز کن تلفن", "باز کن موسیقی", "باز کن مرورگر",
+            "باز کن گالری", "باز کن دوربین", "باز کن تقویم", "باز کن نقشه",
+            "باز کن تنظیمات", "باز کن مخاطبین", "باز کن فایل های من", "باز کن ساعت"
+        )
+        val phrase = steps.joinToString(" و بعد ") 
+        assertEquals(20, AssistantCommandPlanner.createPlan(phrase)?.size)
+        assertEquals(null, AssistantCommandPlanner.createPlan((steps + "باز کن دوربین").joinToString(" و بعد ")))
+    }
+
 }
