@@ -162,12 +162,53 @@ object PersianCommandParameters {
         return numberValue(match.groupValues[1])?.takeIf { it <= Int.MAX_VALUE }?.toInt()
     }
 
+    /** Extracts an app label from explicit launch wording, not arbitrary nouns. */
+    fun extractAppName(input: String): String? {
+        var text = PersianIntentEngine.canonicalize(input)
+        if (!PersianIntentEngine.isAppLaunchRequest(text)) return null
+        if (listOf("همون", "همان", "اونو", "همونو", "قبلی", "اون یکی").any {
+                PersianIntentEngine.containsPhrase(text, it)
+            }) return null
+        val prefixes = listOf(
+            "لطفاً ", "لطفا ", "می شود ", "می خواهم ", "می توانی ",
+            "میتوانی ", "خواهشمندم ", "برام ", "برای من "
+        )
+        var changed = true
+        while (changed) {
+            changed = false
+            prefixes.firstOrNull { text.startsWith(it) }?.let {
+                text = text.removePrefix(it).trimStart()
+                changed = true
+            }
+        }
+        listOf("برنامه ", "اپلیکیشن ", "اپ ").firstOrNull { text.startsWith(it) }?.let {
+            text = text.removePrefix(it)
+        }
+        if (text.startsWith("برو توی ")) text = text.removePrefix("برو توی ")
+        else if (text.startsWith("برو تو ")) text = text.removePrefix("برو تو ")
+        else if (text.startsWith("برو داخل ")) text = text.removePrefix("برو داخل ")
+        else if (text.startsWith("وارد ") && text.endsWith(" شو")) {
+            text = text.removePrefix("وارد ").removeSuffix(" شو")
+        }
+        val suffixes = listOf(
+            " را برای من باز کن", " را برام باز کن", " را باز کن", " را بازش کن",
+            " را باز کنی", " را باز کنید", " را باز نمایید", " را اجرا کن",
+            " را اجرا کنید", " را اجرا کنم", " را بیار بالا", " را بیاور بالا",
+            " را نمایش بده", " را نشون بده", " باز کن", " باز کنی", " باز کنید",
+            " اجرا کن", " اجرا کنید", " بیار بالا", " بیاور بالا", " نشون بده",
+            " نمایش بده", " لطفا", " لطفاً"
+        )
+        suffixes.firstOrNull { text.endsWith(it) }?.let { text = text.removeSuffix(it) }
+        text = text.replace(Regex("""\s+(?:لطفا|لطفاً)$"""), "")
+            .removeSuffix(" را").removeSuffix(" رو").trim()
+        return text.takeIf { it.isNotBlank() && it.length <= 80 }
+    }
+
     /** Extracts explicit entities and leaves ambiguous phrases unset. */
     fun extract(input: String): Extracted {
         val text = PersianIntentEngine.canonicalize(input)
         val raw = PersianTextNormalizer.normalize(input)
-        val app = Regex("""(?:برنامه|اپلیکیشن)\s+(.+?)(?=\s+(?:را\s+)?(?:باز|اجرا|ببند|بنداز)|$)""")
-            .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }
+        val app = extractAppName(text)
         val routeRequest = listOf("نقشه", "مسیریاب", "مسیر", "مسیریابی", "مقصد").any {
             PersianIntentEngine.containsPhrase(text, it)
         }
