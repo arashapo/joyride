@@ -941,7 +941,7 @@ class PersianAssistantCoreTest {
         assertEquals(PersianCommandUnderstanding.Target.WIFI, followUp.target)
         assertEquals(PersianCommandUnderstanding.Operation.DISABLE, followUp.operation)
 
-        val unsupported = PersianCommandUnderstanding.understand("همونو زیاد کن", wifi.target)
+        val unsupported = PersianCommandUnderstanding.understand("همون را زیاد کن", wifi.target)
         assertEquals(PersianCommandUnderstanding.Kind.AMBIGUOUS, unsupported.kind)
 
         val noContext = PersianCommandUnderstanding.understand("همون رو خاموش کن")
