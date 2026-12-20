@@ -24,7 +24,7 @@ The app has no account system and does not contain ChatGPT/OpenAI sign-in code, 
 
 The language model is not bundled in the APK. The primary Persian model is Qwen3.5-0.8B Persian Agent, full-parameter fine-tuned on about 38,000 examples for Persian conversation and instruction following. Its Q4_K_M GGUF file is about 533 MB and is loaded locally through the CPU-only llama.cpp Android runtime; the app import limit is 600 MB. The model weights are separate from the APK. A legacy LiteRT-LM .litertlm import path remains available, but the Persian GGUF model takes priority when installed. The model is Apache-2.0 according to its model card; model quality, latency and memory use have not yet been validated on the target Samsung A73.
 
-The app itself does not request Android's Internet permission. An explicit web-search command opens the user's external browser with a search URL; the browser handles network access. Speech recognition, phrase matching and speech output stay on-device. No paid API or subscription is required.
+The app requests Android's Internet permission only for a user-confirmed first-time download of the public Persian model (about 533 MB). Downloading is never automatic. After the model is installed, language-model inference and conversation remain on-device; the app does not upload transcripts, prompts, contacts or conversation history. An explicit web-search command opens the user's external browser with a search URL. Speech recognition and speech output remain on-device. No paid API or subscription is required.
 
 ## Android limitations
 
@@ -45,12 +45,12 @@ MIT License. Original Joyride project by fun.inc; this branch contains the stand
 
 ## Persian-first on-device language model
 
-The primary model target is **Qwen3.5-0.8B Persian Agent** (Apache-2.0), a Persian-first model fine-tuned across about 38,000 examples. The smallest published GGUF quantization is **Q4_K_M, about 533 MB**, with a stated minimum RAM estimate of about 1 GB. The project imports this model separately from the APK and runs it locally through the CPU/NEON llama.cpp Android runtime. The app's import ceiling is 600,000,000 bytes. The model is not bundled or downloaded automatically.
+The primary model target is **Qwen3.5-0.8B Persian Agent** (Apache-2.0), a Persian-first model fine-tuned across about 38,000 examples. The smallest published GGUF quantization is **Q4_K_M, about 533 MB**, with a stated minimum RAM estimate of about 1 GB. The project imports this model separately from the APK and runs it locally through the CPU/NEON llama.cpp Android runtime. The app's import ceiling is 600,000,000 bytes. The model is not bundled in the APK. It can be imported from a local file or downloaded once after the user explicitly confirms the 533 MB download.
 
 Model page: https://huggingface.co/MohammadBeigi/Qwen3.5-0.8B-Persian-Agent
 GGUF files: https://huggingface.co/MohammadBeigi/Qwen3.5-0.8B-Persian-Agent-GGUF
 
-The GGUF runtime is a separate Android library (dev.ffmpegkit-maintained:llama-android). It uses the CPU path only; no paid API, cloud inference, subscription, GPU entitlement or network access is required during inference. The model itself is separate from the app package. Importing a .gguf file selects the Persian-first runtime; legacy .litertlm files remain supported as a compatibility path.
+The GGUF runtime is a separate MIT-licensed Android library (dev.ffmpegkit-maintained:llama-android). It uses the CPU path only; no paid API, cloud inference, subscription, GPU entitlement or network access is required during inference. The model itself is separate from the app package. Importing a .gguf file selects the Persian-first runtime; legacy .litertlm files remain supported as a compatibility path.
 
 The model card reports full-parameter fine-tuning and a lower Persian held-out perplexity than its base model. These are publisher-reported measurements, not independent validation by this project. The exact model has not yet been benchmarked on the Samsung A73, so response speed, thermal behavior, and peak RAM remain unverified.
 
