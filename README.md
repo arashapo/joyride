@@ -22,7 +22,7 @@ A Persian-first, local Android voice assistant.
 
 The app has no account system and does not contain ChatGPT/OpenAI sign-in code, login screens, authentication services, browser authentication, or account credentials. Launching the app opens the Persian assistant directly. No account login is required.
 
-The optional model is not bundled. A compatible model file must be supplied by the user; model loading and Persian quality have not been validated against a specific model/device combination. Model replacement retains the previous file until the replacement initializes successfully from its final app-private path; interrupted imports are recovered on the next launch. The compact first candidate is Gemma 3 270M IT in LiteRT-LM format (instruction-tuned, multilingual, CPU path). The app's Persian-first prompts use it only as a constrained semantic fallback; it is not a Persian-only model and its quality for colloquial Persian must be measured on the target phone. The official model page is https://huggingface.co/litert-community/gemma-3-270m-it. Access to that model is gated by the publisher's terms and may require a Hugging Face account/acceptance; this is external to the app. The app itself has no sign-in. Only import a .litertlm file no larger than 500 MB.
+The language model is not bundled in the APK. The primary Persian model is Qwen3.5-0.8B Persian Agent, full-parameter fine-tuned on about 38,000 examples for Persian conversation and instruction following. Its Q4_K_M GGUF file is about 533 MB and is loaded locally through the CPU-only llama.cpp Android runtime; the app import limit is 600 MB. The model weights are separate from the APK. A legacy LiteRT-LM .litertlm import path remains available, but the Persian GGUF model takes priority when installed. The model is Apache-2.0 according to its model card; model quality, latency and memory use have not yet been validated on the target Samsung A73.
 
 The app itself does not request Android's Internet permission. An explicit web-search command opens the user's external browser with a search URL; the browser handles network access. Speech recognition, phrase matching and speech output stay on-device. No paid API or subscription is required.
 
@@ -43,12 +43,16 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 MIT License. Original Joyride project by fun.inc; this branch contains the standalone Persian assistant.
 
 
-## Optional on-device language model
+## Persian-first on-device language model
 
-A compatible `.litertlm` language model can be imported from the assistant screen with **انتخاب مدل هوش مصنوعی آفلاین**. The model is copied to app-private storage and loaded locally with LiteRT-LM on the CPU. It is not bundled in the APK and is not downloaded automatically. After the first import, the app attempts to load the saved model on later launches. Imports are limited to 500 MB; choose a genuinely compact, quantized model compatible with LiteRT-LM. The first compact candidate is **Gemma 3 270M IT** from the official LiteRT Community page linked above. It is instruction-tuned and multilingual, not Persian-only; the app instructs it to prioritize Persian and uses it as a constrained semantic classifier. The exact `.litertlm` artifact size and performance must be checked before import. The model page is gated and may require accepting Gemma terms and a Hugging Face account. This is an external model-download requirement, not an account inside the app. The model remains a separate optional file, so it does not increase the APK download size. The project does not bundle multi-gigabyte weights. No API key, subscription, or cloud inference is used.
+The primary model target is **Qwen3.5-0.8B Persian Agent** (Apache-2.0), a Persian-first model fine-tuned across about 38,000 examples. The smallest published GGUF quantization is **Q4_K_M, about 533 MB**, with a stated minimum RAM estimate of about 1 GB. The project imports this model separately from the APK and runs it locally through the CPU/NEON llama.cpp Android runtime. The app's import ceiling is 600,000,000 bytes. The model is not bundled or downloaded automatically.
 
-The local language model answers general questions and uses recent local conversation context. Android actions still use a conservative on-device command allowlist; model-generated text is never executed as a device command. A compatible model file is a separate user-provided requirement.
+Model page: https://huggingface.co/MohammadBeigi/Qwen3.5-0.8B-Persian-Agent
+GGUF files: https://huggingface.co/MohammadBeigi/Qwen3.5-0.8B-Persian-Agent-GGUF
 
+The GGUF runtime is a separate Android library (dev.ffmpegkit-maintained:llama-android). It uses the CPU path only; no paid API, cloud inference, subscription, GPU entitlement or network access is required during inference. The model itself is separate from the app package. Importing a .gguf file selects the Persian-first runtime; legacy .litertlm files remain supported as a compatibility path.
+
+The model card reports full-parameter fine-tuning and a lower Persian held-out perplexity than its base model. These are publisher-reported measurements, not independent validation by this project. The exact model has not yet been benchmarked on the Samsung A73, so response speed, thermal behavior, and peak RAM remain unverified.
 
 ## Conversation memory controls
 
@@ -59,7 +63,7 @@ The floating shortcut is enabled by default on first launch and requires Android
 
 ## Persian language understanding
 
-Voice transcripts pass through Persian text normalization and a structured intent layer before the Android action router. The intent layer extracts a supported target (for example Wi-Fi, Bluetooth, location, brightness, volume, camera, music, maps, alarms, phone, messages, calendar, contacts, files or timers), an operation (enable/disable/open/increase/decrease), and a request kind (action/question/search/negation/ambiguity). It recognizes common colloquial forms such as «نت رو قطع کن», «اینترنت بی‌سیم رو وصل کن», and polite requests such as «میشه ... رو خاموش کنی؟».
+Voice transcripts pass through Persian script normalization, colloquial morphology handling, phrase/intent extraction and contextual model interpretation. The deterministic layer recognizes common commands and protects actions; when it cannot classify an unfamiliar utterance, the Persian-first GGUF model is asked to interpret the whole sentence and recent local dialogue. The model returns a constrained JSON intent, not executable code. The action router still checks the target/operation allowlist and asks for confirmation before model-inferred actions. The aim is to understand Persian standard and colloquial speech, word attachment, pronouns, negation, indirect/polite requests, corrections and multi-part requests; this is a development target, not a claim of perfect understanding.
 
 If deterministic understanding cannot classify a sentence, an optional installed LiteRT-LM model may act as a **semantic classifier only**. Its JSON response is parsed into strict enums and a confidence threshold; unknown targets, low-confidence results, and arbitrary model-generated commands are rejected. The model cannot supply Android intents, package names, URLs, code, or executable instructions. Every accepted intent still goes through the app's fixed allowlisted Android handlers.
 
@@ -82,7 +86,7 @@ The floating bubble is enabled by default on first launch. The app requests the 
 - Persian command matching includes common colloquial call and message phrases, Persian/Arabic digit normalization, and explicit phone-number parsing.
 - Calling a contact uses Android's contact picker without requesting broad contacts access. A call number is shown for confirmation and opened in the system dialer; the app does not place calls itself.
 - SMS opens the system messaging composer. Text is prefilled only when the user explicitly marks it (for example, `متن پیام: ...`); the user reviews and sends it.
-- The optional LiteRT-LM classifier is still user-supplied and runs locally. Its classification now preserves the original spoken phrase so phone numbers and other command details are not discarded. Model output is routed through the same allowlisted handlers and confirmation flow as deterministic commands.
+- The Persian-first GGUF model is user-supplied and runs locally on CPU through llama.cpp. Its classification preserves the original spoken phrase so phone numbers and other command details are not discarded. Model output is routed through the same allowlisted handlers and confirmation flow as deterministic commands. The legacy LiteRT-LM classifier remains a compatibility fallback.
 - Continuous on-device speech recognition retries after temporary no-match and timeout errors. If an offline Persian TTS voice is unavailable, the app does not silently switch to a network voice.
 - The floating bubble stores its position and clamps it to the current screen bounds when recreated. Drag behavior and restoration still require physical-device testing across rotations, display sizes, and OEM power-management settings.
 
