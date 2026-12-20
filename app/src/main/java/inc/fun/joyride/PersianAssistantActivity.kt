@@ -41,6 +41,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var preferenceMemoryButton: Button
     private lateinit var conversationModeButton: Button
     private var continuousConversationEnabled = false
+    private var usingOnDeviceRecognizer = false
+    private var ttsReadyForPersian = false
     private var activityVisible = false
     private var plannedSteps: List<String> = emptyList()
     private var plannedStepIndex = 0
@@ -356,47 +358,65 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onInit(result: Int) {
         if (isFinishing || isDestroyed || !::status.isInitialized) return
         if (result != TextToSpeech.SUCCESS) {
-            status.text = "موتور گفتار آماده نشد."
+            ttsReadyForPersian = false
+            status.text = "موتور گفتار آماده نشد؛ پاسخ‌ها در متن نمایش داده می‌شوند."
             return
         }
-        val offlinePersianVoice = tts?.voices?.firstOrNull { voice ->
-            voice.locale.language == "fa" &&
-                !voice.features.contains(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS)
-        }
-        if (offlinePersianVoice != null) {
-            tts?.voice = offlinePersianVoice
-            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {}
-                override fun onError(utteranceId: String?) {
-                    if (continuousConversationEnabled && activityVisible) {
-                        window.decorView.postDelayed({
-                            if (continuousConversationEnabled && activityVisible) startListening()
-                        }, 500)
-                    }
-                }
-                override fun onDone(utteranceId: String?) {
-                    if (continuousConversationEnabled && activityVisible) {
-                        window.decorView.post {
-                            if (continuousConversationEnabled && activityVisible) startListening()
-                        }
-                    }
-                }
-            })
+        val persianVoice = tts?.voices?.filter { it.locale.language == "fa" }
+            ?.sortedBy { it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS) }
+            ?.firstOrNull()
+        if (persianVoice != null) {
+            tts?.voice = persianVoice
+            ttsReadyForPersian = true
         } else {
-            tts?.shutdown()
-            tts = null
-            status.text = "صدای فارسی آفلاین نصب نیست؛ برای حفظ حالت محلی، از صدای آنلاین استفاده نمی‌کنم."
+            val languageStatus = tts?.setLanguage(Locale("fa", "IR"))
+            ttsReadyForPersian = languageStatus != null &&
+                languageStatus >= TextToSpeech.LANG_AVAILABLE
+        }
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onError(utteranceId: String?) {
+                if (continuousConversationEnabled && activityVisible) {
+                    window.decorView.postDelayed({
+                        if (continuousConversationEnabled && activityVisible) startListening()
+                    }, 500)
+                }
+            }
+            override fun onDone(utteranceId: String?) {
+                if (continuousConversationEnabled && activityVisible) {
+                    window.decorView.post {
+                        if (continuousConversationEnabled && activityVisible) startListening()
+                    }
+                }
+            }
+        })
+        if (!ttsReadyForPersian) {
+            status.text = "صدای فارسی روی موتور گفتار نصب نیست؛ پاسخ‌ها فعلاً به‌صورت متن نمایش داده می‌شوند."
         }
     }
 
     private fun prepareRecognizer() {
-        if (android.os.Build.VERSION.SDK_INT < 31 ||
-            !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            status.text = "موتور تشخیص گفتار آفلاین روی دستگاه موجود نیست؛ برای حفظ حالت محلی، از سرویس آنلاین استفاده نمی‌کنم."
+        val onDeviceAvailable = android.os.Build.VERSION.SDK_INT >= 31 &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            status.text = "هیچ سرویس تشخیص گفتاری در گوشی فعال نیست؛ سرویس گفتار فارسی را در تنظیمات اندروید فعال کنید."
             recognizer = null
             return
         }
-        recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+        usingOnDeviceRecognizer = onDeviceAvailable
+        recognizer?.destroy()
+        recognizer = if (onDeviceAvailable) {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+        } else {
+            // Compatibility fallback: use the phone's configured speech service.
+            // Offline preference is not forced when no on-device engine exists.
+            SpeechRecognizer.createSpeechRecognizer(this)
+        }
+        status.text = if (usingOnDeviceRecognizer) {
+            "موتور گفتار آفلاین آماده است."
+        } else {
+            "موتور آفلاین در دسترس نیست؛ از سرویس گفتار پیش‌فرض گوشی استفاده می‌شود."
+        }
         recognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
                 if (isFinishing || isDestroyed || !activityVisible) return
@@ -464,6 +484,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         })
     }
 
+    }
+
     private fun startListening() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingAutoListen = true
@@ -477,7 +499,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, usingOnDeviceRecognizer)
         }
         runCatching { recognizer?.startListening(intent) }
             .onFailure { status.text = "شروع تشخیص گفتار ممکن نشد." }
@@ -519,7 +541,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
         }
-        if (tts != null) {
+        if (tts != null && ttsReadyForPersian) {
             tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "assistant_reply")
         } else if (continuousConversationEnabled && activityVisible) {
             // Keep turn-taking usable when this device has no offline Persian TTS voice.
@@ -559,6 +581,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             plannedStepIndex = 0
             planButton.visibility = View.GONE
             cancelPlanButton.visibility = View.GONE
+        }
+        if (PersianCommandLibrary.greetingResponse(raw) != null) {
+            say("سلام")
+            return
         }
         if (PersianCommandLibrary.isHelpRequest(raw)) {
             say(PersianCommandLibrary.helpText())
