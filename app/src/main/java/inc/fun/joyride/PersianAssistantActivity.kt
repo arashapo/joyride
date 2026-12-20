@@ -533,6 +533,12 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         if (recordUser) conversationMemory.add("user", raw)
+        if (!fromPlan && interpreted == null &&
+            PersianCommandUnderstanding.isDateTimeQuestion(raw)
+        ) {
+            say(DeviceDateTime.currentDateTimeReport())
+            return
+        }
         val rememberPrefixes = listOf(
             "یادت باشه", "یادت بمونه", "این رو به خاطر بسپار", "این را به خاطر بسپار",
             "به خاطر بسپار که", "یادداشت کن که"
