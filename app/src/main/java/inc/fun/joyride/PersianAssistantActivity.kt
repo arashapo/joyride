@@ -66,6 +66,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         localModel = LocalModelAssistant(this)
         pendingAutoListen = intent.getBooleanExtra("AUTO_LISTEN", false)
         buildUi()
+        maybeOfferQwenOnFirstLaunch()
         localModel.loadExisting { message ->
             if (!isFinishing && !isDestroyed) status.text = message
         }
@@ -255,32 +256,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         val downloadModelButton = Button(this)
         downloadModelButton.text = "⬇️ دریافت مدل فارسی آفلاین (حدود ۵۳۳ مگابایت)"
         downloadModelButton.setOnClickListener {
-            AlertDialog.Builder(this@PersianAssistantActivity)
-                .setTitle("دریافت موتور فارسی")
-                .setMessage(
-                    "فایل مدل فارسی حدود ۵۳۳ مگابایت است و فقط یک بار دریافت می‌شود. " +
-                        "پس از دریافت، فهم و پاسخ‌گویی مدل روی گوشی و بدون ارسال گفتگو به اینترنت انجام می‌شود. " +
-                        "برای دریافت اولیه اتصال اینترنت لازم است."
-                )
-                .setNegativeButton("فعلاً نه", null)
-                .setPositiveButton("شروع دریافت") { _, _ ->
-                    downloadModelButton.isEnabled = false
-                    status.text = "در حال اتصال به میزبان مدل فارسی…"
-                    localModel.downloadPersianModel(
-                        onProgress = { percent ->
-                            if (!isFinishing && !isDestroyed) {
-                                status.text = "دریافت مدل فارسی: $percent٪"
-                            }
-                        },
-                        onState = { message ->
-                            if (!isFinishing && !isDestroyed) {
-                                downloadModelButton.isEnabled = true
-                                say(message)
-                            }
-                        }
-                    )
-                }
-                .show()
+            showQwenInstallPrompt(downloadModelButton)
         }
         root.addView(downloadModelButton)
         val modelGuide = TextView(this).apply {
@@ -1117,6 +1093,77 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             planButton.visibility = View.GONE
             cancelPlanButton.visibility = View.GONE
         }
+    }
+
+    private fun maybeOfferQwenOnFirstLaunch() {
+        val preferences = getSharedPreferences("assistant_model_settings", MODE_PRIVATE)
+        val modelFile = java.io.File(filesDir, "assistant-model.gguf")
+        if (modelFile.isFile && modelFile.length() > 0L) return
+        if (preferences.getBoolean("qwen_first_offer_shown", false)) return
+        preferences.edit().putBoolean("qwen_first_offer_shown", true).apply()
+        window.decorView.post {
+            if (!isFinishing && !isDestroyed) showQwenInstallPrompt(null)
+        }
+    }
+
+    private fun showQwenInstallPrompt(sourceButton: Button?) {
+        AlertDialog.Builder(this)
+            .setTitle("موتور هوشمند فارسی Qwen")
+            .setMessage(
+                "آیا می‌خواهید موتور Qwen را نصب کنید؟ این نصب کاملاً اختیاری است. " +
+                    "حجم دانلود حدود ۵۳۳ مگابایت است. اگر فعلاً نخواهید، دستیار با موتور داخلی خودش کار می‌کند " +
+                    "و هر زمان از همین بخش می‌توانید Qwen را دریافت کنید."
+            )
+            .setNegativeButton("فعلاً نه", null)
+            .setPositiveButton("بله، انتخاب منبع دانلود") { _, _ ->
+                showQwenSourceChooser(sourceButton)
+            }
+            .show()
+    }
+
+    private fun showQwenSourceChooser(sourceButton: Button?) {
+        val options = arrayOf(
+            "لینک اصلی — Hugging Face",
+            "لینک کمکی — آینهٔ جایگزین",
+            "انتخاب فایل مدل از گوشی"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("روش دریافت Qwen")
+            .setItems(options) { _, selected ->
+                when (selected) {
+                    0 -> startQwenDownload(LocalModelAssistant.QWEN_PRIMARY_URL, sourceButton)
+                    1 -> startQwenDownload(LocalModelAssistant.QWEN_MIRROR_URL, sourceButton)
+                    2 -> {
+                        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                        }
+                        runCatching { startActivityForResult(picker, 44) }
+                            .onFailure { say("بازکردن انتخاب‌گر فایل ممکن نشد.") }
+                    }
+                }
+            }
+            .setNegativeButton("انصراف", null)
+            .show()
+    }
+
+    private fun startQwenDownload(sourceUrl: String, sourceButton: Button?) {
+        sourceButton?.isEnabled = false
+        status.text = "در حال اتصال به منبع دریافت مدل…"
+        localModel.downloadPersianModel(
+            sourceUrl = sourceUrl,
+            onProgress = { percent ->
+                if (!isFinishing && !isDestroyed) {
+                    status.text = "دریافت Qwen: $percent٪"
+                }
+            },
+            onState = { message ->
+                if (!isFinishing && !isDestroyed) {
+                    sourceButton?.isEnabled = true
+                    say(message)
+                }
+            }
+        )
     }
 
     private fun askLocalModel(userText: String) {
