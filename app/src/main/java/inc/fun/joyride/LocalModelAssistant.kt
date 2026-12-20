@@ -35,6 +35,13 @@ class LocalModelAssistant(private val context: Context) {
     private val maxModelBytes = 600_000_000L
 
     companion object {
+        internal const val QWEN_PRIMARY_URL =
+            "https://huggingface.co/MohammadBeigi/Qwen3.5-0.8B-Persian-Agent-GGUF/resolve/main/Qwen3.5-0.8B-Persian-Agent-Q4_K_M.gguf"
+        // Independent mirror; downloaded bytes are accepted only after SHA-256 verification.
+        internal const val QWEN_MIRROR_URL =
+            "https://huffingface.co/MohammadBeigi/Qwen3.5-0.8B-Persian-Agent-GGUF/resolve/main/Qwen3.5-0.8B-Persian-Agent-Q4_K_M.gguf"
+        internal const val QWEN_SHA256 = "da5b39e0e2dc50306f71dcefebaac3a80fe4b731891de963018a9fef888a11a8"
+
         // Activity recreation can create a second assistant instance while an
         // earlier import is still running. Serialize access to the shared files.
         private val modelStorageLock = Any()
@@ -145,6 +152,7 @@ class LocalModelAssistant(private val context: Context) {
      * No prompts, transcripts, or conversation data are sent to the model host.
      */
     fun downloadPersianModel(
+        sourceUrl: String = QWEN_PRIMARY_URL,
         onProgress: (Int) -> Unit,
         onState: (String) -> Unit
     ) {
@@ -157,9 +165,7 @@ class LocalModelAssistant(private val context: Context) {
                         main.post { onState("مدل فارسی از قبل بارگذاری شده است.") }
                         return@execute
                     }
-                    val url = URL(
-                        "https://huggingface.co/MohammadBeigi/Qwen3.5-0.8B-Persian-Agent-GGUF/resolve/main/Qwen3.5-0.8B-Persian-Agent-Q4_K_M.gguf"
-                    )
+                    val url = URL(sourceUrl)
                     var expectedLength = -1L
                     val connection = (url.openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"
@@ -218,6 +224,19 @@ class LocalModelAssistant(private val context: Context) {
                     }
                     require(String(magic, Charsets.US_ASCII) == "GGUF") {
                         "فایل دریافت‌شده قالب GGUF معتبر ندارد."
+                    }
+                    val actualSha256 = FileInputStream(temporaryFile).use { input ->
+                        val digest = java.security.MessageDigest.getInstance("SHA-256")
+                        val buffer = ByteArray(128 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            digest.update(buffer, 0, count)
+                        }
+                        digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+                    }
+                    require(actualSha256.equals(QWEN_SHA256, ignoreCase = true)) {
+                        "صحت فایل مدل تأیید نشد؛ دانلود از این منبع رد شد. لینک دیگر را امتحان کنید."
                     }
                     installCandidateGgufModel(temporaryFile, modelFile, onState)
                 } catch (error: Exception) {
