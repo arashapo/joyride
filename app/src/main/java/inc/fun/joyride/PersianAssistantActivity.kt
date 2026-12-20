@@ -526,7 +526,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         val understanding = interpreted ?: PersianCommandUnderstanding.understand(raw, recentCommandTarget())
-        if (understanding.kind == PersianCommandUnderstanding.Kind.ACTION && understanding.target != null) {
+        if (understanding.kind == PersianCommandUnderstanding.Kind.ACTION &&
+            understanding.target != null &&
+            PersianCommandUnderstanding.isCompatibleAction(understanding)
+        ) {
             lastCommandTarget = understanding.target
         }
         // Split an explicitly sequenced request before treating its multiple
