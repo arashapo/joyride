@@ -284,8 +284,12 @@ object PersianCommandUnderstanding {
     private fun requestedStateOperation(text: String): Operation? {
         val value = PersianIntentEngine.canonicalize(text)
         return when {
-            Regex("""نمی خواهم.*(?:خاموش|غیرفعال).*(?:باشه|باشد|بشه|شه|شود|بمونه|بماند)""").containsMatchIn(value) ->
+            Regex("""نمی خواهم.*(?:خاموش|غیرفعال|قطع).*(?:باشه|باشد|بشه|شه|شود|بمونه|بماند)""").containsMatchIn(value) ->
                 Operation.ENABLE
+            Regex("""نمی خواهم.*(?:وصل|متصل).*(?:باشه|باشد|بشه|شه|شود|بمونه|بماند)""").containsMatchIn(value) ->
+                Operation.DISABLE
+            Regex("""(?:وصل|متصل)\s+(?:نباشه|نباشد|نشه|نشود)""").containsMatchIn(value) ->
+                Operation.DISABLE
             Regex("""(?:روشن|فعال)\s+(?:نباشه|نباشد|نشه|نشود)""").containsMatchIn(value) ->
                 Operation.DISABLE
             Regex("""(?:خاموش|غیرفعال)\s+(?:نباشه|نباشد|نشه|نشود)""").containsMatchIn(value) ->
@@ -400,6 +404,22 @@ object PersianCommandUnderstanding {
         // remains an action request; only genuine information questions are QUESTION.
         if (PersianIntentEngine.isInformationRequest(text) && !containsActionVerb) {
             return Result(Kind.QUESTION, normalizedCommand = text, confidence = 0.96f)
+        }
+        // Negative observations are reports, not refusals or device commands.
+        // Leave them for semantic interpretation instead of treating every
+        // occurrence of "نمی..." as a request not to act.
+        val problemReportPhrases = listOf(
+            "نمی شنوم", "نمی شنوه", "نمی بینم", "کار نمی کند", "کار نمی کنه",
+            "کار نمیکنه", "وصل نیست", "وصل نمی شود", "وصل نمیشه", "روشن نیست",
+            "خاموش نیست", "باز نمی شود", "باز نمیشه", "بالا نمیاد", "بالا نمی آید",
+            "عمل نمی کند", "عمل نمی کنه", "مشکل دارم", "خراب شده", "قطع شده"
+        )
+        if (problemReportPhrases.any { PersianIntentEngine.containsPhrase(text, it) }) {
+            return Result(
+                Kind.UNKNOWN,
+                normalizedCommand = text,
+                clarification = "این جمله شبیه گزارش وضعیت یا مشکل است، نه فرمان تغییر تنظیمات."
+            )
         }
         val politeIfPrefix = listOf(
             "اگر ممکنه ", "اگر ممکن است ", "اگر می شود ", "اگر امکان دارد ",
