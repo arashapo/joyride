@@ -80,7 +80,14 @@ class LocalModelAssistant(private val context: Context) {
                 )?.use { cursor ->
                     if (cursor.moveToFirst()) cursor.getString(0) else null
                 }.orEmpty()
-                val isGguf = displayName.endsWith(".gguf", ignoreCase = true)
+                val mimeType = context.contentResolver.getType(uri).orEmpty()
+                val isGguf = displayName.endsWith(".gguf", ignoreCase = true) ||
+                    mimeType.contains("gguf", ignoreCase = true)
+                val isLiteRt = displayName.endsWith(".litertlm", ignoreCase = true) ||
+                    mimeType.contains("litertlm", ignoreCase = true)
+                require(isGguf || isLiteRt) {
+                    "فقط فایل مدل GGUF فارسی یا فایل قدیمی LiteRT-LM پشتیبانی می‌شود."
+                }
                 val modelFile = File(
                     context.filesDir,
                     if (isGguf) "assistant-model.gguf" else "assistant-model.litertlm"
@@ -103,7 +110,7 @@ class LocalModelAssistant(private val context: Context) {
                                 if (count < 0) break
                                 total += count
                                 require(total <= maxModelBytes) {
-                                    "حجم مدل بیش از حد مجاز است؛ حداکثر ۵۰۰ مگابایت."
+                                    "حجم مدل بیش از حد مجاز است؛ حداکثر ۶۰۰ مگابایت."
                                 }
                                 output.write(buffer, 0, count)
                             }
@@ -138,6 +145,7 @@ class LocalModelAssistant(private val context: Context) {
 
     private fun initializeGgufModel(modelFile: File, onState: (String) -> Unit) {
         val backupFile = File(context.filesDir, "assistant-model.gguf.bak")
+        val failedFile = File(context.filesDir, "assistant-model.gguf.failed")
         try {
             val candidate = createGgufCandidate(modelFile)
             val old = ggufModel
@@ -150,15 +158,22 @@ class LocalModelAssistant(private val context: Context) {
             LocalModelFileRecovery.discardBackupAfterSuccessfulLoad(backupFile)
             main.post { onState("مدل فارسی محلی بارگذاری شد؛ موتور GGUF آماده است.") }
         } catch (error: Exception) {
-            val restored = backupFile.isFile &&
-                LocalModelFileRecovery.restoreBackupAfterLoadFailure(
-                    modelFile, backupFile, File(context.filesDir, "assistant-model.gguf.failed")
-                )
-            main.post {
-                onState(
-                    if (restored) "مدل جدید بارگذاری نشد؛ نسخه قبلی بازیابی شد."
-                    else "بارگذاری مدل فارسی ناموفق بود: ${error.message ?: "خطای ناشناخته"}"
-                )
+            val hadBackup = backupFile.isFile
+            val restored = hadBackup &&
+                LocalModelFileRecovery.restoreBackupAfterLoadFailure(modelFile, backupFile, failedFile)
+            val fallback = if (restored) runCatching { createGgufCandidate(modelFile) }.getOrNull() else null
+            if (fallback != null) {
+                val old = ggufModel
+                ggufModel = fallback
+                old?.let { runCatching { Llama.releaseModel(it) } }
+                main.post { onState("مدل تازه بارگذاری نشد؛ مدل فارسی قبلی بازیابی و فعال شد.") }
+            } else {
+                main.post {
+                    onState(
+                        if (restored) "فایل پشتیبان بازیابی شد، اما بارگذاری آن هم ناموفق بود."
+                        else "بارگذاری مدل فارسی ناموفق بود: ${error.message ?: "خطای ناشناخته"}"
+                    )
+                }
             }
         }
     }
