@@ -31,7 +31,7 @@ class LocalModelAssistant(private val context: Context) {
     private var engine: Engine? = null
     private var conversation: Conversation? = null
     private var ggufModel: LlamaModel? = null
-    private var closed = false
+    @Volatile private var closed = false
     private val maxModelBytes = 600_000_000L
 
     companion object {
