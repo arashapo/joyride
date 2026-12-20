@@ -67,6 +67,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private var speechReady = false
     private var pendingConfirmation: PersianCommandUnderstanding.Result? = null
     private var pendingConfirmationText: String = ""
+    private var pendingPlan: List<String> = emptyList()
+    private var pendingPlanIndex = 0
+    private var planAwaitingStart = false
+    private var planExecutionActive = false
     private lateinit var lastNotification: Notification
 
     override fun onCreate() {
@@ -330,6 +334,19 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     } else {
                         memory.add("user", phrase)
                         showStatus(phrase, STATE_WORKING)
+                        if (pendingPlan.isNotEmpty()) {
+                            val answer = PersianIntentEngine.canonicalize(phrase)
+                            if (PersianIntentEngine.matchesAny(answer, "بله", "آره", "تأیید", "تایید", "ادامه بده", "مرحله بعد", "بعدی", "شروع کن")) {
+                                planAwaitingStart = false
+                                executePlannedStep()
+                            } else if (PersianIntentEngine.matchesAny(answer, "نه", "خیر", "لغو", "انصراف", "متوقف کن")) {
+                                clearPendingPlan()
+                                reply("ادامه مراحل لغو شد.")
+                            } else {
+                                reply("برای شروع یا ادامه مراحل، بگویید ادامه بده؛ برای لغو بگویید نه.")
+                            }
+                            return
+                        }
                         val pending = pendingConfirmation
                         if (pending != null) {
                             val answer = PersianIntentEngine.canonicalize(phrase)
@@ -355,10 +372,36 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun reply(message: String) {
-        memory.add("assistant", message)
-        showStatus(message, STATE_WORKING)
-        if (speechReady) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "bubble_reply")
-        else setBubbleState(STATE_IDLE, message)
+        var spokenMessage = message
+        if (planExecutionActive && !planAwaitingStart) {
+            if (pendingPlanIndex < pendingPlan.size) {
+                spokenMessage += " برای گام بعد، گوی را لمس کنید و بگویید ادامه بده."
+            } else {
+                spokenMessage += " اجرای مراحل برنامه‌ریزی‌شده به پایان رسید."
+                clearPendingPlan()
+            }
+        }
+        memory.add("assistant", spokenMessage)
+        showStatus(spokenMessage, STATE_WORKING)
+        if (speechReady) tts?.speak(spokenMessage, TextToSpeech.QUEUE_FLUSH, null, "bubble_reply")
+        else setBubbleState(STATE_IDLE, spokenMessage)
+    }
+
+    private fun clearPendingPlan() {
+        pendingPlan = emptyList()
+        pendingPlanIndex = 0
+        planAwaitingStart = false
+        planExecutionActive = false
+    }
+
+    private fun executePlannedStep() {
+        if (pendingPlanIndex >= pendingPlan.size) {
+            clearPendingPlan()
+            reply("مراحل برنامه‌ریزی‌شده تمام شدند.")
+            return
+        }
+        val step = pendingPlan[pendingPlanIndex++]
+        executeCommand(step)
     }
 
     override fun onInit(status: Int) {
@@ -400,6 +443,15 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             return
         }
         if (answerDateTimeIfRequested(raw)) return
+        val plan = AssistantCommandPlanner.createPlan(raw)
+        if (plan != null) {
+            pendingPlan = plan
+            pendingPlanIndex = 0
+            planAwaitingStart = true
+            planExecutionActive = true
+            reply("این درخواست شامل ${plan.size} مرحله است: " + plan.joinToString("؛ ") + ". برای شروع، گوی را لمس کنید و بگویید بله؛ برای لغو بگویید نه.")
+            return
+        }
         val understood = interpreted ?: PersianCommandUnderstanding.understand(raw)
         if (understood.kind == PersianCommandUnderstanding.Kind.NEGATED) {
             reply("متوجه شدم که نمی‌خواهید این کار انجام شود؛ هیچ تغییری اعمال نکردم."); return
