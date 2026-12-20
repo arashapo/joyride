@@ -22,8 +22,8 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 /**
- * Optional local text model. The model is selected by the user and stored only
- * in app-private storage. All engine/conversation operations share one worker.
+ * Persian-first local language engine. GGUF is the primary Persian runtime;
+ * legacy LiteRT-LM remains supported. Model files stay in app-private storage.
  */
 class LocalModelAssistant(private val context: Context) {
     private val worker = Executors.newSingleThreadExecutor()
@@ -185,6 +185,7 @@ class LocalModelAssistant(private val context: Context) {
                                 while (true) {
                                     val count = input.read(buffer)
                                     if (count < 0) break
+                                    check(!closed) { "دریافت مدل با بسته‌شدن برنامه لغو شد." }
                                     total += count
                                     require(total <= maxModelBytes) {
                                         "حجم مدل از سقف ۶۰۰ مگابایت بیشتر شد."
