@@ -73,12 +73,12 @@ object PersianIntentEngine {
         )
         // Speech recognizers often attach the Persian object marker to the target.
         val attachedObjectTargets = listOf(
-            "وای فای", "وایفای", "اینترنت", "اینترنت گوشی", "نت", "نت گوشی", "بلوتوث", "بلوتوس", "دیتا", "صدا", "صداتو", "صداشو",
+            "وای فای", "وایفای", "اینترنت", "اینترنت گوشی", "نت", "نت گوشی", "بلوتوث", "بلوتوس", "دیتا", "نور گوشی", "فایل", "صدا", "صداتو", "صداشو",
             "ولوم", "نور صفحه", "نور گوشی", "روشنایی", "موقعیت مکانی", "هات اسپات", "دیتای گوشی", "دیتا موبایل",
             "حالت پرواز", "دوربین", "آلارم", "تقویم", "تایمر", "نقشه"
         )
         attachedObjectTargets.forEach { target ->
-            text = text.replace(Regex("(${java.util.regex.Pattern.quote(target)})(?:رو|و)(?=\\s|$)"), "$1 را")
+            text = text.replace(Regex("(${java.util.regex.Pattern.quote(target)})(?:رو|و|مو)(?=\\s|$)"), "$1 را")
         }
         return text
     }
