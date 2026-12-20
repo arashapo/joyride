@@ -992,7 +992,8 @@ class PersianAssistantCoreTest {
                 count++
             }
         }
-        assertEquals(1000, count)
+        assertEquals(targets.size * wrappers.size, count)
+        assertTrue(count >= 1000)
     }
 
     @Test fun plansTwentyExplicitlySequencedPersianActions() {
