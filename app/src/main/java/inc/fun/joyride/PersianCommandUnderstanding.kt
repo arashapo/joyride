@@ -64,10 +64,10 @@ object PersianCommandUnderstanding {
         "لطفا خاموشش کن", "غیرفعالش کن", "اتصالش رو قطع کن", "دیگه روشن نباشه",
         "خاموش باقی بمونه", "خاموشش نگه دار", "خاموشش بذار", "بذار خاموش باشه", "غیرفعال باقی بمونه"
     )
-    private val increasePhrases = listOf("زیاد کن", "زیادتر کن", "بیشتر کن", "بیشترش کن", "ببر بالا", "ببرش بالا", "بکش بالا", "ببرش ته", "تا ته زیاد کن", "یه کم ببر بالا",
+    private val increasePhrases = listOf("زیاد کن", "زیادتر کن", "بیشتر کن", "صدای بیشتر", "نور بیشتر", "بیشترش کن", "ببر بالا", "ببرش بالا", "بکش بالا", "ببرش ته", "تا ته زیاد کن", "یه کم ببر بالا",
         "ببر تا آخر", "بلندتر کن", "صداشو ببر بالا", "افزایش بده", "تا آخر زیاد کن", "بذار آخر",
         "یه مقدار بیشترش کن", "کمی زیادترش کن", "بالاترش ببر", "بذار روی بیشترین حالت", "یه ذره زیاد کن", "تا ته ببر بالا", "بیشترینش کن")
-    private val decreasePhrases = listOf("کم کن", "کمتر کن", "کمترش کن", "بیار پایین", "بیارش پایین", "بکش پایین", "یه کم بیار پایین", "آهسته تر کن", "ساکت تر کن",
+    private val decreasePhrases = listOf("کم کن", "کمتر کن", "صدای کمتر", "نور کمتر", "کمترش کن", "بیار پایین", "بیارش پایین", "بکش پایین", "یه کم بیار پایین", "آهسته تر کن", "ساکت تر کن",
         "صداشو کم کن", "آروم تر کن", "آروم‌تر کن", "آروم کن", "کاهش بده", "تا آخر کم کن",
         "یه مقدار کمترش کن", "کمی پایین‌تر بیارش", "بذار روی کمترین حالت", "کمترش کن لطفا", "یه ذره کم کن", "تا ته بیار پایین", "کمترینش کن")
     private val setPhrases = listOf("تنظیم کن", "تنظیمش کن", "بذار", "قرار بده", "ثبت کن")
@@ -205,13 +205,19 @@ object PersianCommandUnderstanding {
     }
 
     fun understand(raw: String, previousTarget: Target? = null): Result {
-        val text = PersianIntentEngine.canonicalize(raw)
+        val normalizedInput = PersianIntentEngine.canonicalize(raw)
+        val correctionPrefix = Regex("""^(?:نه[, ]*)?(?:منظورم(?: اینه که| این است که| این بود که)?|اصلاح می کنم که|اصلاحش می کنم که)\\s*""")
+        val corrected = normalizedInput.replaceFirst(correctionPrefix, "").trim()
+        if (corrected.isNotBlank() && corrected != normalizedInput) {
+            return understand(corrected, previousTarget).copy(normalizedCommand = corrected)
+        }
+        val text = normalizedInput
         if (text.isBlank()) return Result(Kind.UNKNOWN)
 
         if (PersianIntentEngine.isInformationRequest(text)) {
             return Result(Kind.QUESTION, normalizedCommand = text, confidence = 0.96f)
         }
-        if (listOf("اگر ", "در صورتی که ", "به شرطی که ", "وگرنه", "در غیر این صورت").any {
+        if (listOf("اگر ", "چنانچه ", "هر وقت ", "در صورتی که ", "به شرطی که ", "وگرنه", "در غیر این صورت", "اون موقع").any {
                 PersianIntentEngine.containsPhrase(text, it)
             }) {
             return Result(
