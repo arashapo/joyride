@@ -324,6 +324,10 @@ object PersianCommandUnderstanding {
         ) {
             val followUpOperation = when {
                 requestedState != null -> requestedState
+                previousTarget in setOf(Target.VOLUME, Target.BRIGHTNESS) &&
+                    listOf("بیشتر", "بلندتر", "بالا", "زیادتر").any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.INCREASE
+                previousTarget in setOf(Target.VOLUME, Target.BRIGHTNESS) &&
+                    listOf("کمتر", "پایین", "آروم تر", "آهسته تر").any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DECREASE
                 enablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.ENABLE
                 disablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DISABLE
                 increasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.INCREASE
