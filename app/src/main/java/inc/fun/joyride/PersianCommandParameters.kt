@@ -166,6 +166,10 @@ object PersianCommandParameters {
     fun extractAppName(input: String): String? {
         var text = PersianIntentEngine.canonicalize(input)
         if (!PersianIntentEngine.isAppLaunchRequest(text)) return null
+        val parsedDeviceCommand = PersianCommandUnderstanding.understand(text)
+        if (parsedDeviceCommand.kind == PersianCommandUnderstanding.Kind.ACTION &&
+            parsedDeviceCommand.target != null
+        ) return null
         if (listOf("همون", "همان", "اونو", "همونو", "قبلی", "اون یکی").any {
                 PersianIntentEngine.containsPhrase(text, it)
             }) return null
