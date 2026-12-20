@@ -1054,10 +1054,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         val destination = recipientName?.let { "$it ($number)" } ?: number
-        val preview = body.take(3000) + if (body.length > 3000) "\\n… ادامه متن نیز ارسال می‌شود." else ""
+        val preview = body.take(3000) + if (body.length > 3000) "\n… ادامه متن نیز ارسال می‌شود." else ""
         AlertDialog.Builder(this)
             .setTitle("تأیید نهایی ارسال پیامک")
-            .setMessage("گیرنده: $destination\\n\\nمتن پیام:\\n$preview\\n\\nفقط اگر گیرنده و متن درست است، ارسال را تأیید کنید.")
+            .setMessage("گیرنده: $destination\n\nمتن پیام:\n$preview\n\nفقط اگر گیرنده و متن درست است، ارسال را تأیید کنید.")
             .setNegativeButton("لغو") { _, _ ->
                 pendingSmsBody = ""
                 say("ارسال پیامک لغو شد.")
@@ -1257,7 +1257,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val clipped = screenText.take(8000)
         status.text = "متن صفحه دریافت شد؛ در حال خواندن…"
-        transcript.text = "متن صفحه فعلی:\\n$clipped"
+        transcript.text = "متن صفحه فعلی:\n$clipped"
         val engine = tts
         if (engine == null) {
             say("متن صفحه دریافت شد، اما صدای فارسی آماده نیست.")
