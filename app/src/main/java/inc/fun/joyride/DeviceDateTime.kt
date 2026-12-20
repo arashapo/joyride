@@ -40,10 +40,11 @@ object DeviceDateTime {
         )
         val zoneName = zone.id
 
-        return "امروز $weekday، $day $month $year هجری شمسی است. " +
-            "تاریخ میلادی: $gregorian. ساعت دستگاه: $time. " +
-            "منطقه زمانی دستگاه: $zoneName ($offset)."
-            .toPersianDigits()
+        return (
+            "امروز $weekday، $day $month $year هجری شمسی است. " +
+                "تاریخ میلادی: $gregorian. ساعت دستگاه: $time. " +
+                "منطقه زمانی دستگاه: $zoneName ($offset)."
+            ).toPersianDigits()
     }
 
     private fun String.toPersianDigits(): String {
