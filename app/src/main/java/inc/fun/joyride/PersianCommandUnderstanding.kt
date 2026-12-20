@@ -193,7 +193,12 @@ object PersianCommandUnderstanding {
         if (!PersianIntentEngine.containsPhrase(text, "امروز")) return false
         val ordinalVariants = (1..31).flatMap { day ->
             val ordinal = PersianIntentEngine.canonicalize(DeviceDateTime.persianOrdinalDay(day))
-            listOf(ordinal, ordinal.replace(" و ", "و "), ordinal.replace(" ", ""))
+            listOf(
+                ordinal,
+                ordinal.replace(" و", "و "),
+                ordinal.replace(" و", "و"),
+                ordinal.replace(" ", "")
+            )
         }
         val hasOrdinal = ordinalVariants.any { PersianIntentEngine.containsPhrase(text, it) } ||
             Regex("""امروز\s+\d{1,2}(?:\s*(?:ام|م))?(?=\s|$)""").containsMatchIn(text)
