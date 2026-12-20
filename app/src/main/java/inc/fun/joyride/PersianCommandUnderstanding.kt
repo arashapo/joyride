@@ -226,7 +226,7 @@ object PersianCommandUnderstanding {
 
         val currentContext = listOf(
             "امروز", "الان", "اکنون", "حالا", "فعلی", "همین الان",
-            "این روز", "این ماه", "سال جاری", "سال کنونی"
+            "این روز", "این ماه", "سال جاری", "سال کنونی", "امسال"
         ).any { PersianIntentEngine.containsPhrase(text, it) }
         val dateTerms = listOf(
             "تاریخ", "روز", "چندمه", "چندم ماه", "ماه", "سال",
@@ -242,7 +242,7 @@ object PersianCommandUnderstanding {
             "امروز چه روزیه", "چه روزیه", "امروز چه روزی", "امروز چند شنبه",
             "امروز چندشنبه", "چندمه", "چندم ماهه", "تاریخ چیه",
             "چه ماهی هستیم", "ماه چنده", "ماه چندمه",
-            "سال چنده", "سال چندیم", "چه سالیه", "چه سالی هستیم",
+            "سال چنده", "سال چندیم", "امسال چندیم", "چه سالیه", "چه سالی هستیم", "روز و ماه و سال", "امروز چندم ماهیم",
             "الان ساعت", "ساعت چنده", "چه ساعتیه", "وقت چنده",
             "امروز به میلادی", "امروز به شمسی"
         ).any { PersianIntentEngine.containsPhrase(text, it) }
@@ -324,12 +324,6 @@ object PersianCommandUnderstanding {
             !value.startsWith("نمی خواهم ") &&
                 Regex("""(?:روشن|فعال)\s+(?:باشه|باشد|بمونه|بماند|هست|است|بشه|شود)""").containsMatchIn(value) ->
                 Operation.ENABLE
-            !value.startsWith("نمی خواهم ") &&
-                Regex("""(?:خاموش|غیرفعال)(?:\s+(?:هست|است))?$""").containsMatchIn(value) ->
-                Operation.DISABLE
-            !value.startsWith("نمی خواهم ") &&
-                Regex("""(?:روشن|فعال)(?:\s+(?:هست|است))?$""").containsMatchIn(value) ->
-                Operation.ENABLE
             else -> null
         }
     }
@@ -352,7 +346,7 @@ object PersianCommandUnderstanding {
         )
         val main = branches.firstOrNull().orEmpty()
         val alternate = branches.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }
-        val explicit = Regex("""^(.+?)\s+(?:آن وقت|اون وقت|در این صورت|آنگاه)\s+(.+)$""").find(main)
+        val explicit = Regex("""^(.+?)\s+(?:آن وقت|ان وقت|اون وقت|در این صورت|آنگاه|انگاه)\s+(.+)$""").find(main)
         val comma = Regex("""^(.+?)[،؛;]\s*(.+)$""").find(main)
         val condition = (explicit?.groupValues?.get(1) ?: comma?.groupValues?.get(1))?.trim()
             ?: return null
@@ -366,7 +360,7 @@ object PersianCommandUnderstanding {
         val text = PersianIntentEngine.canonicalize(raw)
         return listOf(
             "لغو کن", "لغوش کن", "اون رو لغو کن", "اونو لغو کن",
-            "همون رو لغو کن", "قبلی رو لغو کن", "بی خیالش شو", "منصرف شدم"
+            "همون رو لغو کن", "قبلی رو لغو کن", "بی خیالش شو", "بیخیالش شو", "بی خیال شو", "منصرف شدم"
         ).any { PersianIntentEngine.containsPhrase(text, it) }
     }
 
@@ -378,7 +372,7 @@ object PersianCommandUnderstanding {
 
     fun isCorrection(raw: String): Boolean {
         val text = PersianIntentEngine.canonicalize(raw)
-        return Regex("""^(?:نه[, ]*)?(?:منظورم|اصلاح می کنم|اصلاحش می کنم)""").containsMatchIn(text)
+        return Regex("""^(?:نه\s*)?(?:منظورم(?:\s+این(?:ه| است| بود)\s+که)?|اصلاح\s*می\s*کنم|اصلاحش\s*می\s*کنم)""").containsMatchIn(text)
     }
 
     /** Explicit requests to read the currently visible app/page. */
@@ -447,7 +441,7 @@ object PersianCommandUnderstanding {
         }
         val politeIfPrefix = listOf(
             "اگر ممکنه ", "اگر ممکن است ", "اگر می شود ", "اگر امکان دارد ",
-            "اگر امکانش هست ", "اگر امکان داره ", "اگر لطف کنید "
+            "اگر امکانش هست ", "اگر امکان داره ", "اگر لطف کنید ", "لطفا اگر ", "لطفاً اگر ", "لطفا چنانچه ", "لطفاً چنانچه "
         ).any { text.startsWith(it) }
         if (!politeIfPrefix && listOf(
                 "اگر ", "چنانچه ", "هر وقت ", "در صورتی که ", "به شرطی که ", "وگرنه", "در غیر این صورت", "اون موقع"
@@ -498,7 +492,14 @@ object PersianCommandUnderstanding {
         val relevantMatches = if (hasSpeakerRouting) {
             matches.filter { it.first != Target.PHONE && it.first != Target.VOLUME }
         } else matches
-        val matchedTargets = relevantMatches.map { it.first }.distinct()
+        val specificMatches = relevantMatches.filter { candidate ->
+            relevantMatches.none { other ->
+                other.first != candidate.first &&
+                    other.second.length > candidate.second.length &&
+                    other.second.contains(candidate.second)
+            }
+        }
+        val matchedTargets = specificMatches.map { it.first }.distinct()
         val hasPreviousReference = listOf(
             "همون", "همان", "اونو", "اون را", "اون رو", "همونو", "همون را",
             "قبلی", "قبلی را", "قبلی رو", "قبلیش", "همون قبلی", "اون یکی", "همون مورد"
