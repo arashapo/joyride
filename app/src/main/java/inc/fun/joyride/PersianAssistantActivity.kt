@@ -590,7 +590,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         if (!fromPlan) {
-            val quotedBody = PersianCommandParameters.extractQuotedMessageBody(raw)
+            val quotedBody = PersianCommandParameters.extractMessageBody(raw)
             val extractedRecipient = PersianCommandParameters.extract(raw).recipient
                 ?.removePrefix("مخاطب ")?.trim()?.takeIf { it.isNotBlank() }
             val normalizedRequest = PersianIntentEngine.canonicalize(raw)
