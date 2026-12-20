@@ -213,11 +213,11 @@ object PersianCommandUnderstanding {
     /** Parses a conditional sentence without executing either branch. */
     fun parseConditional(raw: String): ConditionalClause? {
         val text = PersianIntentEngine.canonicalize(raw)
-        val match = Regex("""^(?:اگر|چنانچه|در صورتی که|به شرطی که)\\s+(.+?)\\s+(?:آن وقت|اون وقت|در این صورت|آنگاه)\\s+(.+)$""")
+        val match = Regex("""^(?:اگر|چنانچه|در صورتی که|به شرطی که)\s+(.+?)\s+(?:آن وقت|اون وقت|در این صورت|آنگاه)\s+(.+)$""")
             .find(text) ?: return null
         val condition = match.groupValues[1].trim()
         val branches = match.groupValues[2].split(
-            Regex("""\\s+(?:وگرنه|در غیر این صورت|و در غیر این صورت)\\s+"""),
+            Regex("""\s+(?:وگرنه|در غیر این صورت|و در غیر این صورت)\s+"""),
             limit = 2
         )
         if (condition.isBlank() || branches.firstOrNull().isNullOrBlank()) return null
