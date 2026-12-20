@@ -195,6 +195,7 @@ object PersianCommandUnderstanding {
             val ordinal = PersianIntentEngine.canonicalize(DeviceDateTime.persianOrdinalDay(day))
             listOf(
                 ordinal,
+                ordinal.replace("و", "و "),
                 ordinal.replace(" و", "و "),
                 ordinal.replace(" و", "و"),
                 ordinal.replace(" ", "")
