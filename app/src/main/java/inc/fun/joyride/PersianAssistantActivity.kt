@@ -295,7 +295,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             text = "مشاهده مدل پیشنهادی"
             setOnClickListener {
                 runCatching {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://huggingface.co/litert-community/gemma-3-270m-it")))
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://huggingface.co/MohammadBeigi/Qwen3.5-0.8B-Persian-Agent")))
                 }.onFailure { say("صفحه مدل باز نشد.") }
             }
         }
