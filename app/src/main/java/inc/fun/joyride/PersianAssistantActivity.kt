@@ -434,7 +434,19 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 val hypotheses = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                 val phrase = PersianTranscriptSelector.select(hypotheses)
                 if (phrase == null) {
-                    say("چند برداشت متفاوت از فرمان شنیدم؛ لطفاً واضح‌تر تکرار کنید.")
+                    status.text = "برداشت‌های گفتار متفاوت‌اند؛ مدل فارسی در حال بررسی آن‌هاست…"
+                    val recentContext = conversationMemory.recent().takeLast(6).joinToString("\\n") { (role, message) ->
+                        (if (role == "user") "کاربر: " else "دستیار: ") + message
+                    }
+                    localModel.resolveTranscriptAlternatives(hypotheses, recentContext) { resolved ->
+                        if (isFinishing || isDestroyed) return@resolveTranscriptAlternatives
+                        if (resolved.isNullOrBlank()) {
+                            say("از گزینه‌های شنیده‌شده منظور روشن نشد؛ لطفاً جمله را دوباره و واضح‌تر بگویید.")
+                        } else {
+                            transcript.text = "متن انتخاب‌شده: $resolved"
+                            execute(resolved)
+                        }
+                    }
                     return
                 }
                 transcript.text = "فرمان: $phrase"
