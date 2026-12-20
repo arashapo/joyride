@@ -1633,4 +1633,20 @@ class PersianAssistantCoreTest {
         }
     }
 
+
+    @Test fun distinguishesNegativePersianStatusReportsFromRefusals() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.UNKNOWN,
+            PersianCommandUnderstanding.understand("صدای گوشی رو نمی شنوم").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Operation.DISABLE,
+            PersianCommandUnderstanding.understand("نمیخوام اینترنت موبایل وصل باشه").operation
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Operation.ENABLE,
+            PersianCommandUnderstanding.understand("نمیخوام وای فای قطع بشه").operation
+        )
+    }
+
 }
