@@ -371,6 +371,15 @@ object PersianCommandUnderstanding {
                 )
             }
         }
+        if (matchedTargets.isEmpty() && hasPreviousReference &&
+            previousTarget == null && previousAppName == null
+        ) {
+            return Result(
+                Kind.AMBIGUOUS,
+                normalizedCommand = text,
+                clarification = "به مورد قبلی اشاره می‌کنید، اما مورد قبلی در دسترس نیست؛ لطفاً نام آن را بگویید."
+            )
+        }
         if (matchedTargets.size > 1) {
             return Result(
                 Kind.AMBIGUOUS,
