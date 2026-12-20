@@ -579,12 +579,14 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             pendingSmsBody = body
             pendingPreparedSmsRecipientName = PersianCommandParameters.extract(raw).recipient
                 ?.removePrefix("مخاطب ")?.takeIf { it.isNotBlank() }
-            say(if (pendingPreparedSmsRecipientName.isNullOrBlank()) {
-                "متن آماده است؛ مخاطب را از فهرست مخاطبین انتخاب کنید."
+            if (!pendingPreparedSmsRecipientName.isNullOrBlank()) {
+                pendingSmsRecipientName = pendingPreparedSmsRecipientName
+                pendingPreparedSmsRecipientName = null
+                findPendingSmsContacts()
             } else {
-                "مخاطب تشخیص داده شد؛ از فهرست مخاطبین همان شخص را انتخاب کنید."
-            })
-            pickContactFor("prepared_sms")
+                say("متن آماده است؛ مخاطب را از فهرست مخاطبین انتخاب کنید.")
+                pickContactFor("prepared_sms")
+            }
             return
         }
         if (!fromPlan) {
