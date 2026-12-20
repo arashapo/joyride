@@ -7,6 +7,15 @@ import org.junit.Test
 
 class PersianAssistantCoreTest {
 
+    @Test fun recognizesFollowUpRequestToSendPreviouslyReadScreenText() {
+        listOf(
+            "همین متن رو برای علی پیامک کن",
+            "متنی که خوندی رو برای مریم بفرست",
+            "همون متن رو برای رضا ارسال کن"
+        ).forEach { assertTrue(it, PersianCommandUnderstanding.isSendLastReadTextRequest(it)) }
+        assertFalse(PersianCommandUnderstanding.isSendLastReadTextRequest("برای علی یک پیام جدید بنویس"))
+    }
+
     @Test fun recognizesNaturalCurrentScreenReadCommands() {
         listOf(
             "صفحه فعلی رو بخون",
