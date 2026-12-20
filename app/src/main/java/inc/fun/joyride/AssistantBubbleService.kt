@@ -53,6 +53,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
 
     private var windowManager: WindowManager? = null
     private var bubble: TextView? = null
+    private var statusView: TextView? = null
+    private var bubbleParams: WindowManager.LayoutParams? = null
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private lateinit var memory: ConversationMemory
@@ -129,11 +131,14 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             STATE_WORKING -> "…"
             else -> "✦"
         }
-        bubble?.contentDescription = label ?: when (state) {
-            STATE_LISTENING -> "دستیار در حال گوش دادن"
-            STATE_WORKING -> "دستیار در حال انجام فرمان"
-            else -> "دستیار آماده؛ برای صحبت لمس کنید"
+        val status = label ?: when (state) {
+            STATE_LISTENING -> "در حال گوش دادن…"
+            STATE_WORKING -> "در حال پردازش…"
+            else -> "آماده‌ام؛ برای صحبت لمس کنید."
         }
+        bubble?.contentDescription = status
+        statusView?.text = status
+        updateStatusPosition()
     }
 
     private fun showStatus(message: String, state: String = STATE_WORKING) {
@@ -175,6 +180,28 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             x = prefs.getInt("x", (18 * density).toInt()).coerceIn(0, (metrics.widthPixels - size).coerceAtLeast(0))
             y = prefs.getInt("y", (34 * density).toInt()).coerceIn(0, (metrics.heightPixels - size).coerceAtLeast(0))
         }
+        bubbleParams = params
+        val status = TextView(this).apply {
+            text = "آماده‌ام؛ برای صحبت لمس کنید."
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setPadding((12 * density).toInt(), (8 * density).toInt(), (12 * density).toInt(), (8 * density).toInt())
+            maxLines = 2
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(0xE6222630.toInt())
+                cornerRadius = 18 * density
+                setStroke((1 * density).toInt(), 0x667FFFFFF.toInt())
+            }
+            elevation = 10f * density
+        }
+        val statusParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.BOTTOM or Gravity.END; x = params.x; y = params.y + size + (8 * density).toInt() }
+        runCatching { windowManager?.addView(status, statusParams); statusView = status }
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var dragged = false
         view.setOnTouchListener { _, event ->
             when (event.actionMasked) {
@@ -189,13 +216,13 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                         val metrics = resources.displayMetrics
                         params.x = (startX - dx.toInt()).coerceIn(0, (metrics.widthPixels - size).coerceAtLeast(0))
                         params.y = (startY - dy.toInt()).coerceIn(0, (metrics.heightPixels - size).coerceAtLeast(0))
-                        runCatching { windowManager?.updateViewLayout(view, params) }
+                        runCatching { windowManager?.updateViewLayout(view, params); updateStatusPosition() }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     if (dragged) prefs.edit().putInt("x", params.x).putInt("y", params.y).apply()
-                    else beginListening()
+                    else if (listening) stopListening("شنیدن متوقف شد.") else beginListening()
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> true
@@ -203,6 +230,23 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
         }
         runCatching { windowManager?.addView(view, params); bubble = view }
+        setBubbleState(STATE_IDLE)
+    }
+
+    private fun updateStatusPosition() {
+        val params = bubbleParams ?: return
+        val status = statusView ?: return
+        val density = resources.displayMetrics.density
+        val statusParams = status.layoutParams as? WindowManager.LayoutParams ?: return
+        statusParams.x = params.x
+        statusParams.y = params.y + (60 * density).toInt() + (8 * density).toInt()
+        runCatching { windowManager?.updateViewLayout(status, statusParams) }
+    }
+
+    private fun stopListening(message: String = "شنیدن متوقف شد.") {
+        listening = false
+        runCatching { recognizer?.cancel() }
+        showStatus(message, STATE_IDLE)
     }
 
     private fun beginListening() {
@@ -459,11 +503,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         if (bubble == null && (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))) showBubble()
         when (intent?.action) {
             ACTION_LISTEN -> beginListening()
-            ACTION_STOP_LISTENING -> {
-                listening = false
-                recognizer?.cancel()
-                showStatus("شنیدن متوقف شد.", STATE_IDLE)
-            }
+            ACTION_STOP_LISTENING -> stopListening()
         }
         return START_STICKY
     }
@@ -478,7 +518,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         tts = null
         runCatching { localModel.close() }
         bubble?.let { view -> runCatching { windowManager?.removeView(view) } }
+        statusView?.let { view -> runCatching { windowManager?.removeView(view) } }
         bubble = null
+        statusView = null
+        bubbleParams = null
         super.onDestroy()
     }
 
