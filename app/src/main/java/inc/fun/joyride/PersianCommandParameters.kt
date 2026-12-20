@@ -9,31 +9,38 @@ object PersianCommandParameters {
         "سیزده" to 13, "چهارده" to 14, "پانزده" to 15, "شانزده" to 16,
         "هفده" to 17, "هجده" to 18, "نوزده" to 19, "بیست" to 20,
         "سی" to 30, "چهل" to 40, "پنجاه" to 50, "شصت" to 60,
-        "هفتاد" to 70, "هشتاد" to 80, "نود" to 90, "صد" to 100
+        "هفتاد" to 70, "هشتاد" to 80, "نود" to 90,
+        "صد" to 100, "دویست" to 200, "سیصد" to 300, "چهارصد" to 400,
+        "پانصد" to 500, "ششصد" to 600, "هفتصد" to 700,
+        "هشتصد" to 800, "نهصد" to 900
     )
 
     private fun numberValue(value: String): Long? {
         value.toLongOrNull()?.let { return it }
         numbers[value]?.toLong()?.let { return it }
-        val parts = value.split(" و ")
-        if (parts.size != 2) return null
-        val tens = numbers[parts[0]] ?: return null
-        val units = numbers[parts[1]] ?: return null
-        if (tens !in 20..90 || tens % 10 != 0 || units !in 1..9) return null
-        return (tens + units).toLong()
+        val parts = value.split(Regex("\\s+و\\s+")).map { it.trim() }
+        if (parts.size !in 2..3 || parts.any { it.isEmpty() }) return null
+        val values = parts.map { numbers[it] ?: return null }
+        return when {
+            values.size == 2 && values[0] in 100..900 && values[0] % 100 == 0 && values[1] in 1..99 -> (values[0] + values[1]).toLong()
+            values.size == 2 && values[0] in 20..90 && values[0] % 10 == 0 && values[1] in 1..9 -> (values[0] + values[1]).toLong()
+            values.size == 3 && values[0] in 100..900 && values[0] % 100 == 0 && values[1] in 20..90 && values[1] % 10 == 0 && values[2] in 1..9 -> (values[0] + values[1] + values[2]).toLong()
+            else -> null
+        }
     }
 
-    private fun hasPeriod(text: String, period: String): Boolean =
+    /** Regex fragment for bounded Persian number words, including hundreds. */
+    private fun spokenNumberPattern(): String {
+        val atoms = numbers.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }
+        return "(?:$atoms)(?:\\s+و\\s+(?:$atoms)){0,2}"
+    }
+
         PersianIntentEngine.containsPhrase(text, period)
 
     /** Parses a spoken alarm clock time; the caller must resolve AM/PM when needed. */
     fun parseAlarmTime(input: String): Pair<Int, Int>? {
         val text = PersianTextNormalizer.normalize(input)
-        val numberWords = numbers.keys.sortedByDescending { it.length }
-            .joinToString("|") { Regex.escape(it) }
-        val unitWords = listOf("یک", "اول", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه")
-            .joinToString("|") { Regex.escape(it) }
-        val spokenNumber = "(?:(?:$numberWords)(?:\\s+و\\s+(?:$unitWords))?)"
+        val spokenNumber = spokenNumberPattern()
         val halfHourPattern = Regex(
             """(?<![\p{L}\d])(?:ساعت\s*)?(\d{1,2}|$spokenNumber)\s+و\s+نیم(?![\p{L}\d])"""
         )
@@ -85,9 +92,7 @@ object PersianCommandParameters {
     /** Parses an explicit Persian volume percentage from digits or spoken numbers. */
     fun parseVolumePercent(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
-        val numberWords = numbers.keys.sortedByDescending { it.length }
-            .joinToString("|") { Regex.escape(it) }
-        val spokenNumber = "(?:(?:$numberWords)(?:\\s+و\\s+(?:$numberWords))?)"
+        val spokenNumber = spokenNumberPattern()
         val match = Regex(
             "(?<![\\p{L}\\d])(\\d{1,3}|$spokenNumber)\\s*(?:درصد|٪|%)"
         ).find(text) ?: return null
@@ -98,8 +103,8 @@ object PersianCommandParameters {
     fun parseTimerSeconds(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
         if (text.isBlank()) return null
-        val numberAtom = "(?:\\d+|نیم|صفر|یک|اول|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود|صد)"
-        val durationPattern = Regex("($numberAtom(?:\\s+و\\s+$numberAtom)?)\\s*(ساعت|دقیقه|ثانیه)")
+        val numberAtom = "(?:\\d+|نیم|${numbers.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }})"
+        val durationPattern = Regex("($numberAtom(?:\\s+و\\s+$numberAtom){0,2})\\s*(ساعت|دقیقه|ثانیه)")
         var total = 0L
         var found = false
         durationPattern.findAll(text).forEach { match ->
@@ -157,8 +162,7 @@ object PersianCommandParameters {
     fun parseSpokenNumber(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
         Regex("""(?<![\p{L}\d])(\d{1,6})(?![\p{L}\d])""").find(text)?.value?.toIntOrNull()?.let { return it }
-        val atoms = numbers.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }
-        val match = Regex("""(?<![\p{L}])($atoms(?:\s+و\s+(?:$atoms))?)(?![\p{L}])""").find(text) ?: return null
+        val match = Regex("""(?<![\\p{L}])(${spokenNumberPattern()})(?![\\p{L}])""").find(text) ?: return null
         return numberValue(match.groupValues[1])?.takeIf { it <= Int.MAX_VALUE }?.toInt()
     }
 
