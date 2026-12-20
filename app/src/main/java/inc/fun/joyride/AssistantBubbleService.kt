@@ -1,7 +1,7 @@
 package inc.`fun`.joyride
 
 import android.Manifest
-import android.app.AlarmClock
+import android.provider.AlarmClock
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
