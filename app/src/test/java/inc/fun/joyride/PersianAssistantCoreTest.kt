@@ -1298,4 +1298,29 @@ class PersianAssistantCoreTest {
         }
     }
 
+
+    @Test fun recognizesCurrentDeviceDateAndTimeQuestionsInPersian() {
+        listOf(
+            "الان ساعت چنده؟",
+            "امروز چندمه؟",
+            "امروز چه روزیه؟",
+            "تاریخ امروز رو بگو",
+            "روز و ماه و سال چیه؟",
+            "تاریخ و زمان گوشی رو اعلام کن",
+            "ساعت گوشی چنده"
+        ).forEach { phrase ->
+            assertTrue(phrase, PersianCommandUnderstanding.isDateTimeQuestion(phrase))
+        }
+    }
+
+    @Test fun doesNotConfuseDateTimeQuestionsWithChangingDateSettings() {
+        listOf(
+            "تنظیمات تاریخ را باز کن",
+            "تاریخ تولد علی چیست؟",
+            "برای فردا ساعت هفت زنگ بگذار"
+        ).forEach { phrase ->
+            assertFalse(phrase, PersianCommandUnderstanding.isDateTimeQuestion(phrase))
+        }
+    }
+
 }
