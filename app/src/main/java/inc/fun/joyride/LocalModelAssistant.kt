@@ -308,12 +308,24 @@ class LocalModelAssistant(private val context: Context) {
             conversation = null
             runCatching { engine?.close() }
             engine = null
-            if (backupFile.exists()) check(backupFile.delete()) { "مدل جدید فعال شد اما پاک‌کردن نسخه پشتیبان ممکن نشد." }
+            // The new model is already active. Backup cleanup is best-effort:
+            // a filesystem cleanup failure must not roll back the active model
+            // while leaving its native inference context pointing at the new file.
+            val backupRetained = backupFile.exists() && !backupFile.delete()
             if (failedFile.exists()) failedFile.delete()
-            main.post { onState("مدل فارسی محلی با موفقیت بارگذاری شد.") }
+            main.post {
+                onState(
+                    if (backupRetained) {
+                        "مدل فارسی محلی فعال شد؛ حذف نسخه پشتیبان ممکن نشد و فایل آن حفظ شد."
+                    } else {
+                        "مدل فارسی محلی با موفقیت بارگذاری شد."
+                    }
+                )
+            }
         } catch (error: Exception) {
             candidate?.let { runCatching { Llama.releaseModel(it) } }
-            val restored = if (backupFile.isFile) {
+            val hadPreviousModel = backupFile.isFile
+            val restored = if (hadPreviousModel) {
                 LocalModelFileRecovery.restoreBackupAfterLoadFailure(modelFile, backupFile, failedFile)
             } else if (installed && modelFile.exists()) {
                 if (failedFile.exists()) failedFile.delete()
@@ -323,7 +335,7 @@ class LocalModelAssistant(private val context: Context) {
             main.post {
                 onState(
                     "مدل فارسی نصب نشد؛ " +
-                        LocalModelFileRecovery.installFailureRecoveryMessage(backupFile.exists(), restored) +
+                        LocalModelFileRecovery.installFailureRecoveryMessage(hadPreviousModel, restored) +
                         " ${error.message ?: "خطای ناشناخته"}"
                 )
             }
