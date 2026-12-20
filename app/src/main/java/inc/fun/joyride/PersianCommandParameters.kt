@@ -172,7 +172,10 @@ object PersianCommandParameters {
             PersianIntentEngine.containsPhrase(text, it)
         }
         val destination = if (routeRequest) Regex("""(?:به\s+(?:(?:سمت|مقصد)\s+)?|تا\s+|مقصد\s+)([^،؛,.]+)""")
-            .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() } else null
+            .find(text)?.groupValues?.get(1)?.trim()
+            ?.replace(Regex("""\s+(?:(?:را|رو)\s+)?(?:باز کن|پیدا کن|نشان بده|نمایش بده|برو)$"""), "")
+            ?.removeSuffix(" را")?.removeSuffix(" رو")?.trim()
+            ?.takeIf { it.isNotBlank() } else null
         val recipient = Regex("""(?:برای\s+|به\s+)([\p{L}‌]+(?:\s+[\p{L}‌]+){0,2})(?=\s+(?:پیام|پیامک|زنگ|تماس|متن|بفرست|ارسال)|$)""")
             .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() && destination == null }
         val number = PersianIntentEngine.extractPhoneNumber(raw)
