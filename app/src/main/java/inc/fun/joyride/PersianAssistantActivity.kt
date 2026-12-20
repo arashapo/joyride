@@ -1140,15 +1140,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         val choices = pendingSmsContactChoices
         if (choices.isEmpty()) return null
         val text = PersianIntentEngine.canonicalize(raw)
-        val ordinal = when {
-            listOf("اولی", "اول", "شماره یک", "شماره ۱").any { PersianIntentEngine.containsPhrase(text, it) } -> 0
-            listOf("دومی", "دوم", "شماره دو", "شماره ۲").any { PersianIntentEngine.containsPhrase(text, it) } -> 1
-            listOf("سومی", "سوم", "شماره سه", "شماره ۳").any { PersianIntentEngine.containsPhrase(text, it) } -> 2
-            listOf("چهارمی", "چهارم", "شماره چهار", "شماره ۴").any { PersianIntentEngine.containsPhrase(text, it) } -> 3
-            listOf("پنجمی", "پنجم", "شماره پنج", "شماره ۵").any { PersianIntentEngine.containsPhrase(text, it) } -> 4
-            else -> -1
-        }
-        if (ordinal >= 0) return choices.getOrNull(ordinal)
+        val ordinal = PersianCommandParameters.parseContactChoiceIndex(text)
+        if (ordinal != null) return choices.getOrNull(ordinal)
         val byName = choices.filter { PersianIntentEngine.canonicalize(it.displayName) == text }
         if (byName.size == 1) return byName.single()
         val spokenDigits = PersianIntentEngine.normalizePhoneNumber(raw)
@@ -1165,6 +1158,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private fun clearPendingNamedSms() {
         pendingSmsBody = ""
         pendingSmsRecipientName = null
+        pendingPreparedSmsRecipientName = null
         awaitingSmsChannel = false
         pendingSmsContactChoices = emptyList()
     }
