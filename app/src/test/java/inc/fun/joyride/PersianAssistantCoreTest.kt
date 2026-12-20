@@ -696,4 +696,36 @@ class PersianAssistantCoreTest {
     }
 
 
+
+    @Test fun plansOnlyExplicitlySequencedSupportedPersianActions() {
+        val plan = AssistantCommandPlanner.createPlan(
+            "وای فای رو روشن کن و بعد بلوتوث رو روشن کن"
+        )
+        assertEquals(listOf("وای فای رو روشن کن", "بلوتوث رو روشن کن"), plan)
+
+        val threeSteps = AssistantCommandPlanner.createPlan(
+            "دوربین رو باز کن و سپس نقشه رو باز کن و بعد تقویم رو باز کن"
+        )
+        assertEquals(3, threeSteps?.size)
+    }
+
+    @Test fun rejectsUnsafeAmbiguousAndOverlongMultiStepPlans() {
+        assertNull(
+            AssistantCommandPlanner.createPlan(
+                "وای فای رو روشن کن و بعد بلوتوث رو خاموش نکن"
+            )
+        )
+        assertNull(
+            AssistantCommandPlanner.createPlan(
+                "وای فای رو روشن کن و بعد کار نامشخصی انجام بده"
+            )
+        )
+        assertNull(
+            AssistantCommandPlanner.createPlan(
+                "وای فای رو روشن کن و بعد بلوتوث رو روشن کن و سپس دوربین رو باز کن و بعد نقشه رو باز کن و سپس تقویم رو باز کن"
+            )
+        )
+        assertNull(AssistantCommandPlanner.createPlan("وای فای رو روشن کن"))
+    }
+
 }
