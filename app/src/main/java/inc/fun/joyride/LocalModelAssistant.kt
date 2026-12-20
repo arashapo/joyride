@@ -35,6 +35,14 @@ class LocalModelAssistant(private val context: Context) {
         // Activity recreation can create a second assistant instance while an
         // earlier import is still running. Serialize access to the shared files.
         private val modelStorageLock = Any()
+
+        internal fun chooseTranscriptFromModelOutput(output: String, candidates: List<String>): String? {
+            val json = Regex("\\{[\\s\\S]*?\\}").find(output)?.value ?: return null
+            val obj = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return null
+            val index = obj.optInt("id", -1)
+            val confidence = obj.optDouble("confidence", 0.0)
+            return candidates.getOrNull(index)?.takeIf { confidence >= 0.72 }
+        }
     }
 
     fun loadExisting(onState: (String) -> Unit) {
@@ -79,7 +87,7 @@ class LocalModelAssistant(private val context: Context) {
                     uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
                 )?.use { cursor ->
                     if (cursor.moveToFirst()) cursor.getString(0) else null
-                }.orEmpty()
+                }.orEmpty().ifBlank { uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':').orEmpty() }
                 val mimeType = context.contentResolver.getType(uri).orEmpty()
                 val isGguf = displayName.endsWith(".gguf", ignoreCase = true) ||
                     mimeType.contains("gguf", ignoreCase = true)
@@ -520,12 +528,7 @@ class LocalModelAssistant(private val context: Context) {
                     try { classifier.sendMessage(prompt)?.toString().orEmpty() }
                     finally { runCatching { classifier.close() } }
                 }
-                val json = Regex("\\{[\\s\\S]*?\\}").find(output)?.value
-                    ?: return@runCatching null
-                val obj = org.json.JSONObject(json)
-                val index = obj.optInt("id", -1)
-                val confidence = obj.optDouble("confidence", 0.0)
-                if (index !in candidates.indices || confidence < 0.72) null else candidates[index]
+                chooseTranscriptFromModelOutput(output, candidates)
             }.getOrNull()
             main.post { onResult(selected) }
         }
