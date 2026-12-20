@@ -38,9 +38,19 @@ class AssistantAccessibilityService : AccessibilityService() {
                 val description = node.contentDescription?.toString()?.trim().orEmpty()
                 if (value.isNotBlank()) allText.add(value)
                 if (description.isNotBlank()) allText.add(description)
-                if (!node.isEditable && value.isNotBlank()) recipientText.add(value)
-                if (!node.isEditable && description.isNotBlank()) recipientText.add(description)
-                if (node.isEditable && !node.isPassword && value.isNotBlank()) editableText.add(value)
+                val viewId = node.viewIdResourceName
+                val recipientField = isRecipientField(viewId, description)
+                val messageComposer = isMessageComposer(viewId, description, node.hintText?.toString())
+                if (recipientField) {
+                    if (value.isNotBlank()) recipientText.add(value)
+                    if (description.isNotBlank()) recipientText.add(description)
+                }
+                // Do not treat arbitrary editable text elsewhere in the SMS app
+                // as the message body. If the composer cannot be identified,
+                // fail closed and leave the Send button untouched.
+                if (node.isEditable && !node.isPassword && messageComposer && value.isNotBlank()) {
+                    editableText.add(value)
+                }
                 for (index in 0 until node.childCount) {
                     val child = runCatching { node.getChild(index) }.getOrNull() ?: continue
                     try { scan(child, depth + 1) } finally { runCatching { child.recycle() } }
@@ -83,6 +93,23 @@ class AssistantAccessibilityService : AccessibilityService() {
         } finally {
             runCatching { root.recycle() }
         }
+    }
+
+    internal fun isRecipientField(viewId: String?, description: String?): Boolean {
+        val identity = "${viewId.orEmpty()} ${description.orEmpty()}".lowercase()
+        return listOf("recipient", "address", "contact", "گیرنده", "مخاطب")
+            .any { identity.contains(it) }
+    }
+
+    internal fun isMessageComposer(
+        viewId: String?,
+        description: String?,
+        hint: String?
+    ): Boolean {
+        if (isRecipientField(viewId, description)) return false
+        val identity = "${viewId.orEmpty()} ${description.orEmpty()} ${hint.orEmpty()}".lowercase()
+        return listOf("message", "compose", "sms_body", "text_input", "پیام", "متن پیام")
+            .any { identity.contains(it) }
     }
 
     private fun digitsOnly(value: String): String = value.map { ch ->
