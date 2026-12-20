@@ -19,7 +19,7 @@ object AssistantCommandPlanner {
                 ).trim()
             }
             .filter { it.isNotBlank() }
-        if (steps.size !in 2..4) return null
+        if (steps.size !in 2..20) return null
         if (steps.any {
                 PersianCommandUnderstanding.understand(it).kind ==
                     PersianCommandUnderstanding.Kind.NEGATED
