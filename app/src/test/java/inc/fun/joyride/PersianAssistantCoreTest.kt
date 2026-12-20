@@ -713,19 +713,18 @@ class PersianAssistantCoreTest {
         assertTrue(
             AssistantCommandPlanner.createPlan(
                 "وای فای رو روشن کن و بعد بلوتوث رو خاموش نکن"
-            )
+            ) == null
         )
-        assertNull(
+        assertTrue(
             AssistantCommandPlanner.createPlan(
                 "وای فای رو روشن کن و بعد کار نامشخصی انجام بده"
-            )
+            ) == null
         )
-        assertNull(
+        assertTrue(
             AssistantCommandPlanner.createPlan(
                 "وای فای رو روشن کن و بعد بلوتوث رو روشن کن و سپس دوربین رو باز کن و بعد نقشه رو باز کن و سپس تقویم رو باز کن"
-            )
+            ) == null
         )
         assertTrue(AssistantCommandPlanner.createPlan("وای فای رو روشن کن") == null)
     }
-
 }
