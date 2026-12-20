@@ -96,21 +96,21 @@ object PersianIntentEngine {
         text = text.split(" ").joinToString(" ") { wordVariants[it] ?: it }.trim()
         // Speech transcripts frequently omit spaces and use colloquial verb spellings.
         val spokenForms = listOf(
-            Regex("""(?<!\\S)می\\s*خوام(?!\\S)""") to "می خواهم",
-            Regex("""(?<!\\S)نمی\\s*خوام(?!\\S)""") to "نمی خواهم",
-            Regex("""(?<!\\S)می\\s*تونه(?!\\S)""") to "می تواند",
-            Regex("""(?<!\\S)میتونه(?!\\S)""") to "می تواند",
-            Regex("""(?<!\\S)نمیتونه(?!\\S)""") to "نمی تواند",
-            Regex("""(?<!\\S)نمی\\s*تونه(?!\\S)""") to "نمی تواند",
-            Regex("""(?<!\\S)می\\s*شه(?!\\S)""") to "می شود",
-            Regex("""(?<!\\S)نمی\\s*شه(?!\\S)""") to "نمی شود",
-            Regex("""(?<!\\S)می\\s*تونم(?!\\S)""") to "می توانم",
-            Regex("""(?<!\\S)نمی\\s*تونم(?!\\S)""") to "نمی توانم",
-            Regex("""(?<!\\S)می\\s*تونیم(?!\\S)""") to "می توانیم",
-            Regex("""(?<!\\S)نمی\\s*تونیم(?!\\S)""") to "نمی توانیم"
+            Regex("""(?<!\S)می\s*خوام(?!\S)""") to "می خواهم",
+            Regex("""(?<!\S)نمی\s*خوام(?!\S)""") to "نمی خواهم",
+            Regex("""(?<!\S)می\s*تونه(?!\S)""") to "می تواند",
+            Regex("""(?<!\S)میتونه(?!\S)""") to "می تواند",
+            Regex("""(?<!\S)نمیتونه(?!\S)""") to "نمی تواند",
+            Regex("""(?<!\S)نمی\s*تونه(?!\S)""") to "نمی تواند",
+            Regex("""(?<!\S)می\s*شه(?!\S)""") to "می شود",
+            Regex("""(?<!\S)نمی\s*شه(?!\S)""") to "نمی شود",
+            Regex("""(?<!\S)می\s*تونم(?!\S)""") to "می توانم",
+            Regex("""(?<!\S)نمی\s*تونم(?!\S)""") to "نمی توانم",
+            Regex("""(?<!\S)می\s*تونیم(?!\S)""") to "می توانیم",
+            Regex("""(?<!\S)نمی\s*تونیم(?!\S)""") to "نمی توانیم"
         )
         spokenForms.forEach { (pattern, replacement) -> text = pattern.replace(text, replacement) }
-        text = text.replace(Regex("""\\s+"""), " ").trim()
+        text = text.replace(Regex("""\s+"""), " ").trim()
         // Normalize attached colloquial verb suffixes after diacritics are removed.
         text = text.replace(
             Regex("(?<!\\S)(فعال|روشن|خاموش|قطع|وصل)ش?(?=\\s|$)"),
