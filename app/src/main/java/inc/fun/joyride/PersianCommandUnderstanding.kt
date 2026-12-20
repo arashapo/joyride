@@ -352,7 +352,7 @@ object PersianCommandUnderstanding {
         // condition/action boundary from common state predicates when that
         // punctuation was the only separator.
         val status = Regex(
-            """^(.+?(?:روشن|خاموش|وصل|قطع|کم|زیاد|فعال|غیرفعال)\\s+(?:بود|بوده|است|هست|نیست|نبود|نباشد|نباشه))\\s+(.+)$"""
+            """^(.+?(?:روشن|خاموش|وصل|قطع|کم|زیاد|فعال|غیرفعال)\s+(?:بود|بوده|است|هست|نیست|نبود|نباشد|نباشه))\s+(.+)$"""
         ).find(main)
         val condition = (explicit?.groupValues?.get(1) ?: comma?.groupValues?.get(1)
             ?: status?.groupValues?.get(1))?.trim() ?: return null
