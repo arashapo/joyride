@@ -350,8 +350,9 @@ object PersianCommandUnderstanding {
     fun isSendLastReadTextRequest(raw: String): Boolean {
         val text = PersianIntentEngine.canonicalize(raw)
         val refersToReadText = listOf(
-            "همین متن", "همون متن", "اون متن", "متنی که خواندی",
-            "متنی که خوندی", "متن خوانده شده", "متن صفحه"
+            "همین متن", "این متن", "همون متن", "اون متن", "متنی که خواندی",
+            "متنی که خوندی", "متنی که در مرورگر خواندی", "متنی که از صفحه خواندی",
+            "متن خوانده شده", "متن صفحه", "چیزی که خوندی"
         ).any { PersianIntentEngine.containsPhrase(text, it) }
         val asksToSend = listOf(
             "بفرست", "ارسال کن", "پیامک کن", "اس ام اس کن",
