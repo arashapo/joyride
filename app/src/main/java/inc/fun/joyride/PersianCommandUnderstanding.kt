@@ -72,7 +72,7 @@ object PersianCommandUnderstanding {
         "یه مقدار کمترش کن", "کمی پایین‌تر بیارش", "بذار روی کمترین حالت", "کمترش کن لطفا", "یه ذره کم کن", "تا ته بیار پایین", "کمترینش کن")
     private val setPhrases = listOf("تنظیم کن", "تنظیمش کن", "بذار", "قرار بده", "ثبت کن")
     private val openPhrases = listOf("باز کن", "بازش کن", "باز کنی", "بازش کنی", "اجرا کن", "اجرا کنی", "اجراش کنی", "بیارش بالا", "بیاورش بالا", "نشون بده", "نمایش بده", "نشونم بده", "بیار جلو", "برو تو", "برو داخل", "برو به",
-        "واردش شو", "برو داخلش", "برنامه رو بیار بالا", "صفحه اش رو باز کن")
+        "واردش شو", "برو داخلش", "برنامه رو بیار بالا", "صفحه اش رو باز کن", "باز کنم", "باز کنید", "باز نمایید", "باز بفرمایید", "نشون بدی", "اجرا کنم", "اجرا کنید")
 
     fun isCompatibleAction(result: Result): Boolean {
         if (result.kind != Kind.ACTION) return false
@@ -264,9 +264,13 @@ object PersianCommandUnderstanding {
         if (PersianIntentEngine.isInformationRequest(text)) {
             return Result(Kind.QUESTION, normalizedCommand = text, confidence = 0.96f)
         }
-        if (listOf("اگر ", "چنانچه ", "هر وقت ", "در صورتی که ", "به شرطی که ", "وگرنه", "در غیر این صورت", "اون موقع").any {
-                PersianIntentEngine.containsPhrase(text, it)
-            }) {
+        val politeIfPrefix = listOf(
+            "اگر ممکنه ", "اگر ممکن است ", "اگر می شود ", "اگر امکان دارد ",
+            "اگر امکانش هست ", "اگر لطف کنید "
+        ).any { text.startsWith(it) }
+        if (!politeIfPrefix && listOf(
+                "اگر ", "چنانچه ", "هر وقت ", "در صورتی که ", "به شرطی که ", "وگرنه", "در غیر این صورت", "اون موقع"
+            ).any { PersianIntentEngine.containsPhrase(text, it) }) {
             return Result(
                 Kind.AMBIGUOUS,
                 normalizedCommand = text,
