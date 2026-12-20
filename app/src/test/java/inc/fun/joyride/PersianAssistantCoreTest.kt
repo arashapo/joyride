@@ -1670,4 +1670,56 @@ class PersianAssistantCoreTest {
     }
 
 
+
+
+    @Test fun onlyIdentifiesRecipientAndMessageComposerFieldsForConfirmedSmsAutomation() {
+        assertTrue(
+            AssistantAccessibilityService.isRecipientField(
+                "com.example:id/recipient_input",
+                null
+            )
+        )
+        assertTrue(
+            AssistantAccessibilityService.isRecipientField(
+                null,
+                "شماره گیرنده"
+            )
+        )
+        assertFalse(
+            AssistantAccessibilityService.isRecipientField(
+                "com.example:id/message_body",
+                "سلام"
+            )
+        )
+
+        assertTrue(
+            AssistantAccessibilityService.isMessageComposer(
+                "com.example:id/message_input",
+                null,
+                null
+            )
+        )
+        assertTrue(
+            AssistantAccessibilityService.isMessageComposer(
+                null,
+                null,
+                "متن پیام"
+            )
+        )
+        assertFalse(
+            AssistantAccessibilityService.isMessageComposer(
+                "com.example:id/recipient_input",
+                null,
+                "گیرنده"
+            )
+        )
+        assertFalse(
+            AssistantAccessibilityService.isMessageComposer(
+                "com.example:id/search_input",
+                null,
+                "جستجو"
+            )
+        )
+    }
+
 }
