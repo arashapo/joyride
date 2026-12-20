@@ -60,6 +60,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private var bubbleState = STATE_IDLE
     private var listening = false
     private var speechReady = false
+    private var pendingConfirmation: PersianCommandUnderstanding.Result? = null
+    private var pendingConfirmationText: String = ""
     private lateinit var lastNotification: Notification
 
     override fun onCreate() {
@@ -260,7 +262,22 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     } else {
                         memory.add("user", phrase)
                         showStatus(phrase, STATE_WORKING)
-                        executeCommand(phrase)
+                        val pending = pendingConfirmation
+                        if (pending != null) {
+                            val answer = PersianIntentEngine.canonicalize(phrase)
+                            pendingConfirmation = null
+                            val original = pendingConfirmationText
+                            pendingConfirmationText = ""
+                            if (PersianIntentEngine.matchesAny(answer, "بله", "آره", "درسته", "تأیید", "تایید", "انجام بده")) {
+                                executeCommand(original, pending)
+                            } else if (PersianIntentEngine.matchesAny(answer, "نه", "خیر", "لغو", "انصراف")) {
+                                reply("عملیات لغو شد و هیچ تغییری اعمال نکردم.")
+                            } else {
+                                reply("پاسخ تأیید روشن نبود؛ عملیات لغو شد.")
+                            }
+                        } else {
+                            executeCommand(phrase)
+                        }
                     }
                 }
                 override fun onPartialResults(partialResults: Bundle?) {}
@@ -294,8 +311,27 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         })
     }
 
-    private fun executeCommand(raw: String) {
-        val understood = PersianCommandUnderstanding.understand(raw)
+    private fun executeCommand(
+        raw: String,
+        interpreted: PersianCommandUnderstanding.Result? = null
+    ) {
+        if (PersianCommandLibrary.isHelpRequest(raw)) {
+            reply(PersianCommandLibrary.helpText())
+            return
+        }
+        val rememberPrefixes = listOf("یادت باشه", "یادت بمونه", "این رو به خاطر بسپار", "این را به خاطر بسپار", "به خاطر بسپار که", "یادداشت کن که")
+        val rememberPrefix = rememberPrefixes.firstOrNull { PersianIntentEngine.containsPhrase(raw, it) }
+        if (rememberPrefix != null) {
+            val preference = PersianIntentEngine.canonicalize(raw).replaceFirst(rememberPrefix, "").trim().removePrefix("که ")
+            if (!memory.isPreferenceMemoryEnabled()) reply("برای ذخیره ترجیحات، ابتدا حافظه ترجیحات را از صفحه اصلی برنامه فعال کنید.")
+            else if (preference.isBlank()) reply("چه چیزی را می‌خواهید به خاطر بسپارم؟")
+            else {
+                memory.savePreference(preference)
+                reply("این ترجیح فقط در حافظه محلی برنامه ذخیره شد.")
+            }
+            return
+        }
+        val understood = interpreted ?: PersianCommandUnderstanding.understand(raw)
         if (understood.kind == PersianCommandUnderstanding.Kind.NEGATED) {
             reply("متوجه شدم که نمی‌خواهید این کار انجام شود؛ هیچ تغییری اعمال نکردم."); return
         }
@@ -303,9 +339,25 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             reply(understood.clarification ?: "منظورتان دقیقاً کدام کار است؟"); return
         }
         if (understood.kind == PersianCommandUnderstanding.Kind.QUESTION) {
+            askLocalQuestion(raw)
+            return
+        }
+        if (understood.kind == PersianCommandUnderstanding.Kind.UNKNOWN) {
             val context = memory.recent().takeLast(8).joinToString("\n") { "${it.first}: ${it.second}" }
-            localModel.ask("به فارسی کوتاه پاسخ بده. گفتگو:\n$context\nپرسش: $raw") { answer ->
-                reply(answer ?: "برای پاسخ هوشمند، ابتدا مدل آفلاین را از صفحه اصلی برنامه وارد کنید.")
+            showStatus("در حال بررسی معنای جمله…", STATE_WORKING)
+            localModel.interpretCommand(raw, context) { modelResult ->
+                when (modelResult?.kind) {
+                    PersianCommandUnderstanding.Kind.ACTION -> {
+                        pendingConfirmation = modelResult
+                        pendingConfirmationText = raw
+                        val target = modelResult.target?.canonical ?: "فرمان"
+                        reply("برداشت من «$target» است. برای تأیید، گوی را دوباره لمس کنید و بگویید بله؛ برای لغو بگویید نه.")
+                    }
+                    PersianCommandUnderstanding.Kind.QUESTION -> askLocalQuestion(raw)
+                    PersianCommandUnderstanding.Kind.AMBIGUOUS -> reply("چند برداشت ممکن وجود دارد؛ لطفاً منظورتان را دقیق‌تر بگویید.")
+                    PersianCommandUnderstanding.Kind.NEGATED -> reply("متوجه شدم که نمی‌خواهید این کار انجام شود؛ هیچ تغییری اعمال نکردم.")
+                    else -> reply("منظور جمله روشن نشد. اگر مدل فارسی محلی را نصب کنید، درک جمله‌های آزاد بهتر می‌شود.")
+                }
             }
             return
         }
@@ -368,6 +420,16 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             target == PersianCommandUnderstanding.Target.MAPS -> open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=")), "نقشه باز شد.")
             target == PersianCommandUnderstanding.Target.SETTINGS -> openSettings(Settings.ACTION_SETTINGS, "تنظیمات باز شد.")
             else -> reply("فرمان را شنیدم، اما هنوز اجرای این نوع درخواست از روی گوی به سرویس منتقل نشده است.")
+        }
+    }
+
+    private fun askLocalQuestion(raw: String) {
+        val context = memory.recent().takeLast(8).joinToString("\n") { "${it.first}: ${it.second}" }
+        val preferences = memory.savedPreferences()
+        val preferenceContext = if (preferences.isEmpty()) "" else
+            "\nترجیحات صریحاً ذخیره‌شده کاربر:\n" + preferences.joinToString("\n") { "- $it" }
+        localModel.ask("به فارسی کوتاه پاسخ بده. گفتگو:\n$context$preferenceContext\nپرسش: $raw") { answer ->
+            reply(answer ?: "برای پاسخ هوشمند، ابتدا مدل آفلاین را از صفحه اصلی برنامه وارد کنید.")
         }
     }
 
