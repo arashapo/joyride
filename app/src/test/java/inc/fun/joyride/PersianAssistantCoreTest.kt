@@ -6,6 +6,86 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PersianAssistantCoreTest {
+
+    @Test fun understandsColloquialWifiCommands() {
+        val result = PersianCommandUnderstanding.understand("نت رو قطع کن")
+        assertEquals(PersianCommandUnderstanding.Kind.AMBIGUOUS, result.kind)
+    }
+
+    @Test fun understandsNaturalInternetAndWifiPhrasing() {
+        val result = PersianCommandUnderstanding.understand("میشه اینترنت رو قطع کنی؟")
+        assertEquals(PersianCommandUnderstanding.Kind.AMBIGUOUS, result.kind)
+        assertEquals("منظورتان وای فای است یا اینترنت سیم کارت؟", result.clarification)
+    }
+
+    @Test fun understandsPoliteEnableAndDisableRequests() {
+        assertEquals(
+            PersianCommandUnderstanding.Operation.ENABLE,
+            PersianCommandUnderstanding.understand("لطفاً بلوتوث رو روشن کنی").operation
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Operation.DISABLE,
+            PersianCommandUnderstanding.understand("لطفاً وای فای رو خاموش کنی").operation
+        )
+    }
+
+    @Test fun understandsWifiSynonymsAndInformalSpeech() {
+        val first = PersianCommandUnderstanding.understand("وایفای رو خاموشش کن")
+        val second = PersianCommandUnderstanding.understand("اینترنت بی سیم رو وصل کن")
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, first.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, first.operation)
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, second.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, second.operation)
+    }
+
+    @Test fun understandsVolumeAndBrightnessOperations() {
+        assertEquals(
+            PersianCommandUnderstanding.Operation.INCREASE,
+            PersianCommandUnderstanding.understand("ولوم رو ببر بالا").operation
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.BRIGHTNESS,
+            PersianCommandUnderstanding.understand("نور صفحه رو کم کن").target
+        )
+    }
+
+    @Test fun separatesQuestionsFromDeviceActions() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.QUESTION,
+            PersianCommandUnderstanding.understand("بلوتوث چیه؟").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.ACTION,
+            PersianCommandUnderstanding.understand("بلوتوث رو روشن کن").kind
+        )
+    }
+
+    @Test fun refusesAmbiguousMultiTargetCommands() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
+            PersianCommandUnderstanding.understand("وای فای و بلوتوث رو روشن کن").kind
+        )
+    }
+
+    @Test fun doesNotExecuteNegatedCommands() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.understand("وای فای رو خاموش نکن").kind
+        )
+    }
+
+
+    @Test fun distinguishesConversationalQuestionsFromPoliteCommands() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.QUESTION,
+            PersianCommandUnderstanding.understand("اینترنت چجوری کار می کنه؟").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
+            PersianCommandUnderstanding.understand("میشه اینترنت رو قطع کنی؟").kind
+        )
+    }
+
     @Test fun validatesModelIntentTargetAndOperationPairs() {
         assertFalse(
             PersianCommandUnderstanding.isCompatibleAction(
@@ -35,6 +115,587 @@ class PersianAssistantCoreTest {
             )
         )
     }
+
+
+    @Test fun recognizesExpandedPhoneAndOrganizerTargets() {
+        assertEquals(
+            PersianCommandUnderstanding.Target.PHONE,
+            PersianCommandUnderstanding.understand("شماره گیر رو باز کن").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.CALENDAR,
+            PersianCommandUnderstanding.understand("تقویم رو باز کن").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.TIMER,
+            PersianCommandUnderstanding.understand("تایمر پنج دقیقه").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.FILES,
+            PersianCommandUnderstanding.understand("مدیریت فایل رو باز کن").target
+        )
+    }
+
+
+    @Test fun understandsExplicitAlarmSchedulingRequest() {
+        val result = PersianCommandUnderstanding.understand("آلارم ساعت ۷:۳۰ صبح بذار")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
+        assertEquals(PersianCommandUnderstanding.Target.ALARM, result.target)
+        assertEquals(PersianCommandUnderstanding.Operation.SET, result.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(result))
+    }
+
+    @Test fun acceptsOnlyOpenOperationForMessagingAndFiles() {
+        assertTrue(
+            PersianCommandUnderstanding.isCompatibleAction(
+                PersianCommandUnderstanding.Result(
+                    PersianCommandUnderstanding.Kind.ACTION,
+                    PersianCommandUnderstanding.Target.MESSAGES,
+                    PersianCommandUnderstanding.Operation.OPEN
+                )
+            )
+        )
+        assertFalse(
+            PersianCommandUnderstanding.isCompatibleAction(
+                PersianCommandUnderstanding.Result(
+                    PersianCommandUnderstanding.Kind.ACTION,
+                    PersianCommandUnderstanding.Target.FILES,
+                    PersianCommandUnderstanding.Operation.DISABLE
+                )
+            )
+        )
+    }
+
+    @Test fun normalizesArabicLettersAndDigits() {
+        assertEquals("کیفیت 123", PersianTextNormalizer.normalize("كیفيت ۱۲۳"))
+    }
+
+    @Test fun detectsExplicitNegation() {
+        assertTrue(PersianIntentEngine.isExplicitlyNegated("وای فای را خاموش نکن"))
+        assertFalse(PersianIntentEngine.isExplicitlyNegated("وای فای را خاموش کن"))
+    }
+
+    @Test fun recognizesInformationRequestsWithoutOpeningDeviceSettings() {
+        assertTrue(PersianIntentEngine.isInformationRequest("بلوتوث چیست؟"))
+        assertTrue(PersianIntentEngine.isInformationRequest("تفاوت وای فای و بلوتوث را توضیح بده"))
+        assertFalse(PersianIntentEngine.isInformationRequest("بلوتوث را روشن کن"))
+    }
+
+    @Test fun detectsMultipleDeviceTargetsBeforeExecutingOne() {
+        assertTrue(PersianIntentEngine.hasMultipleActionTargets("وای فای و بلوتوث را روشن کن"))
+        assertFalse(PersianIntentEngine.hasMultipleActionTargets("وای فای را روشن کن"))
+    }
+
+    @Test fun extractsSearchQueryFromBothWordOrders() {
+        assertEquals("آب و هوا", PersianIntentEngine.extractSearchQuery("جستجو درباره آب و هوا"))
+        assertEquals("آب و هوا", PersianIntentEngine.extractSearchQuery("درباره آب و هوا جستجو کن"))
+    }
+
+    @Test fun plansOnlySupportedMultiStepCommands() {
+        assertEquals(
+            listOf("باز کن دوربین", "بلوتوث را باز کن"),
+            AssistantCommandPlanner.createPlan("باز کن دوربین و بعد بلوتوث را باز کن")
+        )
+        assertEquals(null, AssistantCommandPlanner.createPlan("وای فای را خاموش نکن و بعد بلوتوث"))
+        assertEquals(null, AssistantCommandPlanner.createPlan("کار ناشناخته و بعد بلوتوث"))
+        assertEquals(
+            listOf("باز کن دوربین", "تقویم رو باز کن"),
+            AssistantCommandPlanner.createPlan("باز کن دوربین و بعد تقویم رو باز کن")
+        )
+        assertEquals(
+            listOf("باز کن دوربین", "بلوتوث رو روشن کن", "تقویم رو باز کن"),
+            AssistantCommandPlanner.createPlan("باز کن دوربین، سپس بلوتوث رو روشن کن و بعدش تقویم رو باز کن")
+        )
+        assertEquals(
+            listOf("باز کن دوربین", "تقویم رو باز کن"),
+            AssistantCommandPlanner.createPlan("باز کن دوربین بعد از اون تقویم رو باز کن")
+        )
+        assertEquals(null, AssistantCommandPlanner.createPlan("دوربین و بلوتوث را روشن کن"))
+        assertEquals(null, AssistantCommandPlanner.createPlan("بلوتوث بعدش دوربین"))
+    }
+
+    @Test fun selectsRecognizedActionOverUnrelatedSpeechHypothesis() {
+        assertEquals(
+            "وای فای را خاموش کن",
+            PersianTranscriptSelector.select(listOf("یه چیزی بگو", "وای فای را خاموش کن"))
+        )
+    }
+
+    @Test fun asksForClarificationWhenSpeechHypothesesConflict() {
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(listOf("وای فای را خاموش کن", "بلوتوث را روشن کن"))
+        )
+    }
+
+    @Test fun keepsFirstHypothesisForGeneralConversation() {
+        assertEquals(
+            "امروز چه خبر است؟",
+            PersianTranscriptSelector.select(listOf("امروز چه خبر است؟", "امروز چخبره؟"))
+        )
+    }
+
+    @Test fun installedAppMatcherPrefersExactLabel() {
+        assertEquals(
+            InstalledAppMatcher.Result.Found("pkg.chat"),
+            InstalledAppMatcher.resolve("chat", listOf("pkg.chat" to "Chat", "pkg.chat.business" to "Chat Business"))
+        )
+    }
+
+    @Test fun installedAppMatcherRejectsAmbiguousPrefixes() {
+        assertEquals(
+            InstalledAppMatcher.Result.Ambiguous,
+            InstalledAppMatcher.resolve("chat", listOf("pkg.one" to "Chat One", "pkg.two" to "Chat Two"))
+        )
+    }
+
+    @Test fun installedAppMatcherDoesNotUseUnsafeSubstringMatches() {
+        assertEquals(
+            InstalledAppMatcher.Result.NotFound,
+            InstalledAppMatcher.resolve("gram", listOf("pkg.telegram" to "Telegram"))
+        )
+    }
+
+    @Test fun extractsPhoneNumbersFromPersianAndInternationalDigits() {
+        assertEquals("09123456789", PersianIntentEngine.extractPhoneNumber("به ۰۹۱۲۳۴۵۶۷۸۹ زنگ بزن"))
+        assertEquals("125", PersianIntentEngine.extractPhoneNumber("با شماره ۱۲۵ تماس بگیر"))
+        assertEquals("+14165550123", PersianIntentEngine.extractPhoneNumber("با +1 416 555 0123 تماس بگیر"))
+        assertEquals(null, PersianIntentEngine.extractPhoneNumber("به مادرم زنگ بزن"))
+    }
+
+    @Test fun onlyExtractsSmsTextAfterExplicitMarker() {
+        assertEquals("سلام حالت چطوره", PersianIntentEngine.extractExplicitMessageBody("به 09123456789 پیام بده: سلام حالت چطوره"))
+        assertEquals("", PersianIntentEngine.extractExplicitMessageBody("به 09123456789 پیام بده"))
+        assertEquals(
+            "سلام، حالت چطوره؟",
+            PersianIntentEngine.extractExplicitMessageBody("به 09123456789 پیام بده با متن: سلام، حالت چطوره؟")
+        )
+        assertEquals(
+            "متن ساده",
+            PersianIntentEngine.extractExplicitMessageBody("به 09123456789 پیام بده: متن ساده")
+        )
+    }
+
+    @Test fun recognizesColloquialCallAndMessageCommands() {
+        assertEquals(
+            PersianCommandUnderstanding.Target.PHONE,
+            PersianCommandUnderstanding.understand("به مادرم زنگ بزن").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.MESSAGES,
+            PersianCommandUnderstanding.understand("به دوستم پیام بده").target
+        )
+    }
+
+    @Test fun recognizesAppLaunchRequests() {
+        assertTrue(PersianIntentEngine.isAppLaunchRequest("باز کن دوربین"))
+        assertTrue(PersianIntentEngine.isAppLaunchRequest("دوربین را اجرا کن"))
+        assertTrue(PersianIntentEngine.isAppLaunchRequest("تلگرام رو بیار بالا"))
+        assertTrue(PersianIntentEngine.isAppLaunchRequest("برو تو تلگرام"))
+        assertFalse(PersianIntentEngine.isAppLaunchRequest("دوربین"))
+    }
+
+    @Test fun recognizesAdditionalColloquialWifiRequests() {
+        val off = PersianCommandUnderstanding.understand("نت رو قطع کن")
+        assertEquals(PersianCommandUnderstanding.Kind.AMBIGUOUS, off.kind)
+
+        val on = PersianCommandUnderstanding.understand("اینترنت بی سیم رو وصل کن")
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, on.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, on.operation)
+    }
+
+    @Test fun rejectsModelLikeActionsWithIncompatiblePhoneAndMessageOperations() {
+        assertFalse(PersianCommandUnderstanding.isCompatibleAction(
+            PersianCommandUnderstanding.Result(
+                PersianCommandUnderstanding.Kind.ACTION,
+                PersianCommandUnderstanding.Target.PHONE,
+                PersianCommandUnderstanding.Operation.DISABLE
+            )
+        ))
+        assertFalse(PersianCommandUnderstanding.isCompatibleAction(
+            PersianCommandUnderstanding.Result(
+                PersianCommandUnderstanding.Kind.ACTION,
+                PersianCommandUnderstanding.Target.MESSAGES,
+                PersianCommandUnderstanding.Operation.ENABLE
+            )
+        ))
+    }
+
+    @Test fun keepsPhoneAndSmsTargetsDistinctForColloquialRequests() {
+        assertEquals(
+            PersianCommandUnderstanding.Target.PHONE,
+            PersianCommandUnderstanding.understand("به مادرم زنگ بزن").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.MESSAGES,
+            PersianCommandUnderstanding.understand("به مادرم پیام بده").target
+        )
+    }
+
+
+    @Test fun understandsAttachedPersianObjectMarkersAndSpokenForms() {
+        val cases = listOf(
+            "بلوتوثو روشن کن" to (PersianCommandUnderstanding.Target.BLUETOOTH to PersianCommandUnderstanding.Operation.ENABLE),
+            "وایفای رو روشنش کن" to (PersianCommandUnderstanding.Target.WIFI to PersianCommandUnderstanding.Operation.ENABLE),
+            "میشه بلوتوث رو فعالش کنی" to (PersianCommandUnderstanding.Target.BLUETOOTH to PersianCommandUnderstanding.Operation.ENABLE),
+            "لطفا وایفای رو خاموشش کن" to (PersianCommandUnderstanding.Target.WIFI to PersianCommandUnderstanding.Operation.DISABLE)
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
+            PersianCommandUnderstanding.understand("نتو قطع کن").kind
+        )
+        cases.forEach { (phrase, expected) ->
+            val actual = PersianCommandUnderstanding.understand(phrase)
+            assertEquals(phrase, expected.first, actual.target)
+            assertEquals(phrase, expected.second, actual.operation)
+            assertTrue(phrase, PersianCommandUnderstanding.isCompatibleAction(actual))
+        }
+    }
+
+    @Test fun keepsQuestionsAndNegationAheadOfExpandedColloquialAliases() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.QUESTION,
+            PersianCommandUnderstanding.understand("بلوتوث چجوری کار می کنه؟").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.understand("نمیخوام وایفای روشن بشه").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
+            PersianCommandUnderstanding.understand("بلوتوث و وای فای رو روشن کن").kind
+        )
+    }
+
+    @Test fun recognizesEverydayVolumeAndLocationPhrases() {
+        assertEquals(
+            PersianCommandUnderstanding.Target.VOLUME,
+            PersianCommandUnderstanding.understand("صدای گوشی رو بیشتر کن").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Operation.DECREASE,
+            PersianCommandUnderstanding.understand("ولومو آروم کن").operation
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.LOCATION,
+            PersianCommandUnderstanding.understand("جی پی اس رو باز کن").target
+        )
+    }
+
+
+    @Test fun normalizesArabicDiacriticsAndColloquialContractions() {
+        assertEquals("سلام علیکم", PersianTextNormalizer.normalize("سَلام عَلَيْكُم"))
+        assertEquals("می خواهم اینترنت را قطع کنم", PersianIntentEngine.canonicalize("می‌خوام اینترنت رو قطع کنم"))
+        assertEquals("بلوتوث را روشن کن", PersianIntentEngine.canonicalize("بلوتوثو روشن کن"))
+    }
+
+    @Test fun understandsMoreColloquialVerbAndObjectForms() {
+        val active = PersianCommandUnderstanding.understand("میشه بلوتوث رو فعالش کنی")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, active.kind)
+        assertEquals(PersianCommandUnderstanding.Target.BLUETOOTH, active.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, active.operation)
+
+        val volume = PersianCommandUnderstanding.understand("صداشو کم کن")
+        assertEquals(PersianCommandUnderstanding.Target.VOLUME, volume.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DECREASE, volume.operation)
+    }
+
+    @Test fun prioritizesQuestionsOverNegativeQuestionWording() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.QUESTION,
+            PersianCommandUnderstanding.understand("چرا وای فای رو خاموش نکنم؟").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.understand("نمی خوام وای فای روشن بشه").kind
+        )
+    }
+
+    @Test fun speechSelectorRejectsDifferentOperationsOnSameTarget() {
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(listOf("بلوتوث رو روشن کن", "بلوتوث رو خاموش کن"))
+        )
+        assertEquals(
+            "میشه بلوتوث رو فعالش کنی",
+            PersianTranscriptSelector.select(listOf("یه چیزی بگو", "میشه بلوتوث رو فعالش کنی"))
+        )
+    }
+
+
+    @Test fun asksWhichInternetConnectionTheUserMeans() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
+            PersianCommandUnderstanding.understand("دیتای گوشی رو خاموش کن").kind
+        )
+        val wifi = PersianCommandUnderstanding.understand("اینترنت بی سیم رو وصل کن")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, wifi.kind)
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, wifi.target)
+    }
+
+
+    @Test fun understandsInCallSpeakerphoneCommandsInNaturalPersian() {
+        val cases = listOf(
+            "بلندگو رو فعال کن" to PersianCommandUnderstanding.Operation.ENABLE,
+            "تماس رو بذار روی اسپیکر" to PersianCommandUnderstanding.Operation.ENABLE,
+            "صدا رو از بلندگو پخش کن" to PersianCommandUnderstanding.Operation.ENABLE,
+            "بلندگو رو خاموش کن" to PersianCommandUnderstanding.Operation.DISABLE
+        )
+        cases.forEach { (phrase, operation) ->
+            val result = PersianCommandUnderstanding.understand(phrase)
+            assertEquals(phrase, PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertEquals(phrase, PersianCommandUnderstanding.Target.SPEAKERPHONE, result.target)
+            assertEquals(phrase, operation, result.operation)
+            assertFalse(phrase, PersianCommandUnderstanding.isCompatibleAction(result))
+        }
+    }
+
+
+    @Test fun exposesOfflinePersianCommandLibraryOnHelpRequests() {
+        assertTrue(PersianCommandLibrary.isHelpRequest("چه دستورهایی بلدی؟"))
+        assertTrue(PersianCommandLibrary.isHelpRequest("کمکم کن"))
+        assertFalse(PersianCommandLibrary.isHelpRequest("بلوتوث رو روشن کن"))
+        assertTrue(PersianCommandLibrary.helpText().contains("تماس و ارتباط"))
+        assertTrue(PersianCommandLibrary.helpText().contains("اتصال و شبکه"))
+        assertTrue(PersianCommandLibrary.categories().size >= 6)
+        val help = PersianCommandLibrary.helpText()
+        assertFalse(help.contains("یک آهنگ پخش کن"))
+        assertFalse(help.contains("وایفای رو وصل کن"))
+        assertFalse(help.contains("بلوتوثو خاموش کن"))
+        assertFalse(help.contains("تماس رو روی بلندگو بذار"))
+        assertTrue(help.contains("پخش مستقیم آهنگ هنوز پشتیبانی نمی‌شود"))
+        assertTrue(help.contains("صفحه رسمی اندروید"))
+    }
+
+    @Test fun parsesSpokenPersianAlarmTimes() {
+        assertEquals(7 to 0, PersianCommandParameters.parseAlarmTime("برای ساعت هفت صبح آلارم بذار"))
+        assertEquals(19 to 30, PersianCommandParameters.parseAlarmTime("آلارم ساعت ۱۹:۳۰ تنظیم کن"))
+        assertEquals(7 to 30, PersianCommandParameters.parseAlarmTime("ساعت ۷:۳۰ صبح آلارم بذار"))
+        assertEquals(23 to 0, PersianCommandParameters.parseAlarmTime("برای ساعت بیست و سه آلارم بذار"))
+        assertEquals(21 to 15, PersianCommandParameters.parseAlarmTime("ساعت بیست و یک:۱۵"))
+        assertEquals(null, PersianCommandParameters.parseAlarmTime("آلارم ساعت ۲۵:۷۰"))
+        assertEquals(null, PersianCommandParameters.parseAlarmTime("آلارم بذار"))
+    }
+
+    @Test fun parsesPersianTimerDurationsAndRejectsUnsafeValues() {
+        assertEquals(300, PersianCommandParameters.parseTimerSeconds("تایمر ۵ دقیقه"))
+        assertEquals(90, PersianCommandParameters.parseTimerSeconds("تایمر ۹۰ ثانیه"))
+        assertEquals(1800, PersianCommandParameters.parseTimerSeconds("نیم ساعت تایمر"))
+        assertEquals(5400, PersianCommandParameters.parseTimerSeconds("برای یک ساعت و نیم تایمر بذار"))
+        assertEquals(5400, PersianCommandParameters.parseTimerSeconds("یک ساعت و نیم ساعت"))
+        assertEquals(150, PersianCommandParameters.parseTimerSeconds("دو دقیقه و سی ثانیه"))
+        assertEquals(330, PersianCommandParameters.parseTimerSeconds("پنج دقیقه و نیم"))
+        assertTrue(PersianCommandParameters.parseTimerSeconds("تایمر") == null)
+        assertTrue(PersianCommandParameters.parseTimerSeconds("تایمر ۲۵ ساعت") == null)
+        assertTrue(PersianCommandParameters.parseTimerSeconds("تایمر صفر دقیقه") == null)
+        assertTrue(PersianCommandParameters.parseTimerSeconds("تایمر 999999999999999999999999 ساعت") == null)
+    }
+
+
+    @Test fun ignoresPurposeClausesWhenChoosingTheCommandTarget() {
+        val location = PersianCommandUnderstanding.understand(
+            "لطفاً موقعیت مکانی گوشی رو برای استفاده از نقشه روشن کن"
+        )
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, location.kind)
+        assertEquals(PersianCommandUnderstanding.Target.LOCATION, location.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, location.operation)
+
+        val wifi = PersianCommandUnderstanding.understand(
+            "وای فای رو روشن کن تا اینترنت کار کنه"
+        )
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, wifi.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, wifi.operation)
+
+        assertEquals(
+            PersianCommandUnderstanding.Kind.AMBIGUOUS,
+            PersianCommandUnderstanding.understand("وای فای و بلوتوث رو روشن کن").kind
+        )
+    }
+
+    @Test fun recognizesEnteringSettingsAsAnOpenCommand() {
+        val result = PersianCommandUnderstanding.understand("وارد تنظیمات گوشی شو")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
+        assertEquals(PersianCommandUnderstanding.Target.SETTINGS, result.target)
+        assertEquals(PersianCommandUnderstanding.Operation.OPEN, result.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(result))
+
+        val explained = PersianCommandUnderstanding.understand(
+            "وارد تنظیمات گوشی شو تا گزینه‌ها رو بررسی کنم"
+        )
+        assertEquals(PersianCommandUnderstanding.Target.SETTINGS, explained.target)
+        assertEquals(PersianCommandUnderstanding.Operation.OPEN, explained.operation)
+    }
+
+    @Test fun understandsAtLeastTwentyLongNaturalPersianCommands() {
+        val longCommands = listOf(
+            "لطفاً اگه امکانش هست وای فای گوشی من رو روشن کن",
+            "می‌خوام بلوتوث دستگاه رو برای اتصال هدفون فعال کنی",
+            "وقتی لازم نداری حالت پرواز رو خاموش کن",
+            "لطفاً موقعیت مکانی گوشی رو برای استفاده از نقشه روشن کن",
+            "اگه میشه هات اسپات رو فعال کن تا اینترنت رو به اشتراک بذارم",
+            "نور صفحه نمایش رو یک مقدار بیشتر کن که بهتر ببینم",
+            "صدای رسانه گوشی رو کمی کمتر کن چون الان زیاده",
+            "لطفاً برنامه دوربین گوشی رو برام باز کن",
+            "می‌خوام برنامه موسیقی رو باز کنی تا آهنگ گوش بدم",
+            "برای پیدا کردن مسیر برنامه نقشه رو باز کن",
+            "لطفاً برای ساعت هفت صبح آلارم بذار",
+            "برنامه شماره گیر گوشی رو باز کن تا تماس بگیرم",
+            "لطفاً پیامک رو باز کن تا پیام‌هام رو ببینم",
+            "تقویم گوشی رو باز کن تا برنامه امروز رو بررسی کنم",
+            "دفترچه مخاطبین رو برام باز کن",
+            "لطفاً فایل های من رو باز کن تا پوشه‌ها رو ببینم",
+            "برای اینکه بعداً یادم نره تایمر ده دقیقه‌ای تنظیم کن",
+            "وارد تنظیمات گوشی شو تا گزینه‌ها رو بررسی کنم",
+            "لطفاً بخش حریم خصوصی گوشی رو باز کن",
+            "مدیریت برنامه رو برام باز کن تا برنامه‌های نصب‌شده رو ببینم"
+        )
+        assertEquals(20, longCommands.size)
+        longCommands.forEachIndexed { index, sentence ->
+            val result = PersianCommandUnderstanding.understand(sentence)
+            assertEquals("جمله شماره ${index + 1}: $sentence", PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertTrue("جمله شماره ${index + 1}: $sentence / $result", PersianCommandUnderstanding.isCompatibleAction(result))
+        }
+    }
+
+    @Test fun rejectsOperationsThatTheSelectedTargetCannotPerform() {
+        val unsupportedCommands = listOf(
+            "تنظیمات گوشی رو خاموش کن",
+            "حریم خصوصی رو فعال کن",
+            "زبان گوشی رو بیشتر کن",
+            "وای فای رو بیشتر کن",
+            "تایمر رو خاموش کن",
+            "آلارم رو زیاد کن"
+        )
+        unsupportedCommands.forEach { command ->
+            val result = PersianCommandUnderstanding.understand(command)
+            assertEquals(command, PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertFalse("$command -> $result", PersianCommandUnderstanding.isCompatibleAction(result))
+        }
+
+        val supportedCommands = listOf(
+            "وای فای رو روشن کن",
+            "وارد تنظیمات گوشی شو",
+            "برای ساعت هفت آلارم تنظیم کن",
+            "تایمر پنج دقیقه تنظیم کن"
+        )
+        supportedCommands.forEach { command ->
+            val result = PersianCommandUnderstanding.understand(command)
+            assertEquals(command, PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertTrue("$command -> $result", PersianCommandUnderstanding.isCompatibleAction(result))
+        }
+    }
+
+    @Test fun settingsFeedbackNeverClaimsProtectedTogglesWereChanged() {
+        val cases = listOf(
+            Triple(PersianCommandUnderstanding.Target.WIFI, PersianCommandUnderstanding.Operation.ENABLE, "وای فای"),
+            Triple(PersianCommandUnderstanding.Target.BLUETOOTH, PersianCommandUnderstanding.Operation.DISABLE, "بلوتوث"),
+            Triple(PersianCommandUnderstanding.Target.AIRPLANE, PersianCommandUnderstanding.Operation.ENABLE, "حالت پرواز"),
+            Triple(PersianCommandUnderstanding.Target.LOCATION, PersianCommandUnderstanding.Operation.DISABLE, "موقعیت مکانی"),
+            Triple(PersianCommandUnderstanding.Target.HOTSPOT, PersianCommandUnderstanding.Operation.ENABLE, "نقطه اتصال")
+        )
+        cases.forEach { (target, operation, option) ->
+            val message = PersianCommandUnderstanding.settingsActionMessage(target, operation)
+            assertTrue(message.contains("خودتان تغییر دهید"))
+            assertTrue(message.contains(option))
+        }
+        assertEquals(
+            "تنظیمات بلوتوث باز شد.",
+            PersianCommandUnderstanding.settingsActionMessage(
+                PersianCommandUnderstanding.Target.BLUETOOTH,
+                PersianCommandUnderstanding.Operation.OPEN
+            )
+        )
+    }
+
+    @Test fun rejectsModelProposedSpeakerphoneAndUnsupportedOperations() {
+        val speaker = PersianCommandUnderstanding.understand("تماس رو بذار روی بلندگو")
+        assertEquals(PersianCommandUnderstanding.Target.SPEAKERPHONE, speaker.target)
+        assertFalse(PersianCommandUnderstanding.isCompatibleAction(speaker))
+
+        val unsupportedModelAction = PersianCommandUnderstanding.Result(
+            kind = PersianCommandUnderstanding.Kind.ACTION,
+            target = PersianCommandUnderstanding.Target.SETTINGS,
+            operation = PersianCommandUnderstanding.Operation.DISABLE
+        )
+        assertFalse(PersianCommandUnderstanding.isCompatibleAction(unsupportedModelAction))
+    }
+
+
+    @Test fun recoversPreviousModelAfterInterruptedImport() {
+        val directory = java.nio.file.Files.createTempDirectory("assistant-model-recovery").toFile()
+        try {
+            val model = java.io.File(directory, "assistant-model.litertlm")
+            val temporary = java.io.File(directory, "assistant-model.litertlm.tmp")
+            val backup = java.io.File(directory, "assistant-model.litertlm.bak")
+            backup.writeText("known-good-model")
+            temporary.writeText("partial-new-model")
+
+            assertTrue(LocalModelFileRecovery.recover(model, temporary, backup))
+
+            assertEquals("known-good-model", model.readText())
+            assertFalse(backup.exists())
+            assertFalse(temporary.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun restoresBackupWhenInstalledModelIsEmpty() {
+        val directory = java.nio.file.Files.createTempDirectory("assistant-model-empty").toFile()
+        try {
+            val model = java.io.File(directory, "assistant-model.litertlm")
+            val temporary = java.io.File(directory, "assistant-model.litertlm.tmp")
+            val backup = java.io.File(directory, "assistant-model.litertlm.bak")
+            model.createNewFile()
+            backup.writeText("known-good-model")
+
+            assertTrue(LocalModelFileRecovery.recover(model, temporary, backup))
+
+            assertEquals("known-good-model", model.readText())
+            assertFalse(backup.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun keepsInstalledModelAndRemovesStaleImportArtifacts() {
+        val directory = java.nio.file.Files.createTempDirectory("assistant-model-cleanup").toFile()
+        try {
+            val model = java.io.File(directory, "assistant-model.litertlm")
+            val temporary = java.io.File(directory, "assistant-model.litertlm.tmp")
+            val backup = java.io.File(directory, "assistant-model.litertlm.bak")
+            model.writeText("current-model")
+            temporary.writeText("partial-new-model")
+            backup.writeText("older-model")
+
+            assertTrue(LocalModelFileRecovery.recover(model, temporary, backup))
+
+            assertEquals("current-model", model.readText())
+            assertFalse(backup.exists())
+            assertFalse(temporary.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun removesOrphanedTemporaryModelWhenNoPreviousModelExists() {
+        val directory = java.nio.file.Files.createTempDirectory("assistant-model-orphan").toFile()
+        try {
+            val model = java.io.File(directory, "assistant-model.litertlm")
+            val temporary = java.io.File(directory, "assistant-model.litertlm.tmp")
+            val backup = java.io.File(directory, "assistant-model.litertlm.bak")
+            temporary.writeText("incomplete-model")
+
+            assertTrue(LocalModelFileRecovery.recover(model, temporary, backup))
+
+            assertFalse(model.exists())
+            assertFalse(temporary.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+
 
     @Test fun plansOnlyExplicitlySequencedSupportedPersianActions() {
         val plan = AssistantCommandPlanner.createPlan(
