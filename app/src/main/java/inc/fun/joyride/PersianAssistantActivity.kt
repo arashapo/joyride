@@ -53,6 +53,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private var pendingSmsBody: String = ""
     private var lastReadScreenText: String? = null
     private var pendingPreparedSmsRecipientName: String? = null
+    private var pendingSmsRecipientName: String? = null
+    private var awaitingSmsChannel = false
+    private var pendingSmsContactChoices: List<SmsContactChoice> = emptyList()
+    private data class SmsContactChoice(val displayName: String, val number: String)
     private lateinit var conversationMemory: ConversationMemory
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -513,6 +517,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         val q = PersianIntentEngine.canonicalize(raw)
         if (q.isBlank()) { say("صدایی دریافت نکردم؛ دوباره بگویید."); return }
         if (!fromPlan && PersianCommandUnderstanding.isCancelFollowUp(raw)) {
+            clearPendingNamedSms()
             if (recordUser) conversationMemory.add("user", raw)
             if (plannedSteps.isNotEmpty()) {
                 plannedSteps = emptyList()
@@ -547,6 +552,24 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
             return
         }
+        if (!fromPlan && awaitingSmsChannel) {
+            if (isSmsChannelReply(raw)) {
+                awaitingSmsChannel = false
+                findPendingSmsContacts()
+            } else {
+                say("به کجا ارسال کنم؟ فعلاً می‌توانم پیامک بفرستم؛ بگویید «اس‌ام‌اس کن».")
+            }
+            return
+        }
+        if (!fromPlan && pendingSmsContactChoices.isNotEmpty()) {
+            val choice = resolvePendingSmsContactChoice(raw)
+            if (choice == null) {
+                say("چند مخاطب با این نام پیدا کردم. لطفاً بگویید اولی، دومی، سومی یا نام کامل یکی از آن‌ها را انتخاب کنید.")
+            } else {
+                selectPendingSmsContact(choice)
+            }
+            return
+        }
         if (!fromPlan && PersianCommandUnderstanding.isSendLastReadTextRequest(raw)) {
             val body = lastReadScreenText
             if (body.isNullOrBlank()) {
@@ -563,6 +586,28 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             })
             pickContactFor("prepared_sms")
             return
+        }
+        if (!fromPlan) {
+            val quotedBody = PersianCommandParameters.extractQuotedMessageBody(raw)
+            val extractedRecipient = PersianCommandParameters.extract(raw).recipient
+                ?.removePrefix("مخاطب ")?.trim()?.takeIf { it.isNotBlank() }
+            val normalizedRequest = PersianIntentEngine.canonicalize(raw)
+            val hasSendVerb = listOf("ارسال", "بفرست").any {
+                PersianIntentEngine.containsPhrase(normalizedRequest, it)
+            }
+            val hasExplicitChannel = listOf("پیامک", "اس ام اس", "واتساپ", "تلگرام", "ایمیل").any {
+                PersianIntentEngine.containsPhrase(normalizedRequest, it)
+            }
+            if (!quotedBody.isNullOrBlank() && !extractedRecipient.isNullOrBlank() &&
+                hasSendVerb && !hasExplicitChannel
+            ) {
+                pendingSmsBody = quotedBody
+                pendingSmsRecipientName = extractedRecipient
+                awaitingSmsChannel = true
+                pendingSmsContactChoices = emptyList()
+                say("به کجا ارسال کنم؟ فعلاً امکان ارسال پیامک را دارم؛ اگر پیامک می‌خواهید بگویید «اس‌ام‌اس کن».")
+                return
+            }
         }
         if (!fromPlan && PersianCommandUnderstanding.isDateTimeQuestion(raw)) {
             say(DeviceDateTime.answerForQuestion(raw))
@@ -1020,6 +1065,108 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun isSmsChannelReply(raw: String): Boolean {
+        val text = PersianIntentEngine.canonicalize(raw)
+        return listOf("اس ام اس", "پیامک").any { PersianIntentEngine.containsPhrase(text, it) }
+    }
+
+    private fun findPendingSmsContacts() {
+        val name = pendingSmsRecipientName?.trim().orEmpty()
+        if (name.isBlank() || pendingSmsBody.isBlank()) {
+            clearPendingNamedSms()
+            say("نام مخاطب یا متن پیام موجود نیست؛ فرمان را دوباره بگویید.")
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 46)
+            say("برای جست‌وجوی نام مخاطب، اجازه دسترسی به مخاطبین لازم است.")
+            return
+        }
+        val matches = try {
+            contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER
+                ),
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
+                arrayOf("%$name%"),
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE LOCALIZED ASC"
+            )?.use { cursor ->
+                val found = LinkedHashMap<String, SmsContactChoice>()
+                val nameIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                val numberIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                while (cursor.moveToNext()) {
+                    val displayName = cursor.getString(nameIndex)?.trim().orEmpty()
+                    val number = cursor.getString(numberIndex)
+                        ?.let { PersianIntentEngine.normalizePhoneNumber(it) }.orEmpty()
+                    if (displayName.contains(name, ignoreCase = true) && number.isNotBlank() &&
+                        !found.containsKey(number)
+                    ) {
+                        found[number] = SmsContactChoice(displayName, number)
+                    }
+                }
+                found.values.toList()
+            }.orEmpty()
+        } catch (_: Exception) {
+            clearPendingNamedSms()
+            say("خواندن فهرست مخاطبین ممکن نشد؛ دسترسی مخاطبین را بررسی کنید. هیچ پیامی ارسال نشد.")
+            return
+        }
+        when (matches.size) {
+            0 -> {
+                clearPendingNamedSms()
+                say("مخاطبی با نام $name و شماره تلفن پیدا نکردم؛ هیچ پیامی ارسال نشد.")
+            }
+            1 -> {
+                val only = matches.single()
+                val body = pendingSmsBody
+                clearPendingNamedSms()
+                confirmPreparedSms(only.displayName, only.number, body)
+            }
+            else -> {
+                pendingSmsContactChoices = matches
+                val list = matches.take(10).mapIndexed { index, item ->
+                    "${index + 1}. ${item.displayName} — ${item.number}"
+                }.joinToString("\n")
+                say("${matches.size} مخاطب با نام $name پیدا کردم:\n$list\nبرای کدام‌یک ارسال کنم؟ شماره یا نام کامل را بگویید؛ مثلاً «دومی».")
+            }
+        }
+    }
+
+    private fun resolvePendingSmsContactChoice(raw: String): SmsContactChoice? {
+        val choices = pendingSmsContactChoices
+        if (choices.isEmpty()) return null
+        val text = PersianIntentEngine.canonicalize(raw)
+        val ordinal = when {
+            listOf("اولی", "اول", "شماره یک", "شماره ۱").any { PersianIntentEngine.containsPhrase(text, it) } -> 0
+            listOf("دومی", "دوم", "شماره دو", "شماره ۲").any { PersianIntentEngine.containsPhrase(text, it) } -> 1
+            listOf("سومی", "سوم", "شماره سه", "شماره ۳").any { PersianIntentEngine.containsPhrase(text, it) } -> 2
+            listOf("چهارمی", "چهارم", "شماره چهار", "شماره ۴").any { PersianIntentEngine.containsPhrase(text, it) } -> 3
+            listOf("پنجمی", "پنجم", "شماره پنج", "شماره ۵").any { PersianIntentEngine.containsPhrase(text, it) } -> 4
+            else -> -1
+        }
+        if (ordinal >= 0) return choices.getOrNull(ordinal)
+        val byName = choices.filter { PersianIntentEngine.canonicalize(it.displayName) == text }
+        if (byName.size == 1) return byName.single()
+        val spokenDigits = PersianIntentEngine.normalizePhoneNumber(raw)
+        val byNumber = choices.filter { it.number.endsWith(spokenDigits.takeLast(7)) && spokenDigits.length >= 7 }
+        return byNumber.singleOrNull()
+    }
+
+    private fun selectPendingSmsContact(choice: SmsContactChoice) {
+        val body = pendingSmsBody
+        clearPendingNamedSms()
+        confirmPreparedSms(choice.displayName, choice.number, body)
+    }
+
+    private fun clearPendingNamedSms() {
+        pendingSmsBody = ""
+        pendingSmsRecipientName = null
+        awaitingSmsChannel = false
+        pendingSmsContactChoices = emptyList()
+    }
+
     private fun pickContactFor(action: String) {
         pendingContactAction = action
         val picker = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
@@ -1239,6 +1386,13 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             } else {
                 pendingAutoListen = false
                 say("برای فرمان صوتی باید اجازه میکروفون بدهید.")
+            }
+        } else if (requestCode == 46) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                findPendingSmsContacts()
+            } else {
+                clearPendingNamedSms()
+                say("بدون اجازه مخاطبین نمی‌توانم علی‌ها را از فهرست پیدا کنم؛ هیچ پیامی ارسال نشد.")
             }
         }
     }
