@@ -108,7 +108,7 @@ object PersianCommandParameters {
     fun parseTimerSeconds(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
         if (text.isBlank()) return null
-        val numberAtom = "(?:\\d+|نیم|${numbers.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }})"
+        val numberAtom = "(?:\d+|نیم|${numbers.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }})"
         val durationPattern = Regex("($numberAtom(?:\\s+و\\s+$numberAtom){0,2})\\s*(ساعت|دقیقه|ثانیه)")
         var total = 0L
         var found = false
@@ -143,7 +143,7 @@ object PersianCommandParameters {
             // is not a duration. Implicit minutes are accepted only when a
             // number is explicitly attached to the timer request.
             val timerNumber = Regex(
-                """(?:تایمر|زمان\s+سنج|شمارش\s+معکوس)\s+(?:(?:را|رو)\s+)?(?:روی\s+)?(\\d+|$spokenNumber)(?![\p{L}])"""
+                """(?:تایمر|زمان\s+سنج|شمارش\s+معکوس)\s+(?:(?:را|رو)\s+)?(?:روی\s+)?(\d+|$spokenNumber)(?![\p{L}])"""
             ).find(text)?.groupValues?.get(1) ?: return null
             val amount = numberValue(timerNumber)?.toLong() ?: return null
             total = amount * 60L
@@ -276,8 +276,9 @@ object PersianCommandParameters {
                 PersianIntentEngine.containsPhrase(text, it)
             }) parseTimerSeconds(text) else null
         val numeric = parseSpokenNumber(text)
-        val condition = Regex("""(?:اگر|چنانچه|در صورتی که|به شرطی که)\s+(.+?)(?=،|;|؛|\s+(?:آن وقت|اون وقت|ان وقت|آنگاه)\s+|$)""")
-            .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }
+        val condition = PersianCommandUnderstanding.parseConditional(input)?.condition
+            ?: Regex("""(?:اگر|چنانچه|در صورتی که|به شرطی که)\s+(.+?)(?=\s+(?:آن وقت|اون وقت|ان وقت|آنگاه|انگاه)\s+|$)""")
+                .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }
         val ordered = AssistantCommandPlanner.createPlan(input).orEmpty()
         return Extracted(app, recipient, number, numeric, percent, resolvedAlarm, timer, destination, condition, ordered)
     }
