@@ -527,6 +527,7 @@ class PersianAssistantCoreTest {
         assertEquals(7 to 30, PersianCommandParameters.parseAlarmTime("ساعت ۷:۳۰ صبح آلارم بذار"))
         assertEquals(23 to 0, PersianCommandParameters.parseAlarmTime("برای ساعت بیست و سه آلارم بذار"))
         assertEquals(21 to 15, PersianCommandParameters.parseAlarmTime("ساعت بیست و یک:۱۵"))
+        assertEquals(235 to 0, PersianCommandParameters.parseAlarmTime("ساعت دویست و سی و پنج"))
         assertEquals(null, PersianCommandParameters.parseAlarmTime("آلارم ساعت ۲۵:۷۰"))
         assertEquals(null, PersianCommandParameters.parseAlarmTime("آلارم بذار"))
     }
@@ -539,6 +540,8 @@ class PersianAssistantCoreTest {
         assertEquals(5400, PersianCommandParameters.parseTimerSeconds("یک ساعت و نیم ساعت"))
         assertEquals(150, PersianCommandParameters.parseTimerSeconds("دو دقیقه و سی ثانیه"))
         assertEquals(330, PersianCommandParameters.parseTimerSeconds("پنج دقیقه و نیم"))
+        assertEquals(9000, PersianCommandParameters.parseTimerSeconds("تایمر صد و پنجاه دقیقه"))
+        assertEquals(14100, PersianCommandParameters.parseTimerSeconds("تایمر دویست و سی و پنج دقیقه"))
         assertTrue(PersianCommandParameters.parseTimerSeconds("تایمر") == null)
         assertTrue(PersianCommandParameters.parseTimerSeconds("تایمر ۲۵ ساعت") == null)
         assertTrue(PersianCommandParameters.parseTimerSeconds("تایمر صفر دقیقه") == null)
@@ -794,6 +797,10 @@ class PersianAssistantCoreTest {
     @Test fun parsesPersianVolumeAndBrightnessPercentages() {
         assertEquals(50, PersianCommandParameters.parseVolumePercent("صدا رو روی ۵۰ درصد تنظیم کن"))
         assertEquals(25, PersianCommandParameters.parseVolumePercent("صدای رسانه رو بیست و پنج درصد کن"))
+        assertEquals(55, PersianCommandParameters.parseVolumePercent("صدا رو پنجاه و پنج درصد کن"))
+        assertEquals(155, PersianCommandParameters.parseSpokenNumber("صد و پنجاه و پنج"))
+        assertEquals(235, PersianCommandParameters.parseSpokenNumber("دویست و سی و پنج"))
+        assertEquals(null, PersianCommandParameters.parseSpokenNumber("صد و صد و صد"))
         assertEquals(40, PersianCommandParameters.parseVolumePercent("نور صفحه رو ۴۰٪ کن"))
         assertEquals(null, PersianCommandParameters.parseVolumePercent("صدا رو ۱۰۱ درصد کن"))
         assertEquals(null, PersianCommandParameters.parseVolumePercent("صدا رو زیاد کن"))
