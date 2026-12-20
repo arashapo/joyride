@@ -226,7 +226,7 @@ object PersianCommandUnderstanding {
 
         val currentContext = listOf(
             "امروز", "الان", "اکنون", "حالا", "فعلی", "همین الان",
-            "این روز", "این ماه", "سال جاری", "سال کنونی", "امسال"
+            "این روز", "این ماه", "سال جاری", "سال کنونی", "امسال", "گوشی", "موبایل", "دستگاه"
         ).any { PersianIntentEngine.containsPhrase(text, it) }
         val dateTerms = listOf(
             "تاریخ", "روز", "چندمه", "چندم ماه", "ماه", "سال",
