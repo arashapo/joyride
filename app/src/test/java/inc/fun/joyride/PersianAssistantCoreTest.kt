@@ -7,6 +7,19 @@ import org.junit.Test
 
 class PersianAssistantCoreTest {
 
+    @Test fun recognizesNaturalCurrentScreenReadCommands() {
+        listOf(
+            "صفحه فعلی رو بخون",
+            "صفحه ای که الان توش هستم رو بخون",
+            "صفحه مرورگر رو بخون",
+            "صفحه چت رو بخون",
+            "این صفحه را بخوان",
+            "صفحه فیلی بخون"
+        ).forEach { assertTrue("Expected screen-read request: $it", PersianCommandUnderstanding.isReadScreenRequest(it)) }
+        assertFalse(PersianCommandUnderstanding.isReadScreenRequest("صفحه مرورگر رو باز کن"))
+        assertFalse(PersianCommandUnderstanding.isReadScreenRequest("متن صفحه را پاک کن"))
+    }
+
     @Test fun understandsColloquialWifiCommands() {
         val result = PersianCommandUnderstanding.understand("نت رو قطع کن")
         assertEquals(PersianCommandUnderstanding.Kind.AMBIGUOUS, result.kind)
