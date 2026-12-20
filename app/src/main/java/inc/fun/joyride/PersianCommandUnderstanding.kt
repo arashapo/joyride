@@ -307,7 +307,10 @@ object PersianCommandUnderstanding {
         } else matches
         val matchedTargets = relevantMatches.map { it.first }.distinct()
         if (matchedTargets.isEmpty() && previousTarget != null &&
-            listOf("همون", "همان", "اونو", "اون را", "همون را", "قبلی را", "همون قبلی").any {
+            listOf(
+                "همون", "همان", "اونو", "اون را", "اون رو", "همونو", "همون را",
+                "قبلی", "قبلی را", "قبلی رو", "قبلیش", "همون قبلی", "اون یکی", "همون مورد"
+            ).any {
                 PersianIntentEngine.containsPhrase(commandText, it)
             }
         ) {
