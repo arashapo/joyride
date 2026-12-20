@@ -488,16 +488,32 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         recordUser: Boolean = true,
         fromPlan: Boolean = false
     ) {
-        // A fresh user command invalidates any unfinished plan. Planned steps
-        // pass fromPlan=true so their remaining, individually confirmed steps survive.
+        val q = PersianIntentEngine.canonicalize(raw)
+        if (q.isBlank()) { say("صدایی دریافت نکردم؛ دوباره بگویید."); return }
+        if (!fromPlan && PersianCommandUnderstanding.isCancelFollowUp(raw)) {
+            if (recordUser) conversationMemory.add("user", raw)
+            if (plannedSteps.isNotEmpty()) {
+                plannedSteps = emptyList()
+                plannedStepIndex = 0
+                planButton.visibility = View.GONE
+                cancelPlanButton.visibility = View.GONE
+                say("برنامه قبلی لغو شد؛ مرحله دیگری اجرا نخواهد شد.")
+            } else say("برنامه یا فرمان در انتظار اجرا وجود ندارد؛ هیچ اقدامی انجام نشد.")
+            return
+        }
+        if (!fromPlan && PersianCommandUnderstanding.isNextFollowUp(raw)) {
+            if (recordUser) conversationMemory.add("user", raw)
+            if (plannedSteps.isNotEmpty()) runNextPlannedStep()
+            else say("مرحله بعدیِ فعالی وجود ندارد.")
+            return
+        }
+        // A fresh independent command invalidates an unfinished plan.
         if (!fromPlan && plannedSteps.isNotEmpty()) {
             plannedSteps = emptyList()
             plannedStepIndex = 0
             planButton.visibility = View.GONE
             cancelPlanButton.visibility = View.GONE
         }
-        val q = PersianIntentEngine.canonicalize(raw)
-        if (q.isBlank()) { say("صدایی دریافت نکردم؛ دوباره بگویید."); return }
         if (PersianCommandLibrary.isHelpRequest(raw)) {
             say(PersianCommandLibrary.helpText())
             return
@@ -551,7 +567,13 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         if (understanding.kind == PersianCommandUnderstanding.Kind.AMBIGUOUS) {
-            say(understanding.clarification ?: "در جمله چند موضوع مختلف شنیدم؛ لطفاً فقط یکی را مشخص کنید.")
+            val conditional = PersianCommandUnderstanding.parseConditional(raw)
+            if (conditional != null) {
+                val alternative = conditional.whenFalse?.let { "؛ در غیر این صورت: ${it}" }.orEmpty()
+                say("شرط را تشخیص دادم: ${conditional.condition}؛ در صورت برقرار بودن: ${conditional.whenTrue}${alternative}. اجرای شاخه‌های شرطی هنوز فعال نیست؛ لطفاً شاخه موردنظر را به‌صورت یک فرمان مستقل بگویید.")
+            } else {
+                say(understanding.clarification ?: "در جمله چند موضوع مختلف شنیدم؛ لطفاً فقط یکی را مشخص کنید.")
+            }
             return
         }
         if (understanding.kind == PersianCommandUnderstanding.Kind.ACTION &&
