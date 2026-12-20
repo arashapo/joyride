@@ -28,6 +28,7 @@ class AssistantAccessibilityService : AccessibilityService() {
         val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
         try {
             val allText = ArrayList<String>()
+            val recipientText = ArrayList<String>()
             val editableText = ArrayList<String>()
             var visited = 0
             fun scan(node: AccessibilityNodeInfo, depth: Int) {
@@ -37,6 +38,8 @@ class AssistantAccessibilityService : AccessibilityService() {
                 val description = node.contentDescription?.toString()?.trim().orEmpty()
                 if (value.isNotBlank()) allText.add(value)
                 if (description.isNotBlank()) allText.add(description)
+                if (!node.isEditable && value.isNotBlank()) recipientText.add(value)
+                if (!node.isEditable && description.isNotBlank()) recipientText.add(description)
                 if (node.isEditable && !node.isPassword && value.isNotBlank()) editableText.add(value)
                 for (index in 0 until node.childCount) {
                     val child = runCatching { node.getChild(index) }.getOrNull() ?: continue
@@ -45,7 +48,7 @@ class AssistantAccessibilityService : AccessibilityService() {
                 }
             }
             scan(root, 0)
-            val visibleDigits = digitsOnly(allText.joinToString(" "))
+            val visibleRecipientDigits = digitsOnly(recipientText.joinToString(" "))
             val expectedDigits = digitsOnly(pending.number)
             val expectedBody = normalizeText(pending.body)
             val bodyMatches = expectedBody.isNotBlank() && editableText.any {
@@ -55,7 +58,7 @@ class AssistantAccessibilityService : AccessibilityService() {
             // visible in the default SMS app. Otherwise leave Send untouched.
             val requiredDigits = if (expectedDigits.length >= 10) expectedDigits.takeLast(10) else expectedDigits
             val recipientMatches = requiredDigits.length >= 7 &&
-                visibleDigits.contains(requiredDigits)
+                visibleRecipientDigits.contains(requiredDigits)
             if (bodyMatches && recipientMatches) {
                 fun clickSend(node: AccessibilityNodeInfo, depth: Int): Boolean {
                     if (depth > 22 || !node.isVisibleToUser) return false
@@ -151,7 +154,10 @@ class AssistantAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
-        if (instance === this) instance = null
+        if (instance === this) {
+            instance = null
+            pendingSms = null
+        }
         super.onDestroy()
     }
 
