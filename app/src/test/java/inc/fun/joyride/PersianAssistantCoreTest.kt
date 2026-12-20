@@ -1218,6 +1218,19 @@ class PersianAssistantCoreTest {
         assertTrue(PersianCommandUnderstanding.isCorrection("نه منظورم اینه که صدا رو کم کن"))
     }
 
+    @Test fun extractsOnlyExplicitlyQuotedOutgoingSmsBody() {
+        assertEquals(
+            "سلام خوبی",
+            PersianCommandParameters.extractQuotedMessageBody("برو متن \"سلام خوبی\" رو برای علی ارسال کن")
+        )
+        assertEquals(
+            "سلام خوبی",
+            PersianCommandParameters.extractQuotedMessageBody("متن «سلام خوبی» را برای علی بفرست")
+        )
+        assertEquals(null, PersianCommandParameters.extractQuotedMessageBody("برای علی پیامک بفرست"))
+        assertEquals("علی", PersianCommandParameters.extract("برو متن \"سلام خوبی\" رو برای علی ارسال کن").recipient)
+    }
+
     @Test fun extractsPersianAppContactNumberTimeDestinationAndCondition() {
         val app = PersianCommandParameters.extract("برنامه واتساپ را باز کن")
         assertEquals("واتساپ", app.appName)
