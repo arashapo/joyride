@@ -8,7 +8,7 @@ import android.provider.Telephony
 
 /**
  * Reads visible text only after an explicit voice request.
- * No screen events or extracted text are stored or transmitted.
+ * A separately confirmed SMS send is narrowly verified in the default SMS app.
  */
 class AssistantAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
@@ -37,7 +37,7 @@ class AssistantAccessibilityService : AccessibilityService() {
                 val description = node.contentDescription?.toString()?.trim().orEmpty()
                 if (value.isNotBlank()) allText.add(value)
                 if (description.isNotBlank()) allText.add(description)
-                if (node.isEditable && value.isNotBlank()) editableText.add(value)
+                if (node.isEditable && !node.isPassword && value.isNotBlank()) editableText.add(value)
                 for (index in 0 until node.childCount) {
                     val child = runCatching { node.getChild(index) }.getOrNull() ?: continue
                     try { scan(child, depth + 1) } finally { runCatching { child.recycle() } }
@@ -53,8 +53,9 @@ class AssistantAccessibilityService : AccessibilityService() {
             }
             // Require both exact message text and the destination number to be
             // visible in the default SMS app. Otherwise leave Send untouched.
-            val recipientMatches = expectedDigits.length >= 7 &&
-                visibleDigits.contains(expectedDigits.takeLast(7))
+            val requiredDigits = if (expectedDigits.length >= 10) expectedDigits.takeLast(10) else expectedDigits
+            val recipientMatches = requiredDigits.length >= 7 &&
+                visibleDigits.contains(requiredDigits)
             if (bodyMatches && recipientMatches) {
                 fun clickSend(node: AccessibilityNodeInfo, depth: Int): Boolean {
                     if (depth > 22 || !node.isVisibleToUser) return false
