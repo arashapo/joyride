@@ -16,6 +16,9 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import java.io.File
+import java.io.FileInputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.Executors
 
 /**
@@ -133,6 +136,87 @@ class LocalModelAssistant(private val context: Context) {
             } catch (error: Exception) {
                 main.post { onState("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
             }
+            }
+        }
+    }
+
+    /**
+     * Downloads the public Persian-tuned GGUF once, only after an explicit user tap.
+     * No prompts, transcripts, or conversation data are sent to the model host.
+     */
+    fun downloadPersianModel(
+        onProgress: (Int) -> Unit,
+        onState: (String) -> Unit
+    ) {
+        worker.execute {
+            synchronized(modelStorageLock) {
+                val modelFile = File(context.filesDir, "assistant-model.gguf")
+                val temporaryFile = File(context.filesDir, "assistant-model.gguf.tmp")
+                try {
+                    if (ggufModel?.isLoaded == true) {
+                        main.post { onState("مدل فارسی از قبل بارگذاری شده است.") }
+                        return@execute
+                    }
+                    val url = URL(
+                        "https://huggingface.co/MohammadBeigi/Qwen3.5-0.8B-Persian-Agent-GGUF/resolve/main/Qwen3.5-0.8B-Persian-Agent-Q4_K_M.gguf"
+                    )
+                    val connection = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 30_000
+                        readTimeout = 60_000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "Joyride-Persian-Assistant/1.0")
+                    }
+                    try {
+                        connection.connect()
+                        require(connection.responseCode in 200..299) {
+                            "سرور مدل پاسخ معتبر نداد (HTTP ${connection.responseCode})."
+                        }
+                        val expected = connection.contentLengthLong
+                        require(expected <= 0L || expected <= maxModelBytes) {
+                            "حجم مدل از سقف ۶۰۰ مگابایت بیشتر است."
+                        }
+                        temporaryFile.delete()
+                        var total = 0L
+                        var lastPercent = -1
+                        connection.inputStream.use { input ->
+                            temporaryFile.outputStream().use { output ->
+                                val buffer = ByteArray(128 * 1024)
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    total += count
+                                    require(total <= maxModelBytes) {
+                                        "حجم مدل از سقف ۶۰۰ مگابایت بیشتر شد."
+                                    }
+                                    output.write(buffer, 0, count)
+                                    if (expected > 0L) {
+                                        val percent = ((total * 100) / expected).toInt().coerceIn(0, 100)
+                                        if (percent != lastPercent) {
+                                            lastPercent = percent
+                                            main.post { onProgress(percent) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } finally {
+                        connection.disconnect()
+                    }
+                    require(temporaryFile.length() > 0L) { "فایل دریافتی خالی است." }
+                    val magic = FileInputStream(temporaryFile).use { input ->
+                        ByteArray(4).also { require(input.read(it) == 4) }
+                    }
+                    require(String(magic, Charsets.US_ASCII) == "GGUF") {
+                        "فایل دریافت‌شده قالب GGUF معتبر ندارد."
+                    }
+                    installCandidateGgufModel(temporaryFile, modelFile, onState)
+                } catch (error: Exception) {
+                    temporaryFile.delete()
+                    main.post {
+                        onState("دریافت مدل فارسی انجام نشد: ${error.message ?: "خطای ناشناخته"}")
+                    }
+                }
             }
         }
     }
