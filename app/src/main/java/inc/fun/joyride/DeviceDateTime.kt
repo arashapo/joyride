@@ -18,6 +18,36 @@ object DeviceDateTime {
         "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
     )
 
+    fun answerForQuestion(input: String, nowMillis: Long = System.currentTimeMillis()): String {
+        val zone = TimeZone.getDefault()
+        val persian = PersianCalendar(zone, Locale("fa", "IR")).apply {
+            timeInMillis = nowMillis
+        }
+        val day = persian.get(Calendar.DAY_OF_MONTH)
+        val month = persianMonths[persian.get(Calendar.MONTH).coerceIn(0, 11)]
+        val weekday = weekdays[(persian.get(Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)]
+
+        return when {
+            PersianCommandUnderstanding.isWeekdayQuestion(input) ->
+                "امروز $weekday است.".toPersianDigits()
+            PersianCommandUnderstanding.isDayOfMonthQuestion(input) ->
+                "امروز ${persianOrdinalDay(day)} ماه $month است.".toPersianDigits()
+            else -> currentDateTimeReport(nowMillis)
+        }
+    }
+
+    fun persianOrdinalDay(day: Int): String {
+        val ordinals = listOf(
+            "", "یکم", "دوم", "سوم", "چهارم", "پنجم", "ششم", "هفتم", "هشتم", "نهم",
+            "دهم", "یازدهم", "دوازدهم", "سیزدهم", "چهاردهم", "پانزدهم", "شانزدهم",
+            "هفدهم", "هجدهم", "نوزدهم", "بیستم", "بیست‌ویکم", "بیست‌ودوم",
+            "بیست‌وسوم", "بیست‌وچهارم", "بیست‌وپنجم", "بیست‌وششم", "بیست‌وهفتم",
+            "بیست‌وهشتم", "بیست‌ونهم", "سی‌ام", "سی‌ویکم"
+        )
+        require(day in 1..31) { "Persian calendar day must be between 1 and 31" }
+        return ordinals[day]
+    }
+
     fun currentDateTimeReport(nowMillis: Long = System.currentTimeMillis()): String {
         val zone = TimeZone.getDefault()
         val persian = PersianCalendar(zone, Locale("fa", "IR")).apply {
