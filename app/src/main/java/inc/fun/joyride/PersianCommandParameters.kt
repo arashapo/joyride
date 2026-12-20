@@ -255,34 +255,9 @@ object PersianCommandParameters {
         val tail = raw.substring(start).trimStart(' ', ':', '،', ',', '؛', ';')
         if (tail.isBlank()) return null
 
-        val recipient = Regex("""(?<![\p{L}])(?:برای|واسه|به)\s+[\p{L}‌]+(?:\s+[\p{L}‌]+){0,2}""")
-            .find(tail)
-        val sendVerb = Regex("""(?<![\p{L}])(?:ارسال\s+کن|بفرست(?:ش)?|بفرما(?:یید)?|پیامک\s+کن)(?![\p{L}])""")
-            .find(tail)
-        val end = listOfNotNull(recipient?.range?.first, sendVerb?.range?.first)
-            .filter { it > 0 }
-            .minOrNull() ?: return null
-        var body = tail.substring(0, end).trim()
-        body = body.replace(Regex("""(?:\s+)(?:رو|را)$"""), "").trim()
-        body = body.trim(' ', '،', ',', ';', '؛', ':', '"', '\'', '«', '»')
-        return body.takeIf { it.isNotBlank() && it.length <= 500 }
-    }
-
-    /** Extracts explicit entities and leaves ambiguous phrases unset. */
-    fun extract(input: String): Extracted {
-        val text = PersianIntentEngine.canonicalize(input)
-        val raw = PersianTextNormalizer.normalize(input)
-        val app = extractAppName(text)
-        val routeRequest = listOf("نقشه", "مسیریاب", "مسیر", "مسیریابی", "مقصد").any {
-            PersianIntentEngine.containsPhrase(text, it)
-        }
-        val destination = if (routeRequest) Regex("""(?:به\s+(?:(?:سمت|مقصد)\s+)?|تا\s+|مقصد\s+)([^،؛,.]+)""")
+        val recipient = Regex("""(?:برای|به)\s+(.+?)(?=\s+(?:پیامک?|اس\s+ام\s+اس|ارسال|بفرست|بفرما|زنگ|تماس|متن)|$)""")
             .find(text)?.groupValues?.get(1)?.trim()
-            ?.replace(Regex("""\s+(?:(?:را|رو)\s+)?(?:باز کن|پیدا کن|نشان بده|نمایش بده|برو)$"""), "")
-            ?.removeSuffix(" را")?.removeSuffix(" رو")?.trim()
-            ?.takeIf { it.isNotBlank() } else null
-        val recipient = Regex("""(?:برای\s+|به\s+)([\p{L}‌]+(?:\s+[\p{L}‌]+){0,2})(?=\s+(?:پیام|پیامک|زنگ|تماس|متن|بفرست|ارسال)|$)""")
-            .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() && destination == null }
+            ?.takeIf { it.isNotBlank() && it.split(Regex("\\s+")).size <= 3 && destination == null }
         val number = PersianIntentEngine.extractPhoneNumber(raw)
         val percent = parseVolumePercent(text)
         val alarm = parseAlarmTime(text)
