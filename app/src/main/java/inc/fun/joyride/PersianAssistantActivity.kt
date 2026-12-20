@@ -555,6 +555,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
             pendingSmsBody = body
             pendingPreparedSmsRecipientName = PersianCommandParameters.extract(raw).recipient
+                ?.removePrefix("مخاطب ").orEmpty().ifBlank { null }
             say(if (pendingPreparedSmsRecipientName.isNullOrBlank()) {
                 "متن آماده است؛ مخاطب را از فهرست مخاطبین انتخاب کنید."
             } else {
