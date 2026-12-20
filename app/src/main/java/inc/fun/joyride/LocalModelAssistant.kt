@@ -4,6 +4,11 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.provider.OpenableColumns
+import dev.ffmpegkit.llama.Llama
+import dev.ffmpegkit.llama.LlamaConfig
+import dev.ffmpegkit.llama.LlamaModel
+import kotlinx.coroutines.runBlocking
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
@@ -22,8 +27,9 @@ class LocalModelAssistant(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private var engine: Engine? = null
     private var conversation: Conversation? = null
+    private var ggufModel: LlamaModel? = null
     private var closed = false
-    private val maxModelBytes = 500_000_000L
+    private val maxModelBytes = 600_000_000L
 
     companion object {
         // Activity recreation can create a second assistant instance while an
@@ -34,30 +40,32 @@ class LocalModelAssistant(private val context: Context) {
     fun loadExisting(onState: (String) -> Unit) {
         worker.execute {
             synchronized(modelStorageLock) {
-            val modelFile = File(context.filesDir, "assistant-model.litertlm")
-            val temporaryFile = File(context.filesDir, "assistant-model.litertlm.tmp")
-            val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
-            val failedFile = File(context.filesDir, "assistant-model.litertlm.failed")
-            if (!LocalModelFileRecovery.recover(modelFile, temporaryFile, backupFile, failedFile)) {
-                main.post { onState("بازیابی مدل قبلی از فایل پشتیبان ممکن نشد؛ فایل پشتیبان حذف نشده است.") }
-                return@execute
-            }
-            if (!modelFile.isFile || modelFile.length() == 0L) {
-                main.post { onState("برای فعال‌کردن هوش مصنوعی محلی، فایل مدل را انتخاب کنید.") }
-            } else if (modelFile.length() > maxModelBytes) {
-                val restored = backupFile.isFile && backupFile.length() in 1..maxModelBytes &&
-                    LocalModelFileRecovery.restoreBackupAfterLoadFailure(
-                        modelFile, backupFile, failedFile
-                    )
-                if (restored && modelFile.length() <= maxModelBytes) {
-                    initializeModel(modelFile, onState)
-                } else {
-                    main.post {
-                        onState("مدل فعلی و نسخه پشتیبان برای بارگذاری از سقف ۵۰۰ مگابایت بزرگ‌تر هستند یا بازیابی ممکن نشد؛ فایل باقی‌مانده حذف نشده است.")
-                    }
+            val ggufFile = File(context.filesDir, "assistant-model.gguf")
+            val ggufTemp = File(context.filesDir, "assistant-model.gguf.tmp")
+            val ggufBackup = File(context.filesDir, "assistant-model.gguf.bak")
+            val ggufFailed = File(context.filesDir, "assistant-model.gguf.failed")
+            if (ggufFile.exists() || ggufBackup.exists() || ggufTemp.exists()) {
+                if (!LocalModelFileRecovery.recover(ggufFile, ggufTemp, ggufBackup, ggufFailed)) {
+                    main.post { onState("بازیابی مدل فارسی GGUF ناموفق بود؛ نسخه پشتیبان حفظ شده است.") }
+                    return@execute
                 }
+                if (!ggufFile.isFile || ggufFile.length() !in 1..maxModelBytes) {
+                    main.post { onState("فایل مدل فارسی GGUF معتبر یا در محدوده ۶۰۰ مگابایت نیست.") }
+                } else initializeGgufModel(ggufFile, onState)
             } else {
-                initializeModel(modelFile, onState)
+                val modelFile = File(context.filesDir, "assistant-model.litertlm")
+                val temporaryFile = File(context.filesDir, "assistant-model.litertlm.tmp")
+                val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
+                val failedFile = File(context.filesDir, "assistant-model.litertlm.failed")
+                if (!LocalModelFileRecovery.recover(modelFile, temporaryFile, backupFile, failedFile)) {
+                    main.post { onState("بازیابی مدل قبلی از فایل پشتیبان ممکن نشد؛ فایل پشتیبان حذف نشده است.") }
+                    return@execute
+                }
+                if (!modelFile.isFile || modelFile.length() == 0L) {
+                    main.post { onState("برای درک آزاد فارسی، مدل فارسی GGUF را انتخاب کنید.") }
+                } else if (modelFile.length() > maxModelBytes) {
+                    main.post { onState("حجم مدل از سقف ۶۰۰ مگابایت بیشتر است؛ فایل حفظ شد.") }
+                } else initializeModel(modelFile, onState)
             }
             }
         }
@@ -67,8 +75,20 @@ class LocalModelAssistant(private val context: Context) {
         worker.execute {
             synchronized(modelStorageLock) {
             try {
-                val modelFile = File(context.filesDir, "assistant-model.litertlm")
-                val temporaryFile = File(context.filesDir, "assistant-model.litertlm.tmp")
+                val displayName = context.contentResolver.query(
+                    uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }.orEmpty()
+                val isGguf = displayName.endsWith(".gguf", ignoreCase = true)
+                val modelFile = File(
+                    context.filesDir,
+                    if (isGguf) "assistant-model.gguf" else "assistant-model.litertlm"
+                )
+                val temporaryFile = File(
+                    context.filesDir,
+                    if (isGguf) "assistant-model.gguf.tmp" else "assistant-model.litertlm.tmp"
+                )
                 temporaryFile.delete()
                 try {
                     val source = requireNotNull(context.contentResolver.openInputStream(uri)) {
@@ -94,10 +114,102 @@ class LocalModelAssistant(private val context: Context) {
                     temporaryFile.delete()
                     throw error
                 }
-                installCandidateModel(temporaryFile, modelFile, onState)
+                if (isGguf) installCandidateGgufModel(temporaryFile, modelFile, onState) else installCandidateModel(temporaryFile, modelFile, onState)
             } catch (error: Exception) {
                 main.post { onState("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
             }
+            }
+        }
+    }
+
+    private fun createGgufCandidate(modelFile: File): LlamaModel = runBlocking {
+        Llama.loadModel(
+            modelPath = modelFile.absolutePath,
+            config = LlamaConfig(
+                contextSize = 2048,
+                threads = 4,
+                gpuLayers = 0,
+                temperature = 0.15f,
+                topP = 0.8f,
+                topK = 20
+            )
+        )
+    }
+
+    private fun initializeGgufModel(modelFile: File, onState: (String) -> Unit) {
+        val backupFile = File(context.filesDir, "assistant-model.gguf.bak")
+        try {
+            val candidate = createGgufCandidate(modelFile)
+            val old = ggufModel
+            ggufModel = candidate
+            old?.let { runCatching { Llama.releaseModel(it) } }
+            runCatching { conversation?.close() }
+            conversation = null
+            runCatching { engine?.close() }
+            engine = null
+            LocalModelFileRecovery.discardBackupAfterSuccessfulLoad(backupFile)
+            main.post { onState("مدل فارسی محلی بارگذاری شد؛ موتور GGUF آماده است.") }
+        } catch (error: Exception) {
+            val restored = backupFile.isFile &&
+                LocalModelFileRecovery.restoreBackupAfterLoadFailure(
+                    modelFile, backupFile, File(context.filesDir, "assistant-model.gguf.failed")
+                )
+            main.post {
+                onState(
+                    if (restored) "مدل جدید بارگذاری نشد؛ نسخه قبلی بازیابی شد."
+                    else "بارگذاری مدل فارسی ناموفق بود: ${error.message ?: "خطای ناشناخته"}"
+                )
+            }
+        }
+    }
+
+    private fun installCandidateGgufModel(
+        temporaryFile: File,
+        modelFile: File,
+        onState: (String) -> Unit
+    ) {
+        val backupFile = File(context.filesDir, "assistant-model.gguf.bak")
+        val failedFile = File(context.filesDir, "assistant-model.gguf.failed")
+        var installed = false
+        var candidate: LlamaModel? = null
+        try {
+            if (backupFile.exists()) {
+                check(ggufModel != null && backupFile.delete()) {
+                    "نسخه پشتیبان مدل فارسی هنوز تعیین تکلیف نشده است."
+                }
+            }
+            if (modelFile.exists()) check(modelFile.renameTo(backupFile)) {
+                "پشتیبان‌گیری از مدل قبلی ممکن نشد."
+            }
+            check(temporaryFile.renameTo(modelFile)) { "ذخیره مدل فارسی در مسیر نهایی ناموفق بود." }
+            installed = true
+            candidate = createGgufCandidate(modelFile)
+            val old = ggufModel
+            ggufModel = candidate
+            candidate = null
+            old?.let { runCatching { Llama.releaseModel(it) } }
+            runCatching { conversation?.close() }
+            conversation = null
+            runCatching { engine?.close() }
+            engine = null
+            if (backupFile.exists()) check(backupFile.delete()) { "مدل جدید فعال شد اما پاک‌کردن نسخه پشتیبان ممکن نشد." }
+            if (failedFile.exists()) failedFile.delete()
+            main.post { onState("مدل فارسی محلی با موفقیت بارگذاری شد.") }
+        } catch (error: Exception) {
+            candidate?.let { runCatching { Llama.releaseModel(it) } }
+            val restored = if (backupFile.isFile) {
+                LocalModelFileRecovery.restoreBackupAfterLoadFailure(modelFile, backupFile, failedFile)
+            } else if (installed && modelFile.exists()) {
+                if (failedFile.exists()) failedFile.delete()
+                modelFile.renameTo(failedFile)
+            } else true
+            if (temporaryFile.exists()) temporaryFile.delete()
+            main.post {
+                onState(
+                    "مدل فارسی نصب نشد؛ " +
+                        LocalModelFileRecovery.installFailureRecoveryMessage(backupFile.exists(), restored) +
+                        " ${error.message ?: "خطای ناشناخته"}"
+                )
             }
         }
     }
