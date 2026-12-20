@@ -108,7 +108,7 @@ object PersianCommandParameters {
     fun parseTimerSeconds(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
         if (text.isBlank()) return null
-        val numberAtom = "(?:\d+|نیم|${numbers.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }})"
+        val numberAtom = "(?:\\d+|نیم|${numbers.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }})"
         val durationPattern = Regex("($numberAtom(?:\\s+و\\s+$numberAtom){0,2})\\s*(ساعت|دقیقه|ثانیه)")
         var total = 0L
         var found = false
