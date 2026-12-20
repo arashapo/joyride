@@ -1649,4 +1649,25 @@ class PersianAssistantCoreTest {
         )
     }
 
+
+    @Test fun consultsLocalPersianModelForUnknownAndAmbiguousSpeechOnly() {
+        assertTrue(
+            PersianCommandUnderstanding.shouldConsultLocalModel(PersianCommandUnderstanding.Kind.UNKNOWN)
+        )
+        assertTrue(
+            PersianCommandUnderstanding.shouldConsultLocalModel(PersianCommandUnderstanding.Kind.AMBIGUOUS)
+        )
+        listOf(
+            PersianCommandUnderstanding.Kind.ACTION,
+            PersianCommandUnderstanding.Kind.QUESTION,
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.Kind.SEARCH,
+            PersianCommandUnderstanding.Kind.APP_LAUNCH
+        ).forEach { kind ->
+            assertFalse("Should not call semantic fallback for $kind",
+                PersianCommandUnderstanding.shouldConsultLocalModel(kind))
+        }
+    }
+
+
 }
