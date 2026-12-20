@@ -252,6 +252,38 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         root.addView(modelButton)
+        val downloadModelButton = Button(this).apply {
+            text = "⬇️ دریافت مدل فارسی آفلاین (حدود ۵۳۳ مگابایت)"
+            setOnClickListener {
+                AlertDialog.Builder(this@PersianAssistantActivity)
+                    .setTitle("دریافت موتور فارسی")
+                    .setMessage(
+                        "فایل مدل فارسی حدود ۵۳۳ مگابایت است و فقط یک بار دریافت می‌شود. " +
+                            "پس از دریافت، فهم و پاسخ‌گویی مدل روی گوشی و بدون ارسال گفتگو به اینترنت انجام می‌شود. " +
+                            "برای دریافت اولیه اتصال اینترنت لازم است."
+                    )
+                    .setNegativeButton("فعلاً نه", null)
+                    .setPositiveButton("شروع دریافت") { _, _ ->
+                        isEnabled = false
+                        status.text = "در حال اتصال به میزبان مدل فارسی…"
+                        localModel.downloadPersianModel(
+                            onProgress = { percent ->
+                                if (!isFinishing && !isDestroyed) {
+                                    status.text = "دریافت مدل فارسی: $percent٪"
+                                }
+                            },
+                            onState = { message ->
+                                if (!isFinishing && !isDestroyed) {
+                                    isEnabled = true
+                                    say(message)
+                                }
+                            }
+                        )
+                    }
+                    .show()
+            }
+        }
+        root.addView(downloadModelButton)
         val modelGuide = TextView(this).apply {
             text = "مدل پیشنهادی فارسی‌محور: Qwen3.5-0.8B Persian Agent در قالب GGUF و نسخه Q4_K_M (حدود ۵۳۳ مگابایت). این مدل روی داده‌های فارسی آموزش تکمیلی دیده و با موتور llama.cpp روی CPU اجرا می‌شود. فایل مدل جدا از APK است و سقف واردکردن آن ۶۰۰ مگابایت است. مدل جایگزین LiteRT-LM نیز برای سازگاری قبلی پشتیبانی می‌شود؛ اما مدل فارسی GGUF اولویت دارد."
             textSize = 13f
