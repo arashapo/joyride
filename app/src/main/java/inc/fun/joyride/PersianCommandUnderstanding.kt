@@ -367,6 +367,8 @@ object PersianCommandUnderstanding {
         ) {
             val followUpOperation = when {
                 requestedState != null -> requestedState
+                Regex("""(?:خاموش|غیرفعال)$""").containsMatchIn(commandText) -> Operation.DISABLE
+                Regex("""(?:روشن|فعال)$""").containsMatchIn(commandText) -> Operation.ENABLE
                 (previousTarget == Target.VOLUME || previousTarget == Target.BRIGHTNESS) &&
                     listOf("بیشتر", "بلندتر", "بالا", "زیادتر").any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.INCREASE
                 (previousTarget == Target.VOLUME || previousTarget == Target.BRIGHTNESS) &&
