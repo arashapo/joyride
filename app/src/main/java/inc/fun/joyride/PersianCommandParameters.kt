@@ -41,6 +41,10 @@ object PersianCommandParameters {
     /** Parses a spoken alarm clock time; the caller must resolve AM/PM when needed. */
     fun parseAlarmTime(input: String): Pair<Int, Int>? {
         val text = PersianTextNormalizer.normalize(input)
+        // Do not mistake ordinal words such as «اول» in «اول صفحه آلارم را باز کن»
+        // for an alarm time. A clock cue, numeric clock separator, or half-hour cue is required.
+        val hasClockCue = Regex("""(?:ساعت|\d{1,2}:\d{2}|\sو\sنیم|صبح|ظهر|عصر|شب)""").containsMatchIn(text)
+        if (!hasClockCue) return null
         val spokenNumber = spokenNumberPattern()
         val halfHourPattern = Regex(
             """(?<![\p{L}\d])(?:ساعت\s*)?(\d{1,2}|$spokenNumber)\s+و\s+نیم(?![\p{L}\d])"""
