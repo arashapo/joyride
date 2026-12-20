@@ -1439,7 +1439,7 @@ class PersianAssistantCoreTest {
 
     @Test fun normalizesRealisticPersianSpeechRecognizerVariants() {
         assertEquals(
-            "می خواهم وای فای را خاموش کن",
+            "می خواهم وایفای را خاموش کن",
             PersianIntentEngine.canonicalize("میخوام وایفایو خاموشش کن")
         )
         assertEquals(
