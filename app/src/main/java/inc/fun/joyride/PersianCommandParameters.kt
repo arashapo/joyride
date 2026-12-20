@@ -139,11 +139,13 @@ object PersianCommandParameters {
             found = true
         }
         if (!found) {
-            val amount = Regex("\\d+").find(text)?.value?.toLongOrNull()
-                ?: numbers.entries.firstOrNull { (word, _) ->
-                    Regex("(?<![\\p{L}])" + Regex.escape(word) + "(?![\\p{L}])").containsMatchIn(text)
-                }?.value?.toLong()
-                ?: return null
+            // A bare ordinal such as «اول» in «اول صفحه تایمر را باز کن»
+            // is not a duration. Implicit minutes are accepted only when a
+            // number is explicitly attached to the timer request.
+            val timerNumber = Regex(
+                """(?:تایمر|زمان\s+سنج|شمارش\s+معکوس)\s+(?:(?:را|رو)\s+)?(?:روی\s+)?(\\d+|$spokenNumber)(?![\p{L}])"""
+            ).find(text)?.groupValues?.get(1) ?: return null
+            val amount = numberValue(timerNumber)?.toLong() ?: return null
             total = amount * 60L
         }
         return total.takeIf { it in 1L..86_400L }?.toInt()
@@ -254,8 +256,12 @@ object PersianCommandParameters {
     fun extract(input: String): Extracted {
         val text = PersianIntentEngine.canonicalize(input)
         val app = extractAppName(input)
-        val destination = Regex("""(?:به\s+(?:مقصد|سمت|طرف)\s+|مسیر\s+(?:به\s+)?)((?:[^،؛;.!?]+?))(?=\s+(?:را|رو)\s+(?:روی|در)\s+نقشه|[،؛;.!?]|$)""")
-            .find(text)?.groupValues?.get(1)?.trim()
+        val isMapsRequest = listOf("مسیریاب", "مسیریابی", "نقشه", "گوگل مپس", "نقشه گوگل").any {
+            PersianIntentEngine.containsPhrase(text, it)
+        }
+        val destination = Regex("""(?:به\s+(?:مقصد|سمت|طرف)\s+|مسیر\s+(?:به\s+)?|(?:تا|به)\s+)((?:[^،؛;.!?]+?))(?=\s+(?:باز کن|بازش کن|اجرا کن|اجراش کن|را\s+(?:روی|در)\s+نقشه)|[،؛;.!?]|$)""")
+            .takeIf { isMapsRequest }
+            ?.find(text)?.groupValues?.get(1)?.trim()
             ?.takeIf { it.isNotBlank() && it.length <= 100 }
         val recipient = Regex("""(?:برای|به)\s+(.+?)(?=\s+(?:پیامک?|اس\s+ام\s+اس|ارسال|بفرست|بفرما|زنگ|تماس|متن)|$)""")
             .find(text)?.groupValues?.get(1)?.trim()
@@ -283,9 +289,18 @@ object PersianCommandParameters {
     fun extractMessageBody(input: String): String? {
         extractQuotedMessageBody(input)?.let { return it.takeIf { body -> body.length <= 500 } }
         val raw = input.trim()
-        val marker = Regex("""(?:متن(?:\s+پیامک?)?|با\s+متن)\s*[:،]?\s*(.+)$""")
+        val marker = Regex("""(?:متن(?:\s+پیامک?)?|با\s+متن)\s*[:،]?\s*""")
             .find(raw) ?: return null
-        return marker.groupValues[1].trim()
+        // Unquoted speech is accepted only when both a recipient and a send
+        // verb provide a clear end boundary. Never include delivery wording.
+        val boundary = Regex("""\s+(?:(?:رو|را)\s+)?(?:برای|به)\s+.+?\s+(?:پیامک?\s+)?(?:ارسال|بفرست|بفرما|بفرمایید|بفرستید)(?:\s+کن|ید)?\s*$""")
+            .find(raw) ?: return null
+        if (boundary.range.first < marker.range.last + 1) return null
+        return raw.substring(marker.range.last + 1, boundary.range.first)
+            .trim()
+            .removeSuffix(" رو")
+            .removeSuffix(" را")
+            .trim()
             .takeIf { it.isNotBlank() && it.length <= 500 }
     }
 }
