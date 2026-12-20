@@ -253,12 +253,12 @@ object PersianCommandUnderstanding {
         return Regex("""^(?:نه[, ]*)?(?:منظورم|اصلاح می کنم|اصلاحش می کنم)""").containsMatchIn(text)
     }
 
-    fun understand(raw: String, previousTarget: Target? = null): Result {
+    fun understand(raw: String, previousTarget: Target? = null, previousAppName: String? = null): Result {
         val normalizedInput = PersianIntentEngine.canonicalize(raw)
         val correctionPrefix = Regex("""^(?:نه[, ]*)?(?:منظورم(?: اینه که| این است که| این بود که)?|اصلاح می کنم که|اصلاحش می کنم که)\s*""")
         val corrected = normalizedInput.replaceFirst(correctionPrefix, "").trim()
         if (corrected.isNotBlank() && corrected != normalizedInput) {
-            return understand(corrected, previousTarget).copy(normalizedCommand = corrected)
+            return understand(corrected, previousTarget, previousAppName).copy(normalizedCommand = corrected)
         }
         val text = normalizedInput
         if (text.isBlank()) return Result(Kind.UNKNOWN)
@@ -320,6 +320,19 @@ object PersianCommandUnderstanding {
             matches.filter { it.first != Target.PHONE && it.first != Target.VOLUME }
         } else matches
         val matchedTargets = relevantMatches.map { it.first }.distinct()
+        val hasPreviousReference = listOf(
+            "همون", "همان", "اونو", "اون را", "اون رو", "همونو", "همون را",
+            "قبلی", "قبلی را", "قبلی رو", "قبلیش", "همون قبلی", "اون یکی", "همون مورد"
+        ).any { PersianIntentEngine.containsPhrase(commandText, it) }
+        if (matchedTargets.isEmpty() && previousAppName != null && hasPreviousReference &&
+            openPhrases.any { PersianIntentEngine.containsPhrase(commandText, it) }
+        ) {
+            return Result(
+                Kind.APP_LAUNCH,
+                normalizedCommand = "برنامه $previousAppName را باز کن",
+                confidence = 0.84f
+            )
+        }
         if (matchedTargets.isEmpty() && previousTarget != null &&
             listOf(
                 "همون", "همان", "اونو", "اون را", "اون رو", "همونو", "همون را",
