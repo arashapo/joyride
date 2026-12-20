@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">همراه فارسی</string>
+    <string name="accessibility_service_description">برای اجرای فرمان‌های رابط کاربری که خودتان درخواست می‌کنید. رویدادها و محتوای صفحه در پس‌زمینه ذخیره یا ارسال نمی‌شوند.</string>
 </resources>

@@ -47,8 +47,14 @@ class AssistantBubbleService : Service() {
 
     private fun createOpenAssistantPendingIntent(): PendingIntent {
         val openIntent = Intent(this, PersianAssistantActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION
+            )
             putExtra("AUTO_LISTEN", true)
+            putExtra("BUBBLE_CAPTURE_MODE", true)
         }
         return PendingIntent.getActivity(
             this, 1, openIntent,
@@ -143,8 +149,14 @@ class AssistantBubbleService : Service() {
             pending.send()
         } catch (_: PendingIntent.CanceledException) {
             val launch = Intent(this, PersianAssistantActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_NO_ANIMATION
+                )
                 .putExtra("AUTO_LISTEN", true)
+                .putExtra("BUBBLE_CAPTURE_MODE", true)
             runCatching { startActivity(launch) }
         }
     }
@@ -164,6 +176,23 @@ class AssistantBubbleService : Service() {
             showBubble(createOpenAssistantPendingIntent())
         }
         return START_STICKY
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val view = bubble ?: return
+        val manager = windowManager ?: return
+        val params = view.layoutParams as? WindowManager.LayoutParams ?: return
+        val size = view.width.takeIf { it > 0 }
+            ?: (60 * resources.displayMetrics.density).toInt()
+        val metrics = resources.displayMetrics
+        params.x = params.x.coerceIn(0, (metrics.widthPixels - size).coerceAtLeast(0))
+        params.y = params.y.coerceIn(0, (metrics.heightPixels - size).coerceAtLeast(0))
+        runCatching { manager.updateViewLayout(view, params) }
+        getSharedPreferences("assistant_bubble", MODE_PRIVATE).edit()
+            .putInt("x", params.x)
+            .putInt("y", params.y)
+            .apply()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
