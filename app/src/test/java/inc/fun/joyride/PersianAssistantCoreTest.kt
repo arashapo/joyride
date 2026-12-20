@@ -1048,4 +1048,20 @@ class PersianAssistantCoreTest {
         }
     }
 
+    @Test fun speechSelectorCollapsesEquivalentColloquialPersianHypotheses() {
+        val selected = PersianTranscriptSelector.select(
+            listOf("بلوتوثو روشن کن", "بلوتوث رو روشن کن")
+        )
+        assertEquals("بلوتوثو روشن کن", selected)
+    }
+
+    @Test fun speechSelectorRejectsConflictingIntentEvenWhenOnePhraseIsMorePolite() {
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(
+                listOf("لطفاً وای فای رو روشن کن", "وای فای رو خاموش کن")
+            )
+        )
+    }
+
 }
