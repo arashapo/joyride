@@ -15,7 +15,7 @@ A Persian-first, local Android voice assistant.
 - Explicitly sequenced multi-step commands can be split into up to twenty supported steps, including punctuation before «سپس» or «بعدش». Each step requires a separate user tap before it runs, and a visible cancel control can stop the remaining steps.
 - Short Persian follow-ups such as «همون رو خاموش کن» can refer to the most recent supported device target from the local conversation history. Unsupported operations on that target are rejected instead of guessed.
 - Conditional requests using «اگر»، «در صورتی که»، «به شرطی که» or «وگرنه» are explicitly rejected for clarification until safe conditional branching is implemented; the app does not silently execute only one branch.
-- The microphone permission is requested only when the user starts voice input (or taps the explicitly enabled orb). The microphone is not kept open in the background. Android restricts background microphone access; this is not an always-listening wake-word engine.
+- A user-invoked screen reader can read visible text from the underlying app/page (for example a browser page or chat) when the user says «صفحه فعلی رو بخون». It requires the user to enable the app's Android Accessibility Service. The service reads only on that explicit request, skips password and editable fields, does not retain or transmit extracted text, and is limited by what the foreground app exposes through Android accessibility nodes.\n- The microphone permission is requested only when the user starts voice input (or taps the explicitly enabled orb). The microphone is not kept open in the background. Android restricts background microphone access; this is not an always-listening wake-word engine.
 
 ## Sign-in and privacy
 
