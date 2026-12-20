@@ -869,4 +869,67 @@ class PersianAssistantCoreTest {
         assertEquals(null, PersianCommandParameters.resolveAlarmHour(24, "ساعت بیست و چهار"))
     }
 
+
+    @Test fun recognizesBroadPersianColloquialVocabulary() {
+        val cases = listOf(
+            "وایرلس رو وصل کن" to (PersianCommandUnderstanding.Target.WIFI to PersianCommandUnderstanding.Operation.ENABLE),
+            "شبکه وای فای رو قطع کن" to (PersianCommandUnderstanding.Target.WIFI to PersianCommandUnderstanding.Operation.DISABLE),
+            "نت گوشی رو وصل کن" to (PersianCommandUnderstanding.Target.MOBILE_DATA to PersianCommandUnderstanding.Operation.ENABLE),
+            "دیتای گوشی رو خاموش کن" to (PersianCommandUnderstanding.Target.MOBILE_DATA to PersianCommandUnderstanding.Operation.DISABLE),
+            "دندونه آبی رو روشن کن" to (PersianCommandUnderstanding.Target.BLUETOOTH to PersianCommandUnderstanding.Operation.ENABLE),
+            "مود پرواز رو فعال کن" to (PersianCommandUnderstanding.Target.AIRPLANE to PersianCommandUnderstanding.Operation.ENABLE),
+            "جی پی اس رو روشن کن" to (PersianCommandUnderstanding.Target.LOCATION to PersianCommandUnderstanding.Operation.ENABLE),
+            "سیو باتری رو باز کن" to (PersianCommandUnderstanding.Target.BATTERY to PersianCommandUnderstanding.Operation.OPEN),
+            "اینترنت اشتراکی رو فعال کن" to (PersianCommandUnderstanding.Target.HOTSPOT to PersianCommandUnderstanding.Operation.ENABLE),
+            "زبان موبایل رو باز کن" to (PersianCommandUnderstanding.Target.LANGUAGE to PersianCommandUnderstanding.Operation.OPEN),
+            "تاریخ و زمان رو باز کن" to (PersianCommandUnderstanding.Target.DATE_TIME to PersianCommandUnderstanding.Operation.OPEN),
+            "امکانات دسترسی رو باز کن" to (PersianCommandUnderstanding.Target.ACCESSIBILITY to PersianCommandUnderstanding.Operation.OPEN),
+            "لیست برنامه ها رو نشون بده" to (PersianCommandUnderstanding.Target.APPS to PersianCommandUnderstanding.Operation.OPEN),
+            "تنظیمات خصوصی رو باز کن" to (PersianCommandUnderstanding.Target.PRIVACY to PersianCommandUnderstanding.Operation.OPEN),
+            "حجم صدا رو ببر بالا" to (PersianCommandUnderstanding.Target.VOLUME to PersianCommandUnderstanding.Operation.INCREASE),
+            "نور ال سی دی رو زیاد کن" to (PersianCommandUnderstanding.Target.BRIGHTNESS to PersianCommandUnderstanding.Operation.INCREASE),
+            "اپ دوربین رو بیار بالا" to (PersianCommandUnderstanding.Target.CAMERA to PersianCommandUnderstanding.Operation.OPEN),
+            "پلیر موسیقی رو باز کن" to (PersianCommandUnderstanding.Target.MUSIC to PersianCommandUnderstanding.Operation.OPEN),
+            "نقشه گوگل رو باز کن" to (PersianCommandUnderstanding.Target.MAPS to PersianCommandUnderstanding.Operation.OPEN),
+            "زنگ ساعت رو برای هفت صبح تنظیم کن" to (PersianCommandUnderstanding.Target.ALARM to PersianCommandUnderstanding.Operation.SET),
+            "برنامه تماس رو باز کن" to (PersianCommandUnderstanding.Target.PHONE to PersianCommandUnderstanding.Operation.OPEN),
+            "صندوق پیامک رو باز کن" to (PersianCommandUnderstanding.Target.MESSAGES to PersianCommandUnderstanding.Operation.OPEN),
+            "تقویم گوشی رو باز کن" to (PersianCommandUnderstanding.Target.CALENDAR to PersianCommandUnderstanding.Operation.OPEN),
+            "دفتر تلفن رو باز کن" to (PersianCommandUnderstanding.Target.CONTACTS to PersianCommandUnderstanding.Operation.OPEN),
+            "فایل منیجر رو باز کن" to (PersianCommandUnderstanding.Target.FILES to PersianCommandUnderstanding.Operation.OPEN),
+            "زمان سنج رو باز کن" to (PersianCommandUnderstanding.Target.TIMER to PersianCommandUnderstanding.Operation.OPEN),
+            "تنظیمات موبایل رو باز کن" to (PersianCommandUnderstanding.Target.SETTINGS to PersianCommandUnderstanding.Operation.OPEN)
+        )
+        cases.forEach { (phrase, expected) ->
+            val actual = PersianCommandUnderstanding.understand(phrase)
+            assertEquals(phrase, PersianCommandUnderstanding.Kind.ACTION, actual.kind)
+            assertEquals(phrase, expected.first, actual.target)
+            assertEquals(phrase, expected.second, actual.operation)
+            assertTrue("$phrase -> $actual", PersianCommandUnderstanding.isCompatibleAction(actual))
+        }
+    }
+
+    @Test fun ambiguousGenericInternetVocabularyStillAsksForClarification() {
+        listOf("نت رو وصل کن", "اینترنت رو قطع کن").forEach { phrase ->
+            assertEquals(
+                phrase,
+                PersianCommandUnderstanding.Kind.AMBIGUOUS,
+                PersianCommandUnderstanding.understand(phrase).kind
+            )
+        }
+    }
+
+    @Test fun canonicalizationNormalizesCommonSpokenPersianObjectSuffixes() {
+        val phrases = listOf(
+            "بلوتوثو روشن کن" to "بلوتوث را روشن کن",
+            "اینترنتو قطع کن" to "اینترنت را قطع کن",
+            "دیتامو روشن کن" to "دیتا را روشن کن",
+            "نور گوشیمو زیاد کن" to "نور گوشی را زیاد کن",
+            "فایلامو باز کن" to "فایل ها را باز کن"
+        )
+        phrases.forEach { (raw, expected) ->
+            assertTrue(raw, PersianIntentEngine.canonicalize(raw).contains(expected))
+        }
+    }
+
 }
