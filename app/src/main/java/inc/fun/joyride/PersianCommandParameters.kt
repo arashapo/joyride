@@ -208,6 +208,21 @@ object PersianCommandParameters {
         return text.takeIf { it.isNotBlank() && it.length <= 80 }
     }
 
+    /** Parses a numbered spoken choice such as «دومی» without guessing. */
+    fun parseContactChoiceIndex(input: String): Int? {
+        val text = PersianIntentEngine.canonicalize(input)
+        val choices = listOf(
+            listOf("اولی", "اول", "شماره یک", "شماره ۱", "گزینه اول"),
+            listOf("دومی", "دوم", "شماره دو", "شماره ۲", "گزینه دوم"),
+            listOf("سومی", "سوم", "شماره سه", "شماره ۳", "گزینه سوم"),
+            listOf("چهارمی", "چهارم", "شماره چهار", "شماره ۴", "گزینه چهارم"),
+            listOf("پنجمی", "پنجم", "شماره پنج", "شماره ۵", "گزینه پنجم")
+        )
+        return choices.indexOfFirst { variants ->
+            variants.any { PersianIntentEngine.containsPhrase(text, it) }
+        }.takeIf { it >= 0 }
+    }
+
     /** Returns only message text explicitly enclosed in quotation marks. */
     fun extractQuotedMessageBody(input: String): String? {
         val patterns = listOf(
