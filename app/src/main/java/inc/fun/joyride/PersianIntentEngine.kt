@@ -56,6 +56,19 @@ object PersianIntentEngine {
             "خاموشش" to "خاموش", "روشنش" to "روشن", "فعالَش" to "فعال",
             "قطعش" to "قطع", "وصلش" to "وصل", "زیادترش" to "زیادتر",
             "کمترش" to "کمتر", "بندازش" to "بنداز", "بازش" to "باز",
+            "خاموشش کن" to "خاموش کن", "روشنش کن" to "روشن کن",
+            "فعال‌ش کن" to "فعال کن", "غیرفعالش کن" to "غیرفعال کن",
+            "میخوام" to "می خواهم", "میخام" to "می خواهم",
+            "میخای" to "می خواهی", "میخوای" to "می خواهی",
+            "نمیشه" to "نمی شود", "نمی شه" to "نمی شود",
+            "میتونی" to "می توانی", "میتونید" to "می توانید",
+            "می تونی" to "می توانی", "می تونید" to "می توانید",
+            "میخای" to "می خواهی", "می خوای" to "می خواهی",
+            "میخواد" to "می خواهد", "می خوان" to "می خواهند",
+            "میخوام که" to "می خواهم که", "نمیخوام که" to "نمی خواهم که",
+            "واسه‌م" to "برای من", "برام" to "برای من", "واسم" to "برای من",
+            "یه خورده" to "کمی", "یه ذره" to "کمی", "یکم" to "کمی",
+            "الانش" to "الان", "همین الانش" to "همین الان",
             "بذار" to "قرار بده", "بزار" to "قرار بده", "بکنش" to "کن",
             "کنش" to "کن", "بدهش" to "بده", "بگو بهم" to "بگو",
             "بهم بگو" to "بگو", "نشونم بده" to "نمایش بده",
@@ -72,6 +85,23 @@ object PersianIntentEngine {
             "نمی خوای" to "نمی خواهی"
         ).forEach { (spoken, standard) -> text = text.replace(spoken, standard) }
         text = text.split(" ").joinToString(" ") { wordVariants[it] ?: it }.trim()
+        // Speech transcripts frequently omit spaces and use colloquial verb spellings.
+        val spokenForms = listOf(
+            Regex("""(?<!\\S)می\\s*خوام(?!\\S)""") to "می خواهم",
+            Regex("""(?<!\\S)نمی\\s*خوام(?!\\S)""") to "نمی خواهم",
+            Regex("""(?<!\\S)می\\s*تونه(?!\\S)""") to "می تواند",
+            Regex("""(?<!\\S)میتونه(?!\\S)""") to "می تواند",
+            Regex("""(?<!\\S)نمیتونه(?!\\S)""") to "نمی تواند",
+            Regex("""(?<!\\S)نمی\\s*تونه(?!\\S)""") to "نمی تواند",
+            Regex("""(?<!\\S)می\\s*شه(?!\\S)""") to "می شود",
+            Regex("""(?<!\\S)نمی\\s*شه(?!\\S)""") to "نمی شود",
+            Regex("""(?<!\\S)می\\s*تونم(?!\\S)""") to "می توانم",
+            Regex("""(?<!\\S)نمی\\s*تونم(?!\\S)""") to "نمی توانم",
+            Regex("""(?<!\\S)می\\s*تونیم(?!\\S)""") to "می توانیم",
+            Regex("""(?<!\\S)نمی\\s*تونیم(?!\\S)""") to "نمی توانیم"
+        )
+        spokenForms.forEach { (pattern, replacement) -> text = pattern.replace(text, replacement) }
+        text = text.replace(Regex("""\\s+"""), " ").trim()
         // Normalize attached colloquial verb suffixes after diacritics are removed.
         text = text.replace(
             Regex("(?<!\\S)(فعال|روشن|خاموش|قطع|وصل)ش?(?=\\s|$)"),
