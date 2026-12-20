@@ -481,6 +481,56 @@ class LocalModelAssistant(private val context: Context) {
         }
     }
 
+    /**
+     * Uses the loaded language model to choose only among actual ASR hypotheses.
+     * It cannot invent a new transcript; low-confidence or out-of-range choices fail closed.
+     */
+    fun resolveTranscriptAlternatives(
+        hypotheses: List<String>,
+        recentContext: String = "",
+        onResult: (String?) -> Unit
+    ) {
+        worker.execute {
+            val selected = runCatching {
+                val candidates = hypotheses.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                if (candidates.size < 2) return@runCatching candidates.firstOrNull()
+                val model = ggufModel
+                val legacyEngine = engine
+                if ((model == null || !model.isLoaded) && legacyEngine == null) return@runCatching null
+                val options = org.json.JSONArray()
+                candidates.forEachIndexed { index, text ->
+                    options.put(org.json.JSONObject().put("id", index).put("text", text))
+                }
+                val system = "تو بازبین متن تبدیل گفتار به نوشتار فارسی هستی. " +
+                    "فقط بهترین گزینه را از فهرست داده‌شده انتخاب کن؛ هیچ متنی را بازنویسی یا اختراع نکن. " +
+                    "به معنی فارسی محاوره‌ای، بافت گفتگو، نفی، فعل و نام اشخاص توجه کن. " +
+                    "اگر هیچ گزینه‌ای با اطمینان کافی درست نیست، id را -1 بگذار. " +
+                    "فقط JSON با فیلدهای id و confidence برگردان."
+                val prompt = "پیشینه کوتاه گفتگو:\n" + recentContext.take(900) +
+                    "\nگزینه‌های واقعی موتور گفتار:\n" + options.toString() +
+                    "\nفقط یکی از idهای موجود را انتخاب کن. JSON: {\"id\":-1,\"confidence\":0.0}"
+                val output = if (model != null && model.isLoaded) {
+                    runBlocking {
+                        Llama.complete(model, prompt, systemPrompt = system, maxTokens = 64).text
+                    }
+                } else {
+                    val classifier = legacyEngine!!.createConversation(
+                        ConversationConfig(systemInstruction = Contents.of(system))
+                    )
+                    try { classifier.sendMessage(prompt)?.toString().orEmpty() }
+                    finally { runCatching { classifier.close() } }
+                }
+                val json = Regex("\\{[\\s\\S]*?\\}").find(output)?.value
+                    ?: return@runCatching null
+                val obj = org.json.JSONObject(json)
+                val index = obj.optInt("id", -1)
+                val confidence = obj.optDouble("confidence", 0.0)
+                if (index !in candidates.indices || confidence < 0.72) null else candidates[index]
+            }.getOrNull()
+            main.post { onResult(selected) }
+        }
+    }
+
     fun ask(prompt: String, onReply: (String?) -> Unit) {
         worker.execute {
             val answer = runCatching {
