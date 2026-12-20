@@ -49,8 +49,10 @@ class LocalModelAssistant(private val context: Context) {
         internal fun chooseTranscriptFromModelOutput(output: String, candidates: List<String>): String? {
             val json = Regex("\\{[\\s\\S]*?\\}").find(output)?.value ?: return null
             val obj = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return null
-            val index = obj.optInt("id", -1)
-            val confidence = obj.optDouble("confidence", 0.0)
+            val index = Regex("""["']id["']\s*:\s*(\d+)""")
+                .find(json)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: return null
+            val confidence = Regex("""["']confidence["']\s*:\s*(0(?:\.\d+)?|1(?:\.0+)?)""")
+                .find(json)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: return null
             return candidates.getOrNull(index)?.takeIf { confidence >= 0.72 }
         }
     }
