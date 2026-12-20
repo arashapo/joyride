@@ -188,6 +188,20 @@ object PersianCommandUnderstanding {
 
 
     /** Broadly recognizes natural Persian questions about the current date or time. */
+    /** Recognizes colloquial statements that ask the assistant to confirm today's ordinal date. */
+    private fun isTodayOrdinalStatement(text: String): Boolean {
+        if (!PersianIntentEngine.containsPhrase(text, "امروز")) return false
+        val ordinalVariants = (1..31).flatMap { day ->
+            val ordinal = PersianIntentEngine.canonicalize(DeviceDateTime.persianOrdinalDay(day))
+            listOf(ordinal, ordinal.replace(" و ", "و "), ordinal.replace(" ", ""))
+        }
+        val hasOrdinal = ordinalVariants.any { PersianIntentEngine.containsPhrase(text, it) } ||
+            Regex("""امروز\\s+\\d{1,2}(?:\\s*(?:ام|م))?(?=\\s|$)""").containsMatchIn(text)
+        val hasStatement = listOf("هست", "است", "هستش", "می باشد", "درسته", "درست است")
+            .any { PersianIntentEngine.containsPhrase(text, it) }
+        return hasOrdinal && hasStatement
+    }
+
     fun isDateTimeQuestion(input: String): Boolean {
         val text = PersianIntentEngine.canonicalize(input)
             .trim().trimEnd('؟', '?', '.', '!')
@@ -227,7 +241,7 @@ object PersianCommandUnderstanding {
             "امروز به میلادی", "امروز به شمسی"
         ).any { PersianIntentEngine.containsPhrase(text, it) }
 
-        return directQuestion || (currentContext && (dateTerms || timeTerms))
+        return directQuestion || isTodayOrdinalStatement(text) || (currentContext && (dateTerms || timeTerms))
     }
 
     /** Detects weekday requests, including common spoken variants. */
