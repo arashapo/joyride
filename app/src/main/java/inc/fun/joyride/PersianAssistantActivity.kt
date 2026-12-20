@@ -451,6 +451,19 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             .onFailure { status.text = "شروع تشخیص گفتار ممکن نشد." }
     }
 
+    private fun recentCommandTarget(): PersianCommandUnderstanding.Target? {
+        lastCommandTarget?.let { return it }
+        if (!::conversationMemory.isInitialized) return null
+        return conversationMemory.recent().asReversed().firstNotNullOfOrNull { (role, message) ->
+            if (role != "user") null else {
+                val previous = PersianCommandUnderstanding.understand(message)
+                previous.target.takeIf {
+                    previous.kind == PersianCommandUnderstanding.Kind.ACTION
+                }
+            }
+        }
+    }
+
     private fun say(message: String) {
         status.text = message
         if (::conversationMemory.isInitialized) {
@@ -512,7 +525,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
             return
         }
-        val understanding = interpreted ?: PersianCommandUnderstanding.understand(raw, lastCommandTarget)
+        val understanding = interpreted ?: PersianCommandUnderstanding.understand(raw, recentCommandTarget())
         if (understanding.kind == PersianCommandUnderstanding.Kind.ACTION && understanding.target != null) {
             lastCommandTarget = understanding.target
         }
