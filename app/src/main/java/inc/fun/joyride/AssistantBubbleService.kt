@@ -1,90 +1,161 @@
 package inc.`fun`.joyride
 
+import android.Manifest
+import android.app.AlarmClock
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
+import android.provider.ContactsContract
+import android.provider.Settings
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.TextView
+import java.net.URLEncoder
+import java.util.Locale
 
-class AssistantBubbleService : Service() {
+/**
+ * Owns the floating assistant interaction. Bubble taps are handled here:
+ * no Activity is launched for listening, recognition, or supported commands.
+ */
+class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
+    companion object {
+        const val ACTION_LISTEN = "inc.fun.joyride.action.LISTEN"
+        const val ACTION_STOP_LISTENING = "inc.fun.joyride.action.STOP_LISTENING"
+        const val STATE_IDLE = "idle"
+        const val STATE_LISTENING = "listening"
+        const val STATE_WORKING = "working"
+        private const val NOTIFICATION_ID = 71
+        private const val CHANNEL_ID = "persian_assistant_bubble"
+
+        fun requestListening(context: android.content.Context) {
+            val intent = Intent(context, AssistantBubbleService::class.java).apply { action = ACTION_LISTEN }
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
+            else context.startService(intent)
+        }
+    }
+
     private var windowManager: WindowManager? = null
     private var bubble: TextView? = null
-    private val channelId = "persian_assistant_bubble"
+    private var recognizer: SpeechRecognizer? = null
+    private var tts: TextToSpeech? = null
+    private lateinit var memory: ConversationMemory
+    private lateinit var localModel: LocalModelAssistant
+    private var bubbleState = STATE_IDLE
+    private var listening = false
+    private var speechReady = false
+    private var lastNotification: Notification? = null
 
     override fun onCreate() {
         super.onCreate()
-        if (!getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", true)) {
-            stopSelf()
-            return
-        }
+        memory = ConversationMemory(this)
+        localModel = LocalModelAssistant(this)
         createNotificationChannel()
-        val pending = createOpenAssistantPendingIntent()
-        val notification = Notification.Builder(this, channelId)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("همراه فارسی فعال است")
-            .setContentText("برای صحبت، گوی شناور را لمس کنید.")
-            .setContentIntent(pending)
-            .setOngoing(true)
-            .build()
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(71, notification,
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(71, notification)
-        }
-        showBubble(pending)
-    }
-
-    private fun createOpenAssistantPendingIntent(): PendingIntent {
-        val openIntent = Intent(this, PersianAssistantActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            putExtra("AUTO_LISTEN", true)
-            putExtra("BUBBLE_MODE", true)
-        }
-        return PendingIntent.getActivity(
-            this, 1, openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        startBubbleForeground()
+        showBubble()
+        tts = TextToSpeech(this, this)
+        localModel.loadExisting { message -> if (message.startsWith("بارگذاری مدل انجام نشد")) showStatus(message, STATE_IDLE) }
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel(
-                channelId, "گوی دستیار فارسی", NotificationManager.IMPORTANCE_LOW
-            )
+            val channel = NotificationChannel(CHANNEL_ID, "گوی دستیار فارسی", NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
 
-    private fun showBubble(pending: PendingIntent) {
-        if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) return
+    private fun startBubbleForeground() {
+        val notification = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("همراه فارسی فعال است")
+            .setContentText("برای شروع شنیدن، گوی شناور را لمس کنید.")
+            .setOngoing(true)
+            .build()
+        lastNotification = notification
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION_ID, notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else startForeground(NOTIFICATION_ID, notification)
+    }
+
+    private fun promoteForMicrophone() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            val types = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            startForeground(NOTIFICATION_ID, lastNotification, types)
+        }
+    }
+
+    private fun bubbleBackground(state: String): GradientDrawable {
+        val colors = when (state) {
+            STATE_LISTENING -> intArrayOf(Color.rgb(20, 165, 75), Color.rgb(45, 210, 105))
+            STATE_WORKING -> intArrayOf(Color.rgb(220, 125, 20), Color.rgb(255, 180, 45))
+            else -> intArrayOf(Color.rgb(35, 105, 220), Color.rgb(80, 145, 245))
+        }
+        return GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
+            shape = GradientDrawable.OVAL
+            setStroke((1.5f * resources.displayMetrics.density).toInt(), 0x99FFFFFF.toInt())
+        }
+    }
+
+    private fun setBubbleState(state: String, label: String? = null) {
+        bubbleState = state
+        bubble?.background = bubbleBackground(state)
+        bubble?.text = when (state) {
+            STATE_LISTENING -> "👂"
+            STATE_WORKING -> "…"
+            else -> "✦"
+        }
+        bubble?.contentDescription = label ?: when (state) {
+            STATE_LISTENING -> "دستیار در حال گوش دادن"
+            STATE_WORKING -> "دستیار در حال انجام فرمان"
+            else -> "دستیار آماده؛ برای صحبت لمس کنید"
+        }
+    }
+
+    private fun showStatus(message: String, state: String = STATE_WORKING) {
+        setBubbleState(state, message)
+        val notification = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("همراه فارسی")
+            .setContentText(message.take(100))
+            .setOngoing(true)
+            .build()
+        lastNotification = notification
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.notify(NOTIFICATION_ID, notification)
+        if (state == STATE_IDLE) setBubbleState(STATE_IDLE, message)
+    }
+
+    private fun showBubble() {
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) return
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        val size = (60 * resources.displayMetrics.density).toInt()
+        val density = resources.displayMetrics.density
+        val size = (60 * density).toInt()
         val view = TextView(this).apply {
             text = "✦"
             textSize = 27f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(35, 105, 220), Color.rgb(125, 70, 220), Color.rgb(25, 190, 200))
-            ).apply {
-                shape = GradientDrawable.OVAL
-                setStroke((1.5f * resources.displayMetrics.density).toInt(), 0x99FFFFFF.toInt())
-            }
-            elevation = 12f * resources.displayMetrics.density
-            setOnClickListener { openAssistant(pending) }
-            contentDescription = "شروع دستیار صوتی"
+            background = bubbleBackground(STATE_IDLE)
+            elevation = 12f * density
+            contentDescription = "دستیار آماده؛ برای صحبت لمس کنید"
         }
         val prefs = getSharedPreferences("assistant_bubble", MODE_PRIVATE)
         val params = WindowManager.LayoutParams(
@@ -94,26 +165,19 @@ class AssistantBubbleService : Service() {
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.END
             val metrics = resources.displayMetrics
-            x = prefs.getInt("x", (18 * resources.displayMetrics.density).toInt()).coerceIn(0, (metrics.widthPixels - size).coerceAtLeast(0))
-            y = prefs.getInt("y", (34 * resources.displayMetrics.density).toInt())
-                .coerceIn(0, (metrics.heightPixels - size).coerceAtLeast(0))
+            x = prefs.getInt("x", (18 * density).toInt()).coerceIn(0, (metrics.widthPixels - size).coerceAtLeast(0))
+            y = prefs.getInt("y", (34 * density).toInt()).coerceIn(0, (metrics.heightPixels - size).coerceAtLeast(0))
         }
-        var downX = 0f
-        var downY = 0f
-        var startX = 0
-        var startY = 0
-        var dragged = false
+        var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var dragged = false
         view.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX; downY = event.rawY
-                    startX = params.x; startY = params.y; dragged = false
-                    true
+                    startX = params.x; startY = params.y; dragged = false; true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - downX
-                    val dy = event.rawY - downY
-                    if (kotlin.math.abs(dx) > 8f * resources.displayMetrics.density || kotlin.math.abs(dy) > 8f * resources.displayMetrics.density) dragged = true
+                    val dx = event.rawX - downX; val dy = event.rawY - downY
+                    if (kotlin.math.abs(dx) > 8f * density || kotlin.math.abs(dy) > 8f * density) dragged = true
                     if (dragged) {
                         val metrics = resources.displayMetrics
                         params.x = (startX - dx.toInt()).coerceIn(0, (metrics.widthPixels - size).coerceAtLeast(0))
@@ -124,57 +188,228 @@ class AssistantBubbleService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (dragged) prefs.edit().putInt("x", params.x).putInt("y", params.y).apply()
-                    else openAssistant(pending)
+                    else beginListening()
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> true
                 else -> false
             }
         }
+        runCatching { windowManager?.addView(view, params); bubble = view }
+    }
+
+    private fun beginListening() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            showStatus("ابتدا در صفحه اصلی برنامه، دسترسی میکروفون را فعال کنید.", STATE_IDLE)
+            return
+        }
         try {
-            windowManager?.addView(view, params)
-            bubble = view
-        } catch (_: Exception) {
-            bubble = null
+            promoteForMicrophone()
+        } catch (error: Exception) {
+            showStatus("اندروید اجازه فعال‌کردن میکروفون در پس‌زمینه را نداد؛ برنامه را یک‌بار باز و مجوزها را بررسی کنید.", STATE_IDLE)
+            return
+        }
+        if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            showStatus("تشخیص گفتار آفلاین روی این نسخه اندروید در دسترس نیست.", STATE_IDLE)
+            return
+        }
+        if (recognizer == null) createRecognizer()
+        val speech = recognizer ?: run { showStatus("موتور تشخیص گفتار آماده نشد.", STATE_IDLE); return }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        }
+        listening = true
+        setBubbleState(STATE_LISTENING)
+        try { speech.startListening(intent) }
+        catch (error: Exception) {
+            listening = false
+            showStatus("شروع شنیدن ممکن نشد: ${error.message ?: "خطای نامشخص"}", STATE_IDLE)
         }
     }
 
-    private fun openAssistant(pending: PendingIntent) {
+    private fun createRecognizer() {
+        recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this).apply {
+            setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) { listening = true; setBubbleState(STATE_LISTENING) }
+                override fun onBeginningOfSpeech() { setBubbleState(STATE_LISTENING) }
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() { listening = false; setBubbleState(STATE_WORKING, "در حال بررسی فرمان…") }
+                override fun onError(error: Int) {
+                    listening = false
+                    val message = when (error) {
+                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "بسته زبان فارسی آفلاین نصب نیست."
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "تشخیص گفتار آفلاین از فارسی پشتیبانی نمی‌کند."
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "مجوز میکروفون داده نشده است."
+                        SpeechRecognizer.ERROR_NO_MATCH -> "گفتار واضح تشخیص داده نشد؛ دوباره لمس کنید."
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "صدایی دریافت نشد؛ دوباره لمس کنید."
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "موتور گفتار مشغول است؛ دوباره تلاش کنید."
+                        else -> "خطای تشخیص گفتار (کد $error)."
+                    }
+                    showStatus(message, STATE_IDLE)
+                }
+                override fun onResults(results: Bundle?) {
+                    listening = false
+                    val hypotheses = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                    val phrase = PersianTranscriptSelector.select(hypotheses)
+                    if (phrase.isNullOrBlank()) {
+                        showStatus("فرمان واضح نبود؛ لطفاً دوباره بگویید.", STATE_IDLE)
+                    } else {
+                        memory.add("user", phrase)
+                        showStatus(phrase, STATE_WORKING)
+                        executeCommand(phrase)
+                    }
+                }
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+        }
+    }
+
+    private fun reply(message: String) {
+        memory.add("assistant", message)
+        showStatus(message, STATE_WORKING)
+        if (speechReady) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "bubble_reply")
+        else setBubbleState(STATE_IDLE, message)
+    }
+
+    override fun onInit(status: Int) {
+        if (status != TextToSpeech.SUCCESS) return
+        val engine = tts ?: return
+        engine.setLanguage(Locale("fa", "IR"))
+        val voice = engine.voices.orEmpty().firstOrNull { it.name == "fa-IR-parisa-local" }
+            ?: engine.voices.orEmpty().firstOrNull { it.name == "fa-IR-mana-local" }
+            ?: engine.voices.orEmpty().firstOrNull {
+                it.locale.language == "fa" && !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS)
+            }
+        if (voice != null) engine.voice = voice
+        speechReady = voice != null
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) { setBubbleState(STATE_WORKING) }
+            override fun onDone(utteranceId: String?) { setBubbleState(STATE_IDLE, "آماده‌ام؛ برای فرمان بعدی لمس کنید.") }
+            override fun onError(utteranceId: String?) { setBubbleState(STATE_IDLE) }
+        })
+    }
+
+    private fun executeCommand(raw: String) {
+        val understood = PersianCommandUnderstanding.understand(raw)
+        if (understood.kind == PersianCommandUnderstanding.Kind.NEGATED) {
+            reply("متوجه شدم که نمی‌خواهید این کار انجام شود؛ هیچ تغییری اعمال نکردم."); return
+        }
+        if (understood.kind == PersianCommandUnderstanding.Kind.AMBIGUOUS) {
+            reply(understood.clarification ?: "منظورتان دقیقاً کدام کار است؟"); return
+        }
+        if (understood.kind == PersianCommandUnderstanding.Kind.QUESTION) {
+            val context = memory.recent().takeLast(8).joinToString("\n") { "${it.first}: ${it.second}" }
+            localModel.ask("به فارسی کوتاه پاسخ بده. گفتگو:\n$context\nپرسش: $raw") { answer ->
+                reply(answer ?: "برای پاسخ هوشمند، ابتدا مدل آفلاین را از صفحه اصلی برنامه وارد کنید.")
+            }
+            return
+        }
+        val command = understood.normalizedCommand.ifBlank { PersianIntentEngine.canonicalize(raw) }
+        if (understood.kind == PersianCommandUnderstanding.Kind.SEARCH ||
+            PersianIntentEngine.matchesAny(command, "جستجو", "سرچ", "گوگل")) {
+            val term = PersianIntentEngine.extractSearchQuery(command).ifBlank { raw }
+            open(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + URLEncoder.encode(term, "UTF-8"))), "جستجو باز شد.")
+            return
+        }
+        val target = understood.target
+        val operation = understood.operation
+        when {
+            target == PersianCommandUnderstanding.Target.WIFI -> openSettings(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, PersianCommandUnderstanding.settingsActionMessage(target, operation))
+            target == PersianCommandUnderstanding.Target.BLUETOOTH -> open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "تنظیمات بلوتوث باز شد.")
+            target == PersianCommandUnderstanding.Target.AIRPLANE -> openSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS, "تنظیمات حالت پرواز باز شد.")
+            target == PersianCommandUnderstanding.Target.LOCATION -> openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS, "تنظیمات موقعیت مکانی باز شد.")
+            target == PersianCommandUnderstanding.Target.BATTERY -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, "تنظیمات باتری باز شد.")
+            target == PersianCommandUnderstanding.Target.HOTSPOT -> openSettings(Settings.ACTION_WIRELESS_SETTINGS, "تنظیمات شبکه باز شد.")
+            target == PersianCommandUnderstanding.Target.LANGUAGE -> openSettings(Settings.ACTION_LOCALE_SETTINGS, "تنظیمات زبان باز شد.")
+            target == PersianCommandUnderstanding.Target.DATE_TIME -> openSettings(Settings.ACTION_DATE_SETTINGS, "تنظیمات تاریخ و ساعت باز شد.")
+            target == PersianCommandUnderstanding.Target.ACCESSIBILITY -> openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS, "تنظیمات دسترسی‌پذیری باز شد.")
+            target == PersianCommandUnderstanding.Target.APPS -> openSettings(Settings.ACTION_APPLICATION_SETTINGS, "فهرست برنامه‌ها باز شد.")
+            target == PersianCommandUnderstanding.Target.PRIVACY -> openSettings(Settings.ACTION_PRIVACY_SETTINGS, "تنظیمات حریم خصوصی باز شد.")
+            target == PersianCommandUnderstanding.Target.VOLUME && operation == PersianCommandUnderstanding.Operation.INCREASE -> {
+                audio().adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); reply("صدای رسانه افزایش یافت.")
+            }
+            target == PersianCommandUnderstanding.Target.VOLUME && operation == PersianCommandUnderstanding.Operation.DECREASE -> {
+                audio().adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); reply("صدای رسانه کاهش یافت.")
+            }
+            target == PersianCommandUnderstanding.Target.VOLUME -> openSettings(Settings.Panel.ACTION_VOLUME, "تنظیمات صدا باز شد.")
+            target == PersianCommandUnderstanding.Target.BRIGHTNESS -> openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تنظیمات روشنایی باز شد.")
+            target == PersianCommandUnderstanding.Target.PHONE -> {
+                val number = PersianIntentEngine.extractPhoneNumber(command)
+                if (number.isNullOrBlank()) open(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), "انتخاب مخاطب برای تماس.")
+                else open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")), "شماره‌گیر باز شد؛ تماس را خودتان تأیید کنید.")
+            }
+            target == PersianCommandUnderstanding.Target.MESSAGES -> {
+                val number = PersianIntentEngine.extractPhoneNumber(command)
+                val body = PersianIntentEngine.extractExplicitMessageBody(raw)
+                val sms = Intent(Intent.ACTION_SENDTO, Uri.parse(if (number.isNullOrBlank()) "smsto:" else "smsto:$number"))
+                if (body.isNotBlank()) sms.putExtra("sms_body", body)
+                open(sms, "صفحه پیامک باز شد؛ پیام را بررسی و خودتان ارسال کنید.")
+            }
+            target == PersianCommandUnderstanding.Target.CALENDAR -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "تقویم باز شد.")
+            target == PersianCommandUnderstanding.Target.CONTACTS -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS), "مخاطبین باز شد.")
+            target == PersianCommandUnderstanding.Target.FILES -> open(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, "انتخاب‌گر فایل باز شد.")
+            target == PersianCommandUnderstanding.Target.TIMER -> {
+                val seconds = PersianCommandParameters.parseTimerSeconds(command)
+                if (seconds == null) reply("مدت تایمر را واضح بگویید؛ مثلاً ۵ دقیقه یا ۳۰ ثانیه.")
+                else open(Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, seconds).putExtra(AlarmClock.EXTRA_SKIP_UI, false), "صفحه تایمر باز شد؛ زمان را تأیید کنید.")
+            }
+            target == PersianCommandUnderstanding.Target.ALARM -> {
+                val time = PersianCommandParameters.parseAlarmTime(command)
+                if (time == null) reply("زمان آلارم را واضح بگویید؛ مثلاً ساعت ۷:۳۰ صبح.")
+                else open(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, time.first).putExtra(AlarmClock.EXTRA_MINUTES, time.second).putExtra(AlarmClock.EXTRA_SKIP_UI, false), "صفحه آلارم باز شد؛ زمان را تأیید کنید.")
+            }
+            target == PersianCommandUnderstanding.Target.CAMERA -> open(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد.")
+            target == PersianCommandUnderstanding.Target.MUSIC -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), "برنامه موسیقی باز شد.")
+            target == PersianCommandUnderstanding.Target.MAPS -> open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=")), "نقشه باز شد.")
+            target == PersianCommandUnderstanding.Target.SETTINGS -> openSettings(Settings.ACTION_SETTINGS, "تنظیمات باز شد.")
+            else -> reply("فرمان را شنیدم، اما هنوز اجرای این نوع درخواست از روی گوی به سرویس منتقل نشده است.")
+        }
+    }
+
+    private fun audio() = getSystemService(AUDIO_SERVICE) as AudioManager
+
+    private fun openSettings(action: String, message: String) = open(Intent(action), message)
+
+    private fun open(intent: Intent, message: String) {
         try {
-            pending.send()
-        } catch (_: PendingIntent.CanceledException) {
-            val launch = Intent(this, PersianAssistantActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra("AUTO_LISTEN", true)
-                .putExtra("BUBBLE_MODE", true)
-            runCatching { startActivity(launch) }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            reply(message)
+        } catch (_: Exception) {
+            reply("اجرای این عملیات در اندروید ممکن نشد.")
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val enabled = getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE)
-            .getBoolean("enabled", true)
-        if (!enabled) {
-            stopSelf(startId)
-            return START_NOT_STICKY
+        if (!getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", true)) {
+            stopSelf(startId); return START_NOT_STICKY
         }
-        // The service may have started before overlay permission was granted.
-        // Re-check on every start so returning from Settings can create the bubble.
-        if (bubble == null &&
-            (Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this))
-        ) {
-            showBubble(createOpenAssistantPendingIntent())
+        if (bubble == null && (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))) showBubble()
+        when (intent?.action) {
+            ACTION_LISTEN -> beginListening()
+            ACTION_STOP_LISTENING -> {
+                listening = false
+                recognizer?.cancel()
+                showStatus("شنیدن متوقف شد.", STATE_IDLE)
+            }
         }
         return START_STICKY
     }
 
-    override fun onTaskRemoved(rootIntent: Intent?) {
-        // Keep the foreground bubble service independent from the launcher task.
-        // Android may still stop it on force-stop, battery policy, or explicit user action.
-        super.onTaskRemoved(rootIntent)
-    }
+    override fun onTaskRemoved(rootIntent: Intent?) { super.onTaskRemoved(rootIntent) }
 
     override fun onDestroy() {
+        listening = false
+        runCatching { recognizer?.cancel(); recognizer?.destroy() }
+        recognizer = null
+        runCatching { tts?.stop(); tts?.shutdown() }
+        tts = null
+        runCatching { localModel.close() }
         bubble?.let { view -> runCatching { windowManager?.removeView(view) } }
         bubble = null
         super.onDestroy()
