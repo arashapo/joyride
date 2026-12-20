@@ -455,22 +455,27 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     private fun recentCommandTarget(): PersianCommandUnderstanding.Target? {
         lastCommandTarget?.let { return it }
         if (!::conversationMemory.isInitialized) return null
-        return conversationMemory.recent().asReversed().firstNotNullOfOrNull { (role, message) ->
-            if (role != "user") null else {
-                val previous = PersianCommandUnderstanding.understand(message)
-                previous.target.takeIf {
-                    previous.kind == PersianCommandUnderstanding.Kind.ACTION
-                }
+        for ((role, message) in conversationMemory.recent().asReversed()) {
+            if (role != "user") continue
+            val previous = PersianCommandUnderstanding.understand(message)
+            if (previous.kind == PersianCommandUnderstanding.Kind.ACTION && previous.target != null) {
+                return previous.target
             }
+            if (PersianCommandParameters.extractAppName(message) != null) return null
         }
+        return null
     }
 
     private fun recentAppLaunchName(): String? {
         lastAppLaunchName?.let { return it }
         if (!::conversationMemory.isInitialized) return null
-        return conversationMemory.recent().asReversed().firstNotNullOfOrNull { (role, message) ->
-            if (role != "user") null else PersianCommandParameters.extractAppName(message)
+        for ((role, message) in conversationMemory.recent().asReversed()) {
+            if (role != "user") continue
+            PersianCommandParameters.extractAppName(message)?.let { return it }
+            val previous = PersianCommandUnderstanding.understand(message)
+            if (previous.kind == PersianCommandUnderstanding.Kind.ACTION && previous.target != null) return null
         }
+        return null
     }
 
     private fun say(message: String) {
@@ -556,6 +561,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             PersianCommandUnderstanding.isCompatibleAction(understanding)
         ) {
             lastCommandTarget = understanding.target
+            lastAppLaunchName = null
         }
         // Split an explicitly sequenced request before treating its multiple
         // targets as an ambiguous single command. Each step is still validated
@@ -879,6 +885,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                             val appIntent = pm.getLaunchIntentForPackage(match.packageName)
                             if (appIntent != null) {
                                 lastAppLaunchName = name
+                                lastCommandTarget = null
                                 launch(appIntent, "برنامه اجرا شد")
                             } else say("این برنامه امکان اجرا از فهرست برنامه‌ها را ندارد.")
                         }
