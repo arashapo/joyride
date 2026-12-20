@@ -11,7 +11,8 @@ class PersianAssistantCoreTest {
         listOf(
             "همین متن رو برای علی پیامک کن",
             "متنی که خوندی رو برای مریم بفرست",
-            "همون متن رو برای رضا ارسال کن"
+            "همون متن رو برای رضا ارسال کن",
+            "متنی که در مرورگر خواندی را کپی کن و برای مخاطب علی بفرست"
         ).forEach { assertTrue(it, PersianCommandUnderstanding.isSendLastReadTextRequest(it)) }
         assertFalse(PersianCommandUnderstanding.isSendLastReadTextRequest("برای علی یک پیام جدید بنویس"))
     }
