@@ -475,10 +475,10 @@ class PersianAssistantCoreTest {
 
 
     @Test fun asksWhichInternetConnectionTheUserMeans() {
-        assertEquals(
-            PersianCommandUnderstanding.Kind.AMBIGUOUS,
-            PersianCommandUnderstanding.understand("دیتای گوشی رو خاموش کن").kind
-        )
+        val mobileData = PersianCommandUnderstanding.understand("دیتای گوشی رو خاموش کن")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, mobileData.kind)
+        assertEquals(PersianCommandUnderstanding.Target.MOBILE_DATA, mobileData.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, mobileData.operation)
         val wifi = PersianCommandUnderstanding.understand("اینترنت بی سیم رو وصل کن")
         assertEquals(PersianCommandUnderstanding.Kind.ACTION, wifi.kind)
         assertEquals(PersianCommandUnderstanding.Target.WIFI, wifi.target)
