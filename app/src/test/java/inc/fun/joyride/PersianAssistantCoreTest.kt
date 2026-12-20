@@ -1240,4 +1240,62 @@ class PersianAssistantCoreTest {
         )
     }
 
+
+    @Test fun asksInsteadOfGuessingWhenTheTargetWordIsCutOff() {
+        val result = PersianCommandUnderstanding.understand("بلوتو")
+        assertEquals(PersianCommandUnderstanding.Kind.AMBIGUOUS, result.kind)
+        assertTrue(result.clarification.orEmpty().contains("بلوتوث"))
+    }
+
+    @Test fun asksInsteadOfGuessingWhenOnlyATargetWasSpoken() {
+        listOf("بلوتوث", "وای فای", "تنظیمات", "دوربین").forEach { phrase ->
+            val result = PersianCommandUnderstanding.understand(phrase)
+            assertEquals(phrase, PersianCommandUnderstanding.Kind.AMBIGUOUS, result.kind)
+            assertTrue(phrase, result.clarification.orEmpty().isNotBlank())
+        }
+    }
+
+    @Test fun asksInsteadOfGuessingWhenTheActionVerbIsCutOffOrMissingItsTarget() {
+        listOf("خاموش ک", "روشن کن", "وای فای رو خاموش").forEach { phrase ->
+            val result = PersianCommandUnderstanding.understand(phrase)
+            assertEquals(phrase, PersianCommandUnderstanding.Kind.AMBIGUOUS, result.kind)
+            assertTrue(phrase, result.clarification.orEmpty().isNotBlank())
+        }
+    }
+
+    @Test fun resolvesShortContextualStateFragmentsWithoutInventingAnOperation() {
+        val wifi = PersianCommandUnderstanding.Target.WIFI
+        val volume = PersianCommandUnderstanding.Target.VOLUME
+        assertEquals(
+            PersianCommandUnderstanding.Operation.DISABLE,
+            PersianCommandUnderstanding.understand("همون رو خاموش", wifi).operation
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Operation.ENABLE,
+            PersianCommandUnderstanding.understand("قبلی روشن", wifi).operation
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Operation.DECREASE,
+            PersianCommandUnderstanding.understand("همونو کمتر", volume).operation
+        )
+    }
+
+    @Test fun retainsExplicitCompleteTimerAndAlarmRequestsAfterClarificationGuard() {
+        val timer = PersianCommandUnderstanding.understand("تایمر پنج دقیقه")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, timer.kind)
+        assertEquals(PersianCommandUnderstanding.Operation.SET, timer.operation)
+
+        val alarm = PersianCommandUnderstanding.understand("آلارم ساعت ۷:۳۰ صبح بذار")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, alarm.kind)
+        assertEquals(PersianCommandUnderstanding.Operation.SET, alarm.operation)
+    }
+
+    @Test fun doesNotPromoteUnknownOrPartialSpeechToAnActionableTarget() {
+        listOf("بلوتو", "وای فای رو خاموش", "خاموش ک").forEach { phrase ->
+            val result = PersianCommandUnderstanding.understand(phrase)
+            assertFalse(phrase, result.kind == PersianCommandUnderstanding.Kind.ACTION)
+            assertFalse(phrase, PersianCommandUnderstanding.isCompatibleAction(result))
+        }
+    }
+
 }
