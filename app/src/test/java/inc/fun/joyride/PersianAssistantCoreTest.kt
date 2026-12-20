@@ -1064,4 +1064,159 @@ class PersianAssistantCoreTest {
         )
     }
 
+
+    @Test fun classifiesAtLeastOneThousandFormalColloquialAndLongPersianCommands() {
+        val targets = listOf(
+            "وای فای" to PersianCommandUnderstanding.Target.WIFI,
+            "داده همراه" to PersianCommandUnderstanding.Target.MOBILE_DATA,
+            "بلوتوث" to PersianCommandUnderstanding.Target.BLUETOOTH,
+            "حالت پرواز" to PersianCommandUnderstanding.Target.AIRPLANE,
+            "موقعیت مکانی" to PersianCommandUnderstanding.Target.LOCATION,
+            "باتری" to PersianCommandUnderstanding.Target.BATTERY,
+            "هات اسپات" to PersianCommandUnderstanding.Target.HOTSPOT,
+            "زبان گوشی" to PersianCommandUnderstanding.Target.LANGUAGE,
+            "تاریخ و زمان" to PersianCommandUnderstanding.Target.DATE_TIME,
+            "دسترسی پذیری" to PersianCommandUnderstanding.Target.ACCESSIBILITY,
+            "مدیریت برنامه" to PersianCommandUnderstanding.Target.APPS,
+            "حریم خصوصی" to PersianCommandUnderstanding.Target.PRIVACY,
+            "صدا" to PersianCommandUnderstanding.Target.VOLUME,
+            "روشنایی" to PersianCommandUnderstanding.Target.BRIGHTNESS,
+            "دوربین" to PersianCommandUnderstanding.Target.CAMERA,
+            "موسیقی" to PersianCommandUnderstanding.Target.MUSIC,
+            "نقشه" to PersianCommandUnderstanding.Target.MAPS,
+            "آلارم" to PersianCommandUnderstanding.Target.ALARM,
+            "تلفن" to PersianCommandUnderstanding.Target.PHONE,
+            "پیامک" to PersianCommandUnderstanding.Target.MESSAGES,
+            "تقویم" to PersianCommandUnderstanding.Target.CALENDAR,
+            "مخاطبین" to PersianCommandUnderstanding.Target.CONTACTS,
+            "فایل ها" to PersianCommandUnderstanding.Target.FILES,
+            "تایمر" to PersianCommandUnderstanding.Target.TIMER,
+            "تنظیمات" to PersianCommandUnderstanding.Target.SETTINGS
+        )
+        val templates = listOf(
+            "%s را باز کن",
+            "%s رو باز کن",
+            "لطفاً %s را باز کن",
+            "لطفا %s رو باز کن",
+            "میشه %s رو باز کنی؟",
+            "می‌شود لطفاً %s را باز کنید؟",
+            "خواهش می‌کنم %s را باز کنید",
+            "زحمت می‌کشی %s رو باز کنی؟",
+            "امکانش هست %s رو باز کنی؟",
+            "برام %s رو باز کن",
+            "برای من %s را باز کن",
+            "لطفاً برای من %s را باز کنید",
+            "میشه لطف کنی %s رو باز کنی؟",
+            "الان %s رو باز کن",
+            "همین الان لطفاً %s را باز کن",
+            "می‌خوام %s رو باز کنم",
+            "می‌خواهم %s را باز کنید",
+            "برو تو %s",
+            "برو داخل %s",
+            "لطفاً برو داخل %s",
+            "برو توی %s لطفاً",
+            "وارد %s شو",
+            "لطفاً وارد بخش %s شو",
+            "صفحه %s را باز کن",
+            "صفحه %s رو باز کن",
+            "صفحه مربوط به %s را نمایش بده",
+            "بخش %s رو نشون بده",
+            "لطفاً بخش %s را نمایش بده",
+            "قسمت %s را باز کن",
+            "قسمت مربوط به %s رو باز کن",
+            "میشه قسمت %s رو نشون بدی؟",
+            "خواهشمندم بخش %s را باز کنید",
+            "لطفاً بخش مربوط به %s را باز نمایید",
+            "می‌تونی صفحه %s رو باز کنی؟",
+            "می‌توانید صفحه %s را باز کنید؟",
+            "لطفاً همین بخش %s را باز کن",
+            "برای انجام کارم بخش %s رو باز کن",
+            "اول لطفاً صفحه %s رو باز کن",
+            "اگر ممکنه بخش %s را باز کنید",
+            "ممنون می‌شم %s رو باز کنی"
+        )
+        assertEquals(40, templates.size)
+        var samples = 0
+        targets.forEach { (targetName, expectedTarget) ->
+            templates.forEach { template ->
+                val phrase = template.format(targetName)
+                val result = PersianCommandUnderstanding.understand(phrase)
+                assertEquals(phrase, PersianCommandUnderstanding.Kind.ACTION, result.kind)
+                assertEquals(phrase, expectedTarget, result.target)
+                assertEquals(phrase, PersianCommandUnderstanding.Operation.OPEN, result.operation)
+                assertTrue(phrase, PersianCommandUnderstanding.isCompatibleAction(result))
+                samples++
+            }
+        }
+        assertEquals(1000, samples)
+    }
+
+    @Test fun parsesPersianConditionalBranchesWithoutExecutingThem() {
+        val first = PersianCommandUnderstanding.parseConditional(
+            "اگر وای فای روشن بود، بلوتوث را خاموش کن وگرنه دوربین را باز کن"
+        )
+        assertEquals("وای فای روشن بود", first?.condition)
+        assertEquals("بلوتوث را خاموش کن", first?.whenTrue)
+        assertEquals("دوربین را باز کن", first?.whenFalse)
+
+        val second = PersianCommandUnderstanding.parseConditional(
+            "چنانچه شارژ کم است آن وقت حالت ذخیره باتری را فعال کن"
+        )
+        assertEquals("شارژ کم است", second?.condition)
+        assertEquals("حالت ذخیره باتری را فعال کن", second?.whenTrue)
+    }
+
+    @Test fun resolvesEllipticalPersianFragmentsUsingThePreviousTarget() {
+        val wifi = PersianCommandUnderstanding.understand("وای فای را روشن کن")
+        assertEquals(
+            PersianCommandUnderstanding.Operation.DISABLE,
+            PersianCommandUnderstanding.understand("همون رو خاموش", wifi.target).operation
+        )
+        val volume = PersianCommandUnderstanding.understand("صدا را زیاد کن")
+        assertEquals(
+            PersianCommandUnderstanding.Operation.DECREASE,
+            PersianCommandUnderstanding.understand("همونو کمتر", volume.target).operation
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Operation.ENABLE,
+            PersianCommandUnderstanding.understand("قبلی روشن", wifi.target).operation
+        )
+    }
+
+    @Test fun recognizesPersianCorrectionsAndConversationControls() {
+        val corrected = PersianCommandUnderstanding.understand(
+            "نه منظورم اینه که بلوتوث رو خاموش کن"
+        )
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, corrected.kind)
+        assertEquals(PersianCommandUnderstanding.Target.BLUETOOTH, corrected.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, corrected.operation)
+        assertTrue(PersianCommandUnderstanding.isCancelFollowUp("اون رو لغو کن"))
+        assertTrue(PersianCommandUnderstanding.isNextFollowUp("بعدش"))
+        assertTrue(PersianCommandUnderstanding.isCorrection("نه منظورم اینه که صدا رو کم کن"))
+    }
+
+    @Test fun extractsPersianAppContactNumberTimeDestinationAndCondition() {
+        val app = PersianCommandParameters.extract("برنامه واتساپ را باز کن")
+        assertEquals("واتساپ", app.appName)
+
+        val contact = PersianCommandParameters.extract("برای علی پیامک بفرست")
+        assertEquals("علی", contact.recipient)
+
+        val phone = PersianCommandParameters.extract("با شماره ۱۲۵ تماس بگیر")
+        assertEquals("125", phone.number)
+
+        val timer = PersianCommandParameters.extract("برای بیست و پنج دقیقه تایمر بذار")
+        assertEquals(25 * 60, timer.timerSeconds)
+        assertEquals(25, timer.numericValue)
+
+        val route = PersianCommandParameters.extract("مسیریاب را تا فرودگاه باز کن")
+        assertEquals("فرودگاه", route.destination)
+
+        val conditional = PersianCommandParameters.extract(
+            "اگر شارژ کم بود، حالت ذخیره باتری را فعال کن"
+        )
+        assertEquals("شارژ کم بود", conditional.condition)
+    }
+
+
 }
