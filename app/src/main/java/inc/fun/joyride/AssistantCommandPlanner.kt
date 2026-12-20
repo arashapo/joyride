@@ -6,10 +6,12 @@ package inc.`fun`.joyride
  */
 object AssistantCommandPlanner {
     private val separators = Regex(
-        """(?:\s*(?:،|,|؛|;)\s*|\s+)(?:(?:و\s+)?بعد\s+از\s+(?:اون|آن)|(?:و\s+)?سپس|(?:و\s+)?بعد(?:ش)?)\s+"""
+        """(?:\s*(?:،|,|؛|;)\s*|\s+)(?:(?:و\s+)?بعد\s+از\s+(?:اون|آن)|(?:و\s+)?پس\s+از\s+(?:اون|آن)|(?:و\s+)?در\s+ادامه|(?:و\s+)?سپس|(?:و\s+)?بعد(?:ش)?)\s+"""
     )
 
     fun createPlan(raw: String): List<String>? {
+        if (listOf("اگر ", "چنانچه ", "در صورتی که ", "به شرطی که ", "وگرنه", "در غیر این صورت")
+                .any { PersianIntentEngine.containsPhrase(raw, it) }) return null
         val steps = raw.split(separators)
             .map { it.trim().trim(',', '،', ';', '؛', '.') }
             .map { step ->
