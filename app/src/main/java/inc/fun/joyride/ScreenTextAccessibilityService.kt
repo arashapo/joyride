@@ -48,7 +48,12 @@ class ScreenTextAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val request = pendingToggle ?: return
-        val root = rootInActiveWindow ?: return
+        val root = windows.asSequence()
+            .mapNotNull { it.root }
+            .firstOrNull {
+                val pkg = it.packageName?.toString().orEmpty()
+                pkg.contains("settings", ignoreCase = true) || pkg.contains("systemui", ignoreCase = true)
+            } ?: return
         val activePackage = root.packageName?.toString().orEmpty()
         if (!activePackage.contains("settings", ignoreCase = true) &&
             !activePackage.contains("systemui", ignoreCase = true)
@@ -73,7 +78,12 @@ class ScreenTextAccessibilityService : AccessibilityService() {
     }
 
     private fun extractVisibleText(): String {
-        val root = rootInActiveWindow ?: return ""
+        val roots = windows.mapNotNull { it.root }
+        val root = roots.firstOrNull {
+            it.packageName?.toString() != packageName && it.isFocused
+        } ?: roots.firstOrNull {
+            it.packageName?.toString() != packageName
+        } ?: rootInActiveWindow ?: return ""
         val collected = linkedSetOf<String>()
         collectText(root, collected)
         return collected.joinToString(separator = ". ").take(3500)
