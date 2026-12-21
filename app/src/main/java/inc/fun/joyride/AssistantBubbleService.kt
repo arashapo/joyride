@@ -121,7 +121,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         localModel = LocalModelAssistant.acquire(this)
         createNotificationChannel()
         startBubbleForeground()
-        showBubble()
+        if (isBubbleEnabled()) showBubble()
         tts = if (runCatching { packageManager.getPackageInfo("com.oncillaai.tinyava", 0) }.isSuccess) {
             runCatching { TextToSpeech(this, this, "com.oncillaai.tinyava") }
                 .getOrElse { TextToSpeech(this, this) }
@@ -305,9 +305,33 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         runCatching { windowManager?.updateViewLayout(status, statusParams) }
     }
 
+    private fun isBubbleEnabled(): Boolean =
+        getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE)
+            .getBoolean("enabled", true)
+
     private fun isContinuousListeningEnabled(): Boolean =
         getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE)
             .getBoolean("continuous_listening", false)
+
+    /**
+     * A mic tap from the main screen must still work when the floating bubble
+     * is disabled. Once its one-shot reply is complete, detach a normal
+     * notification and release the foreground service instead of lingering.
+     */
+    private fun finishStandaloneSession(): Boolean {
+        if (bubble != null || isContinuousListeningEnabled() || serviceDestroyed) return false
+        val notification = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("همراه فارسی")
+            .setContentText(lastReplyMessage.take(100).ifBlank { "فرمان پردازش شد." })
+            .setAutoCancel(true)
+            .setOngoing(false)
+            .build()
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_DETACH)
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+        stopSelf()
+        return true
+    }
 
     private fun scheduleContinuousListening(delayMillis: Long = 450L) {
         continuousListenHandler.removeCallbacks(continuousListenRunnable)
@@ -386,10 +410,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 if (!isContinuousListeningEnabled()) demoteFromMicrophone()
                 if (error != null) {
                     showStatus(error, STATE_IDLE)
-                    scheduleContinuousListening(900)
+                    if (!finishStandaloneSession()) scheduleContinuousListening(900)
                 } else if (phrase.isNullOrBlank()) {
                     showStatus("فرمان واضح نبود؛ لطفاً دوباره بگویید.", STATE_IDLE)
-                    scheduleContinuousListening(700)
+                    if (!finishStandaloneSession()) scheduleContinuousListening(700)
                 } else {
                     handleRecognizedPhrase(phrase)
                 }
@@ -509,7 +533,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         if (speechReady) tts?.speak(spokenMessage, TextToSpeech.QUEUE_FLUSH, null, "bubble_reply")
         else {
             setBubbleState(STATE_IDLE, spokenMessage)
-            scheduleContinuousListening()
+            if (!finishStandaloneSession()) scheduleContinuousListening()
         }
     }
 
@@ -569,7 +593,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             override fun onDone(utteranceId: String?) {
                 if (!listening) {
                     setBubbleState(STATE_IDLE, lastReplyMessage.ifBlank { "آماده‌ام." })
-                    scheduleContinuousListening()
+                    if (!finishStandaloneSession()) scheduleContinuousListening()
                 }
             }
             override fun onError(utteranceId: String?) {
@@ -577,7 +601,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 // Keep the selected offline voice usable after an interrupted utterance.
                 if (!listening) {
                     showStatus("پخش این پاسخ صوتی ناموفق بود؛ متن پاسخ روی حباب نمایش داده می‌شود.", STATE_IDLE)
-                    scheduleContinuousListening(900)
+                    if (!finishStandaloneSession()) scheduleContinuousListening(900)
                 }
             }
         })
@@ -1070,7 +1094,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         if (speechReady) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "bubble_transient_reply")
         else {
             setBubbleState(STATE_IDLE, message)
-            scheduleContinuousListening()
+            if (!finishStandaloneSession()) scheduleContinuousListening()
         }
     }
 
@@ -1694,13 +1718,22 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", true)) {
-            stopSelf(startId); return START_NOT_STICKY
+        val bubbleEnabled = isBubbleEnabled()
+        if (!bubbleEnabled && intent?.action != ACTION_LISTEN &&
+            intent?.action != ACTION_STOP_LISTENING
+        ) {
+            stopSelf(startId)
+            return START_NOT_STICKY
         }
-        if (bubble == null && (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))) showBubble()
+        if (bubbleEnabled && bubble == null &&
+            (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))
+        ) showBubble()
         when (intent?.action) {
             ACTION_LISTEN -> beginListening()
-            ACTION_STOP_LISTENING -> stopListening()
+            ACTION_STOP_LISTENING -> {
+                stopListening()
+                if (!bubbleEnabled) finishStandaloneSession()
+            }
         }
         return START_STICKY
     }
