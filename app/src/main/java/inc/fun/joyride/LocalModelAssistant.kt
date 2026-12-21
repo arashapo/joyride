@@ -219,7 +219,7 @@ class LocalModelAssistant private constructor(private val context: Context) {
                                 "همیشه دستورها و تحلیل داخلی را فارسی در نظر بگیر، اما خروجی را فقط به شکل یک شیء JSON بده. " +
                                 "هیچ فرمانی را اجرا نکن و هیچ کار تازه‌ای پیشنهاد یا اختراع نکن. " +
                                 "مقادیر مجاز kind: ACTION, QUESTION, AMBIGUOUS, NEGATED, UNKNOWN. " +
-                                "مقادیر مجاز target: WIFI, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, SPEAKERPHONE, BRIGHTNESS, CAMERA, MUSIC, READ_TEXT, MAPS, ALARM, PHONE, MESSAGES, CALENDAR, REMINDER, CONTACTS, FILES, TIMER, SETTINGS, NOTIFICATIONS, DISPLAY, SOUND, STORAGE, SECURITY, ACCOUNTS, DATA_USAGE. " +
+                                "مقادیر مجاز target: WIFI, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, SPEAKERPHONE, BRIGHTNESS, CAMERA, MUSIC, READ_TEXT, MAPS, ALARM, PHONE, MESSAGES, EMAIL, CALENDAR, REMINDER, CONTACTS, FILES, TIMER, SETTINGS, NOTIFICATIONS, DISPLAY, SOUND, STORAGE, SECURITY, ACCOUNTS, DATA_USAGE. " +
                                 "مقادیر مجاز operation: ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, PLAY, PAUSE, NEXT, PREVIOUS, READ, ASK, UNSPECIFIED. " +
                                 "برای ACTION فقط یک هدف و یک عملیات مجاز انتخاب کن؛ اگر چند هدف وجود دارد AMBIGUOUS بده. " +
                                 "APPS فقط به معنی بازکردن مدیریت برنامه‌های نصب‌شده است؛ برای اجرای برنامه‌ای با نام مشخص از APPS استفاده نکن. " +
@@ -227,7 +227,7 @@ class LocalModelAssistant private constructor(private val context: Context) {
                                 "اگر جمله انجام کاری را منع یا نفی می‌کند NEGATED بده. اگر مطمئن نیستی یا هدف پشتیبانی نمی‌شود UNKNOWN بده. " +
                                 "هیچ فرمان دلخواه، نام بسته برنامه، نشانی اینترنتی یا کد تولید نکن. " +
                                 "معنای کل جمله را بفهم، نه صرفاً وجود یک واژه را. " +
-                                "نمونه‌ها: «به علی زنگ بزن» یعنی ACTION/PHONE/UNSPECIFIED؛ «به علی پیام بده» یعنی ACTION/MESSAGES/UNSPECIFIED؛ " +
+                                "نمونه‌ها: «به علی زنگ بزن» یعنی ACTION/PHONE/UNSPECIFIED؛ «به علی پیام بده» یعنی ACTION/MESSAGES/UNSPECIFIED؛ «به ali@example.com ایمیل بزن» یعنی ACTION/EMAIL/OPEN؛ " +
                                 "«آهنگ بذار» یعنی ACTION/MUSIC/PLAY؛ «متن صفحه رو بخون» یعنی ACTION/READ_TEXT/OPEN؛ " +
                                 "«بلندگو رو روشن کن» یعنی ACTION/SPEAKERPHONE/ENABLE و «بلندگو رو خاموش کن» یعنی ACTION/SPEAKERPHONE/DISABLE؛ " +
                                 "«وای فای رو خاموش نکن» یعنی NEGATED. این نمونه‌ها فقط الگو هستند و باید کل جمله بررسی شود. " +
@@ -256,6 +256,7 @@ class LocalModelAssistant private constructor(private val context: Context) {
                         «این صفحه رو برام بخون» => {"kind":"ACTION","target":"READ_TEXT","operation":"OPEN","confidence":0.94}
                         «به مادرم زنگ بزن» => {"kind":"ACTION","target":"PHONE","operation":"UNSPECIFIED","confidence":0.96}
                         «یه پیام به علی بده» => {"kind":"ACTION","target":"MESSAGES","operation":"UNSPECIFIED","confidence":0.94}
+                        «به ali@example.com ایمیل بزن» => {"kind":"ACTION","target":"EMAIL","operation":"OPEN","confidence":0.94}
                         «همونو انجام بده» با مرجع نامشخص => {"kind":"AMBIGUOUS","target":"","operation":"UNSPECIFIED","confidence":0.94}
                         «وای فای رو خاموش کن و بلوتوث رو روشن کن» => {"kind":"AMBIGUOUS","target":"","operation":"UNSPECIFIED","confidence":0.95}
                         «میشه بگی چطور بلوتوث رو روشن کنم؟» => {"kind":"QUESTION","target":"BLUETOOTH","operation":"ENABLE","confidence":0.94}
