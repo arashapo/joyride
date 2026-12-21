@@ -278,7 +278,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private fun beginListening() {
         runCatching { tts?.stop() }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            showStatus("ابتدا در صفحه اصلی برنامه، دسترسی میکروفون را فعال کنید.", STATE_IDLE)
+            open(
+                Intent(this, AssistantPermissionActivity::class.java),
+                "برای شنیدن فرمان، مجوز میکروفون را در صفحه دسترسی‌ها فعال کنید؛ سپس دوباره گوی را لمس کنید."
+            )
             return
         }
         try {
