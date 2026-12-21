@@ -790,6 +790,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "تقویم باز شد.")
                 }
             }
+            target == PersianCommandUnderstanding.Target.REMINDER -> createCalendarEvent(command)
             target == PersianCommandUnderstanding.Target.CONTACTS -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS), "مخاطبین باز شد.")
             target == PersianCommandUnderstanding.Target.FILES -> open(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, "انتخاب‌گر فایل باز شد.")
             target == PersianCommandUnderstanding.Target.TIMER -> {
