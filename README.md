@@ -4,14 +4,14 @@ A Persian-first, local Android voice assistant.
 
 ## What is included
 
-- Persian speech recognition through Android's on-device recognition API only. No online recognition fallback.
+- Offline Persian speech recognition through the Sherpa-ONNX runtime. The compact Persian ASR model is downloaded once, stored privately, and then used offline; no online speech-recognition fallback is used.
 - Offline Persian text-to-speech only. No network voice fallback.
 - Local Persian phrase matching and command routing.
-- Opens Android settings, camera, clock, installed music apps, local audio picker, maps, web search, installed apps, dialer, messaging composer, calendar, contacts, document picker and timer setup. Calls and messages are never sent automatically; the user reviews and confirms them in the target app.
+- Executes supported phone calls after the one-time CALL_PHONE permission, resolves contact numbers only with READ_CONTACTS, and sends SMS only after an explicit spoken confirmation. SMS sent/delivery callbacks report the network result; carrier delivery reports are not guaranteed. It also reads visible screen text, opens web search, plays a chosen local audio file, controls supported media sessions, and opens settings, camera, maps, calendar, contacts, files and timers.
 - Media volume controls; direct brightness changes only after the user grants Android's special Modify System Settings permission.
 - The floating assistant orb is enabled by default on first launch and requests Android overlay permission. Its foreground service owns the bubble independently of the Activity. Tapping the bubble starts on-device listening directly without opening or bringing the main assistant Activity to the foreground. The user can disable it in the app.
-- Explicitly sequenced multi-step commands can be split into up to four supported steps. Each step requires a separate user tap before it runs.
-- The microphone permission is requested only when the user starts voice input (or taps the explicitly enabled orb). The microphone is not kept open in the background. Android restricts background microphone access; this is not an always-listening wake-word engine.
+- Explicitly sequenced multi-step commands can be split into up to four supported steps. With opt-in continuous listening enabled, the assistant listens for spoken confirmation/continuation between steps without requiring another tap.
+- Continuous listening is optional. After the user enables it and starts the bubble once, the foreground service re-arms offline recognition after each reply until the user says «شنیدن پیوسته رو خاموش کن». Android still requires a user-initiated start and may prevent microphone restart after force-stop/reboot; this is not a system wake-word integration.
 
 ## Sign-in and privacy
 
@@ -19,11 +19,11 @@ The app has no account system and does not contain ChatGPT/OpenAI sign-in code, 
 
 The optional model is not bundled. A compatible model file must be supplied by the user; model loading and Persian quality have not been validated against a specific model/device combination. The compact first candidate is Gemma 3 270M IT in LiteRT-LM format (instruction-tuned, multilingual, CPU path). The app's Persian-first prompts use it only as a constrained semantic fallback; it is not a Persian-only model and its quality for colloquial Persian must be measured on the target phone. The official model page is https://huggingface.co/litert-community/gemma-3-270m-it. Access to that model is gated by the publisher's terms and may require a Hugging Face account/acceptance; this is external to the app. The app itself has no sign-in. Only import a .litertlm file no larger than 500 MB.
 
-The app itself does not request Android's Internet permission. An explicit web-search command opens the user's external browser with a search URL; the browser handles network access. Speech recognition, phrase matching and speech output stay on-device. No paid API or subscription is required.
+The app uses Internet access for the one-time Persian ASR model download and for no cloud inference. Explicit web-search commands open the external browser; the browser performs the search. After the model download, speech recognition, phrase matching, intent routing, Gemma inference and speech output run locally. No paid API or subscription is required.
 
 ## Android limitations
 
-Android protects certain system actions. For those commands, this app opens the official Android settings screen instead of bypassing system permissions. Offline speech recognition requires an installed on-device Persian language model; offline speech output requires an installed offline Persian TTS voice. If these are unavailable, the app reports that limitation rather than using an online service.
+Android protects sensitive actions. The user must grant runtime/special permissions once for microphone, contacts, direct calls, SMS, overlay and Modify System Settings. Reading screen content, reading browser search results, toggling protected settings and speakerphone routing require the user to enable the app's Accessibility service. Controlling another music app requires Notification Listener access; otherwise the user can select one audio file once through the system document picker for local playback. These are Android security requirements and cannot be silently granted by the app. Some OEM settings pages and in-call layouts may not expose a compatible accessible switch; in that case the app reports that the change was not verified.
 
 ## Build
 
@@ -64,7 +64,7 @@ Without a compatible local model loaded, the built-in Persian grammar still hand
 
 The app keeps short conversation history locally for continuity, and separately offers an opt-in **preference memory** that is off by default. The user must enable it and explicitly say phrases such as «یادت باشه ...» before a preference is stored. Saved preferences remain in app-private storage, are included only in local model context, and can be cleared separately from conversation history. No preference or conversation is uploaded by this app.
 
-An optional turn-taking voice conversation mode can be started and stopped from the assistant screen. When enabled, the app listens after its spoken reply while the assistant screen remains in the foreground. It stops listening when the activity is no longer visible. This is not an always-on background microphone or wake-word service.
+An optional background continuous-listening mode can be enabled from the permissions page. After the user taps the bubble to start, the foreground service listens again after replies, including while another app is open. Say «شنیدن پیوسته رو خاموش کن» to stop it. The microphone remains active as a foreground-service capability while this mode is enabled; Android's microphone indicator and permission controls remain in force. It cannot auto-start microphone capture after a reboot or force-stop.
 
 For unfamiliar Persian sentences, the optional local model receives only a short recent local conversation context and returns a constrained intent classification. Model-inferred actions require an explicit confirmation dialog and must pass target/operation compatibility checks before reaching the fixed Android action router.
 
@@ -76,9 +76,9 @@ The floating bubble is enabled by default on first launch. The app requests the 
 
 - Persian command matching includes common colloquial call and message phrases, Persian/Arabic digit normalization, and explicit phone-number parsing.
 - A command that names a contact (for example, «به علی زنگ بزن» or «به علی پیام بده») requests the Android `READ_CONTACTS` runtime permission. If granted, the bubble searches matching local phone records only when that command is issued. One unique number opens the system dialer or SMS composer; multiple matches are not guessed. The permission can be denied or revoked in Android settings.
-- Calls open `ACTION_DIAL`; the user must press the call button in the dialer. SMS opens the system messaging composer; a clearly spoken message body may be prefilled, but the app never sends it.
+- Calls use TelecomManager after the user grants CALL_PHONE; contact-based calls also need READ_CONTACTS. SMS is prepared from the spoken recipient/body and is sent only after the user says «بله». SmsManager sent and optional delivery callbacks are surfaced as notifications. A successful send callback means the carrier accepted the message, not necessarily that the recipient received it.
 - The optional LiteRT-LM classifier is still user-supplied and runs locally. Its classification now preserves the original spoken phrase so phone numbers and other command details are not discarded. Model output is routed through the same allowlisted handlers and confirmation flow as deterministic commands.
 - Continuous on-device speech recognition retries after temporary no-match and timeout errors. If an offline Persian TTS voice is unavailable, the app does not silently switch to a network voice.
 - The floating bubble stores its position and clamps it to the current screen bounds when recreated. Drag behavior, reboot restoration, and persistence across display sizes and OEM power-management settings still require physical-device testing.
 
-Android restricts direct changes to some system toggles. For those controls, the assistant opens the relevant system settings panel rather than bypassing Android permissions or security restrictions. The app cannot directly enable/disable every protected setting. No physical-device test has yet verified the listed flows, contact-picker behavior, offline Persian recognition/TTS availability, overlay persistence, or model quality.
+Protected Wi-Fi, Bluetooth, location, airplane-mode and hotspot controls are attempted through the official settings UI using the explicitly enabled Accessibility service; success is reported only when the target switch state is observed. Speakerphone is attempted only against a matching checkable control in a recognized in-call UI. Android/OEM versions may use inaccessible or differently labelled controls, so these actions still require real-device verification. CI unit tests pass, but no physical-device test has yet verified call placement, SMS carrier callbacks, speakerphone, music playback, search-result reading, continuous microphone re-arming, overlay persistence, or Gemma quality.
