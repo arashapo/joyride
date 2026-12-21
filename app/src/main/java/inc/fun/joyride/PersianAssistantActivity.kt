@@ -130,6 +130,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onResume() {
         super.onResume()
         activityVisible = true
+        // Retry overdue reminders that previously could not notify because
+        // notifications were disabled or AlarmManager registration failed.
+        ReminderScheduler.retryDueReminders(this)
         if (continuousConversationEnabled && recognizer != null) {
             window.decorView.post { if (continuousConversationEnabled) startListening() }
         }
