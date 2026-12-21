@@ -711,18 +711,53 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         try {
             startActivity(intent)
             showStatus("در حال جستجوی «$term»…", STATE_WORKING)
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                if (serviceDestroyed) return@postDelayed
-                val results = ScreenTextAccessibilityService.readVisibleText()
-                if (results.isNullOrBlank()) {
-                    reply("نتایج جستجو باز شدند؛ برای خواندن خودکار آن‌ها، دسترسی خواندن صفحه را فعال کنید.")
-                } else {
-                    reply("نتایج جستجو: " + results.take(2800))
-                }
-            }, 5500)
+            if (!ScreenTextAccessibilityService.isConnected()) {
+                reply("جستجو باز شد؛ برای خواندن خودکار نتایج، دسترسی خواندن صفحه را یک‌بار فعال کنید.")
+            } else {
+                waitForSearchResults()
+            }
         } catch (_: Exception) {
             reply("بازکردن جستجوی اینترنتی ممکن نشد.")
         }
+    }
+
+    private fun waitForSearchResults(attempt: Int = 0) {
+        if (serviceDestroyed) return
+        val results = ScreenTextAccessibilityService.readVisibleText().orEmpty()
+        if (results.isNotBlank()) {
+            reply("نتایج جستجو: " + results.take(2800))
+            return
+        }
+        if (attempt >= 20) {
+            reply("صفحه جستجو باز شد، اما متن نتایج از این صفحه قابل خواندن نبود.")
+            return
+        }
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            waitForSearchResults(attempt + 1)
+        }, 500)
+    }
+
+    private fun awaitToggleResult(label: String, enable: Boolean, attempt: Int = 0) {
+        if (serviceDestroyed) return
+        when (ScreenTextAccessibilityService.consumeToggleResult()) {
+            true -> {
+                reply(if (enable) "$label روشن شد." else "$label خاموش شد.")
+                return
+            }
+            false -> {
+                reply("وضعیت $label تغییر نکرد.")
+                return
+            }
+            null -> Unit
+        }
+        if (attempt >= 20) {
+            ScreenTextAccessibilityService.cancelToggle()
+            reply("صفحه تنظیمات $label باز شد، اما تغییر آن تأیید نشد؛ وضعیت را در تنظیمات بررسی کنید.")
+            return
+        }
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            awaitToggleResult(label, enable, attempt + 1)
+        }, 400)
     }
 
     private fun toggleSetting(action: String, aliases: List<String>, enable: Boolean, label: String) {
@@ -736,17 +771,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         try {
             startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             showStatus("در حال تغییر $label…", STATE_WORKING)
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                if (serviceDestroyed) return@postDelayed
-                when (ScreenTextAccessibilityService.consumeToggleResult()) {
-                    true -> reply(if (enable) "$label روشن شد." else "$label خاموش شد.")
-                    false -> reply("وضعیت $label تغییر نکرد.")
-                    null -> {
-                        ScreenTextAccessibilityService.cancelToggle()
-                        reply("صفحه تنظیمات $label باز شد، اما کنترل خودکار آن در این نسخه اندروید شناسایی نشد.")
-                    }
-                }
-            }, 2200)
+            awaitToggleResult(label, enable)
         } catch (_: Exception) {
             ScreenTextAccessibilityService.cancelToggle()
             reply("بازکردن تنظیمات $label ممکن نشد.")
@@ -885,12 +910,16 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun readVisibleScreenText() {
-        val text = ScreenTextAccessibilityService.readVisibleText()
-        if (text.isNullOrBlank()) {
+        if (!ScreenTextAccessibilityService.isConnected()) {
             open(
                 Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
                 "برای خواندن متن صفحه، دسترسی خواندن صفحه را یک‌بار فعال کنید و سپس فرمان را تکرار کنید."
             )
+            return
+        }
+        val text = ScreenTextAccessibilityService.readVisibleText()
+        if (text.isNullOrBlank()) {
+            reply("در این صفحه متن قابل خواندن پیدا نشد؛ ممکن است محتوای برنامه تصویری یا محافظت‌شده باشد.")
             return
         }
         val spoken = text.take(3500)
