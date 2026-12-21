@@ -570,12 +570,36 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         val target = understood.target
         val operation = understood.operation
         when {
-            target == PersianCommandUnderstanding.Target.WIFI -> openSettings(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, PersianCommandUnderstanding.settingsActionMessage(target, operation))
-            target == PersianCommandUnderstanding.Target.BLUETOOTH -> open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "تنظیمات بلوتوث باز شد.")
-            target == PersianCommandUnderstanding.Target.AIRPLANE -> openSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS, "تنظیمات حالت پرواز باز شد.")
-            target == PersianCommandUnderstanding.Target.LOCATION -> openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS, "تنظیمات موقعیت مکانی باز شد.")
-            target == PersianCommandUnderstanding.Target.BATTERY -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, "تنظیمات باتری باز شد.")
-            target == PersianCommandUnderstanding.Target.HOTSPOT -> openSettings(Settings.ACTION_WIRELESS_SETTINGS, "تنظیمات شبکه باز شد.")
+            target == PersianCommandUnderstanding.Target.WIFI -> {
+                if (operation == PersianCommandUnderstanding.Operation.ENABLE || operation == PersianCommandUnderstanding.Operation.DISABLE) {
+                    toggleSetting(Settings.ACTION_WIFI_SETTINGS, listOf("wi-fi", "wifi", "وای فای"), operation == PersianCommandUnderstanding.Operation.ENABLE, "وای فای")
+                } else openSettings(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, "تنظیمات اتصال باز شد.")
+            }
+            target == PersianCommandUnderstanding.Target.BLUETOOTH -> {
+                if (operation == PersianCommandUnderstanding.Operation.ENABLE || operation == PersianCommandUnderstanding.Operation.DISABLE) {
+                    toggleSetting(Settings.ACTION_BLUETOOTH_SETTINGS, listOf("bluetooth", "بلوتوث"), operation == PersianCommandUnderstanding.Operation.ENABLE, "بلوتوث")
+                } else open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "تنظیمات بلوتوث باز شد.")
+            }
+            target == PersianCommandUnderstanding.Target.AIRPLANE -> {
+                if (operation == PersianCommandUnderstanding.Operation.ENABLE || operation == PersianCommandUnderstanding.Operation.DISABLE) {
+                    toggleSetting(Settings.ACTION_AIRPLANE_MODE_SETTINGS, listOf("airplane mode", "حالت پرواز"), operation == PersianCommandUnderstanding.Operation.ENABLE, "حالت پرواز")
+                } else openSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS, "تنظیمات حالت پرواز باز شد.")
+            }
+            target == PersianCommandUnderstanding.Target.LOCATION -> {
+                if (operation == PersianCommandUnderstanding.Operation.ENABLE || operation == PersianCommandUnderstanding.Operation.DISABLE) {
+                    toggleSetting(Settings.ACTION_LOCATION_SOURCE_SETTINGS, listOf("location", "موقعیت مکانی", "مکان"), operation == PersianCommandUnderstanding.Operation.ENABLE, "موقعیت مکانی")
+                } else openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS, "تنظیمات موقعیت مکانی باز شد.")
+            }
+            target == PersianCommandUnderstanding.Target.BATTERY -> {
+                if (operation == PersianCommandUnderstanding.Operation.ENABLE || operation == PersianCommandUnderstanding.Operation.DISABLE) {
+                    toggleSetting(Settings.ACTION_BATTERY_SAVER_SETTINGS, listOf("battery saver", "power saving", "صرفه جویی باتری", "ذخیره انرژی"), operation == PersianCommandUnderstanding.Operation.ENABLE, "ذخیره انرژی")
+                } else openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, "تنظیمات باتری باز شد.")
+            }
+            target == PersianCommandUnderstanding.Target.HOTSPOT -> {
+                if (operation == PersianCommandUnderstanding.Operation.ENABLE || operation == PersianCommandUnderstanding.Operation.DISABLE) {
+                    toggleSetting(Settings.ACTION_WIRELESS_SETTINGS, listOf("hotspot", "mobile hotspot", "نقطه اتصال", "هات اسپات"), operation == PersianCommandUnderstanding.Operation.ENABLE, "هات اسپات")
+                } else openSettings(Settings.ACTION_WIRELESS_SETTINGS, "تنظیمات شبکه باز شد.")
+            }
             target == PersianCommandUnderstanding.Target.LANGUAGE -> openSettings(Settings.ACTION_LOCALE_SETTINGS, "تنظیمات زبان باز شد.")
             target == PersianCommandUnderstanding.Target.DATE_TIME -> openSettings(Settings.ACTION_DATE_SETTINGS, "تنظیمات تاریخ و ساعت باز شد.")
             target == PersianCommandUnderstanding.Target.ACCESSIBILITY -> openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS, "تنظیمات دسترسی‌پذیری باز شد.")
@@ -664,6 +688,34 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             target == PersianCommandUnderstanding.Target.SETTINGS -> openSettings(Settings.ACTION_SETTINGS, "تنظیمات باز شد.")
             else -> reply("این فرمان در فهرست دستورات قابل اجرای فعلی حباب پشتیبانی نمی‌شود؛ لطفاً درخواست را دقیق‌تر بیان کنید.")
+        }
+    }
+
+    private fun toggleSetting(action: String, aliases: List<String>, enable: Boolean, label: String) {
+        if (!ScreenTextAccessibilityService.requestToggle(aliases, enable)) {
+            openSettings(
+                action,
+                "صفحه تنظیمات $label باز شد؛ برای تغییر صوتی خودکار، یک‌بار دسترسی خواندن صفحه را در دسترسی‌های دستیار فعال کنید."
+            )
+            return
+        }
+        try {
+            startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            showStatus("در حال تغییر $label…", STATE_WORKING)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                if (serviceDestroyed) return@postDelayed
+                when (ScreenTextAccessibilityService.consumeToggleResult()) {
+                    true -> reply(if (enable) "$label روشن شد." else "$label خاموش شد.")
+                    false -> reply("وضعیت $label تغییر نکرد.")
+                    null -> {
+                        ScreenTextAccessibilityService.cancelToggle()
+                        reply("صفحه تنظیمات $label باز شد، اما کنترل خودکار آن در این نسخه اندروید شناسایی نشد.")
+                    }
+                }
+            }, 2200)
+        } catch (_: Exception) {
+            ScreenTextAccessibilityService.cancelToggle()
+            reply("بازکردن تنظیمات $label ممکن نشد.")
         }
     }
 
