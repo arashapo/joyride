@@ -118,6 +118,12 @@ object PersianIntentEngine {
      * «نمی‌خوام وای‌فای روشن باشه» request the OFF state; they must not be
      * confused with «بلوتوث رو روشن نکن», which explicitly forbids an action.
      */
+    fun matchedActionGroups(input: String): List<String> = synonymGroups.mapNotNull { group ->
+        group.firstOrNull { containsPhrase(input, it) }?.let { canonicalize(group.first()) }
+    }.distinct()
+
+    fun hasMultipleActionTargets(input: String): Boolean = matchedActionGroups(input).size > 1
+
     fun isDesiredDisabledState(input: String): Boolean {
         val text = canonicalize(input)
         val targets = listOf(
