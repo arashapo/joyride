@@ -113,12 +113,6 @@ object PersianIntentEngine {
         return informationMarkers.any { containsPhrase(text, it) }
     }
 
-    fun matchedActionGroups(input: String): List<String> = synonymGroups.mapNotNull { group ->
-        group.firstOrNull { containsPhrase(input, it) }?.let { canonicalize(group.first()) }
-    }.distinct()
-
-    fun hasMultipleActionTargets(input: String): Boolean = matchedActionGroups(input).size > 1
-
     /**
      * Persian state-negation is not always a refusal. «بلوتوث روشن نباشه» and
      * «نمی‌خوام وای‌فای روشن باشه» request the OFF state; they must not be
