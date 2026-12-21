@@ -36,12 +36,12 @@ object PersianCommandUnderstanding {
         FILES("فایل ها", listOf("فایل ها", "فایل های من", "مدیریت فایل", "فایل من")),
         TIMER("تایمر", listOf("تایمر", "زمان سنج", "شمارش معکوس")),
         SETTINGS("تنظیمات", listOf("تنظیمات", "ستینگ", "settings")),
-        NOTIFICATIONS("اعلان‌ها", listOf("اعلان‌ها", "اعلان ها", "نوتیفیکیشن", "notification settings")),
+        NOTIFICATIONS("اعلان‌ها", listOf("اعلان‌ها", "اعلان ها", "اعلان های", "اعلان", "نوتیفیکیشن", "notification settings")),
         DISPLAY("نمایشگر", listOf("نمایشگر", "صفحه نمایش", "تنظیمات صفحه", "display settings")),
         SOUND("صدا", listOf("تنظیمات صدا", "صدای زنگ", "صدای اعلان", "sound settings")),
         STORAGE("حافظه", listOf("حافظه گوشی", "فضای ذخیره سازی", "فضای ذخیره‌سازی", "استوریج", "storage settings")),
         SECURITY("امنیت", listOf("امنیت گوشی", "امنیت دستگاه", "قفل صفحه", "تنظیمات امنیت", "security settings")),
-        ACCOUNTS("حساب‌ها", listOf("حساب‌ها", "حساب ها", "اکانت‌ها", "اکانت ها", "مدیریت حساب", "accounts settings")),
+        ACCOUNTS("حساب‌ها", listOf("حساب‌ها", "حساب ها", "حساب های", "اکانت‌ها", "اکانت ها", "اکانت های", "مدیریت حساب", "accounts settings")),
         DATA_USAGE("مصرف اینترنت", listOf("مصرف اینترنت", "مصرف داده", "دیتای مصرفی", "data usage"))
     }
 
