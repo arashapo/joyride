@@ -776,7 +776,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                         pendingDtmfDigits = null
                         reply("نام مخاطب یا شماره تلفن را بگویید تا تماس برقرار کنم.")
                     }
-                    !confirmedDirectCall -> {
+                    PersianCommandUnderstanding.requiresExplicitConfirmation(understood) && !confirmedDirectCall -> {
                         pendingConfirmation = understood
                         pendingConfirmationText = raw
                         pendingCallConfirmation = true
