@@ -35,6 +35,17 @@ object PersianTranscriptSelector {
             }
             Ranked(candidate, signature, score)
         }
+        // Never let a high-scoring action override another plausible
+        // transcript that negates it, asks a question, or expresses a
+        // different supported intent. Unclassified noise remains ignorable.
+        val actionable = ranked.filter { it.signature.startsWith("ACTION:") }
+        if (actionable.map { it.signature }.distinct().size > 1) return null
+        if (actionable.isNotEmpty() && ranked.any {
+                it.signature !in actionable.map(Ranked::signature) &&
+                    it.signature != "UNKNOWN"
+            }
+        ) return null
+
         val bestScore = ranked.maxOf { it.score }
         if (bestScore == 0) return candidates.first()
         val best = ranked.filter { it.score == bestScore }
