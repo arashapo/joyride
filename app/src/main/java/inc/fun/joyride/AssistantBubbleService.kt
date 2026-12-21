@@ -803,7 +803,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             target == PersianCommandUnderstanding.Target.EMAIL -> {
                 val hasRecipientAddress = Regex(
-                    """[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}""",
+                    """[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}""",
                     RegexOption.IGNORE_CASE
                 ).containsMatchIn(raw)
                 if (hasRecipientAddress) openEmailDraft(raw)
