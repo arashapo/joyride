@@ -151,6 +151,26 @@ object PersianIntentEngine {
         }
     }
 
+    /** Extracts an explicitly named contact from common Persian call/SMS phrasing. */
+    fun extractContactName(input: String): String? {
+        val text = canonicalize(input)
+        val patterns = listOf(
+            Regex("""(?:به|برای|با)\\s+(.+?)\\s+(?:زنگ\\s+بزن(?:ی)?|تماس\\s+بگیر(?:ی)?|پیام\\s+بده|پیامک\\s+بده|پیام\\s+بفرست|پیامک\\s+بفرست)(?:\\s|$)"""),
+            Regex("""(?:زنگ\\s+بزن(?:ی)?|تماس\\s+بگیر(?:ی)?|پیام\\s+بده|پیامک\\s+بده)\\s+به\\s+(.+)$""")
+        )
+        val name = patterns.firstNotNullOfOrNull { pattern ->
+            pattern.find(text)?.groupValues?.getOrNull(1)?.trim()
+        } ?: return null
+        val cleaned = name
+            .removePrefix("آقای ").removePrefix("اقای ")
+            .removePrefix("خانم ").removePrefix("جناب ")
+            .trim()
+        return cleaned.takeIf {
+            it.isNotBlank() && it.length <= 80 && it.any(Char::isLetter) &&
+                !it.contains(Regex("""\\d{3,}"""))
+        }
+    }
+
     /** Only copies text after an explicit message-body marker; never guesses what to send. */
     fun extractExplicitMessageBody(input: String): String {
         // Preserve the user's exact message text; do not canonicalize the body.
