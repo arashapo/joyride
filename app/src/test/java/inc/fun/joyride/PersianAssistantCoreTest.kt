@@ -980,5 +980,7 @@ class PersianAssistantCoreTest {
             ) == null
         )
         assertTrue(AssistantCommandPlanner.createPlan("وای فای رو روشن کن") == null)
+        assertEquals(null, AssistantCommandPlanner.createPlan("باز کن دوربین و بعد به علی زنگ بزن"))
+        assertEquals(null, AssistantCommandPlanner.createPlan("باز کن دوربین و بعد به علی پیامک بده"))
     }
 }
