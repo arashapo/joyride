@@ -1358,4 +1358,30 @@ class PersianAssistantCoreTest {
         }
     }
 
+
+    @Test fun parsesReminderListAndCancellationCommands() {
+        assertEquals(ReminderCommandParser.Action.LIST,
+            ReminderCommandParser.parse("یادآوری‌های من رو بخون").action)
+        assertEquals(ReminderCommandParser.Action.CANCEL_MATCHING,
+            ReminderCommandParser.parse("یادآوری جلسه فردا رو لغو کن").action)
+        assertEquals("جلسه فردا",
+            ReminderCommandParser.parse("یادآوری جلسه فردا رو لغو کن").titleQuery)
+        assertEquals(ReminderCommandParser.Action.CANCEL_ALL,
+            ReminderCommandParser.parse("همه یادآوری‌ها رو لغو کن").action)
+        assertEquals(ReminderCommandParser.Action.CANCEL_NEEDS_TITLE,
+            ReminderCommandParser.parse("یادآوری رو حذف کن").action)
+        assertEquals(ReminderCommandParser.Action.NONE,
+            ReminderCommandParser.parse("فردا ساعت ۹ یادم بنداز خرید کنم").action)
+    }
+
+    @Test fun classifiesReminderManagementAsTypedActions() {
+        assertEquals(PersianCommandUnderstanding.Operation.LIST,
+            PersianCommandUnderstanding.understand("یادآوری‌های من رو بخون").operation)
+        assertEquals(PersianCommandUnderstanding.Operation.CANCEL,
+            PersianCommandUnderstanding.understand("یادآوری جلسه فردا رو لغو کن").operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(
+            PersianCommandUnderstanding.understand("یادآوری جلسه فردا رو لغو کن")
+        ))
+    }
+
 }
