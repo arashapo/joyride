@@ -141,9 +141,15 @@ object PersianIntentEngine {
             "قطع باشه", "قطع باشد", "قطع بمونه", "قطع بماند"
         )
         if (offStatePhrases.any { containsPhrase(text, it) }) return true
-        return containsPhrase(text, "نمی خواهم") &&
-            listOf("روشن باشه", "روشن باشد", "فعال باشه", "فعال باشد", "وصل باشه", "وصل باشد")
-                .any { containsPhrase(text, it) }
+        val doesNotWantEnabled = listOf("نمی خواهم", "نمی خواهم که", "نمی خوام", "نمیخوام")
+            .any { containsPhrase(text, it) }
+        val notAllowedToTurnOn = listOf(
+            "روشن باشه", "روشن باشد", "روشن بشه", "روشن شود", "روشن شه",
+            "فعال باشه", "فعال باشد", "فعال بشه", "فعال شود",
+            "وصل باشه", "وصل باشد", "وصل بشه", "وصل شود",
+            "متصل باشه", "متصل باشد", "متصل بشه", "متصل شود"
+        ).any { containsPhrase(text, it) }
+        return doesNotWantEnabled && notAllowedToTurnOn
     }
 
     fun isExplicitlyNegated(normalizedText: String): Boolean {
