@@ -138,7 +138,9 @@ class LocalModelAssistant(private val context: Context) {
             runCatching { oldEngine?.close() }
             onState?.let { callback -> main.post { callback("مدل هوش مصنوعی آفلاین آماده است.") } }
         } catch (error: Exception) {
-            main.post { onState("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
+            onState?.let { callback ->
+                main.post { callback("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
+            }
         }
     }
 
