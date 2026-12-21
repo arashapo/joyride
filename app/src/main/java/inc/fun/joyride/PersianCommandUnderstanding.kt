@@ -31,6 +31,7 @@ object PersianCommandUnderstanding {
         ALARM("آلارم", listOf("آلارم", "زنگ بیدارباش", "زنگ هشدار", "ساعت زنگ دار")),
         PHONE("تلفن", listOf("تلفن", "تماس", "شماره گیر", "شماره گیری", "تماس تلفنی", "شماره بگیر", "شماره رو بگیر", "شماره گیری کن", "تماس برقرار کن", "زنگ بزن", "زنگ بزنم", "زنگ بزنید", "زنگ بزن به", "تماس بگیر", "تماس بگیرم", "تماس بگیرید", "بهش زنگ بزن")),
         MESSAGES("پیامک", listOf("پیامک", "اس ام اس", "sms", "پیام ها", "پیام بده", "پیام بدهم", "پیام بدهید", "پیامک بده", "پیامک بدهم", "پیام بفرست", "پیام بفرستم", "پیام بفرستید", "پیامک بفرست", "پیامک بفرستم", "اس ام اس بده", "اس ام اس بفرست", "متن پیام")),
+        EMAIL("ایمیل", listOf("ایمیل", "ایمیل بزن", "ایمیل بفرست", "نامه الکترونیکی", "ایمیل جدید")),
         CALENDAR("تقویم", listOf("تقویم", "رویداد", "قرار ملاقات", "جلسه")),
         REMINDER("یادآوری", listOf("یادم بنداز", "یادآوری کن", "یادم باشه", "یادت باشه", "یادآورم کن", "یادآور شو")),
         CONTACTS("مخاطبین", listOf("مخاطبین", "مخاطب", "دفترچه تلفن")),
@@ -106,7 +107,7 @@ object PersianCommandUnderstanding {
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
             )
             Target.CAMERA, Target.READ_TEXT, Target.MAPS, Target.PHONE,
-            Target.MESSAGES, Target.CONTACTS, Target.FILES -> result.operation in setOf(
+            Target.MESSAGES, Target.EMAIL, Target.CONTACTS, Target.FILES -> result.operation in setOf(
                 Operation.OPEN, Operation.UNSPECIFIED
             )
             Target.CALENDAR, Target.REMINDER -> result.operation in setOf(Operation.OPEN, Operation.SET, Operation.UNSPECIFIED)
@@ -195,7 +196,8 @@ object PersianCommandUnderstanding {
 
     private fun actionCore(text: String): String {
         val actionMarkers = enablePhrases + disablePhrases + increasePhrases +
-            decreasePhrases + setPhrases + readPhrases + openPhrases
+            decreasePhrases + setPhrases + readPhrases + openPhrases +
+            listOf("ایمیل بزن", "ایمیل بفرست", "نامه الکترونیکی بفرست", "ایمیل جدید")
         val actionRanges = actionMarkers.flatMap { marker ->
             val ranges = mutableListOf<Pair<Int, Int>>()
             var from = 0
@@ -372,6 +374,9 @@ object PersianCommandUnderstanding {
             target == Target.MUSIC && listOf("پخش کن", "پخش", "بذار", "بزار", "راه بنداز", "ادامه پخش", "ادامه بده").any {
                 PersianIntentEngine.containsPhrase(commandText, it)
             } -> Operation.PLAY
+            target == Target.EMAIL && listOf("ایمیل بزن", "ایمیل بفرست", "نامه الکترونیکی بفرست", "ایمیل جدید").any {
+                PersianIntentEngine.containsPhrase(commandText, it)
+            } -> Operation.OPEN
             target == Target.REMINDER && listOf("یادم بنداز", "یادآوری کن", "یادم باشه", "یادت باشه", "یادآورم کن", "یادآور شو").any {
                 PersianIntentEngine.containsPhrase(commandText, it)
             } -> Operation.SET
