@@ -317,6 +317,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         continuousListenHandler.removeCallbacks(pendingConfirmationTimeout)
         pendingConfirmation = null
         pendingConfirmationText = ""
+        pendingCallConfirmation = false
+        pendingDtmfDigits = null
         pendingSmsDestination = null
         pendingSmsBody = ""
         pendingPlan = emptyList()
