@@ -62,6 +62,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private lateinit var localModel: LocalModelAssistant
     private var bubbleState = STATE_IDLE
     private var listening = false
+    private var serviceDestroyed = false
     private var speechReady = false
     private var pendingConfirmation: PersianCommandUnderstanding.Result? = null
     private var pendingConfirmationText: String = ""
@@ -142,6 +143,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun setBubbleState(state: String, label: String? = null) {
+        if (serviceDestroyed) return
         bubbleState = state
         bubble?.background = bubbleBackground(state)
         bubble?.text = when (state) {
@@ -160,6 +162,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun showStatus(message: String, state: String = STATE_WORKING) {
+        if (serviceDestroyed) return
         setBubbleState(state, message)
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
@@ -325,7 +328,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() { setBubbleState(STATE_WORKING, "در حال بررسی فرمان…") }
                 override fun onError(error: Int) {
-                    if (!listening) return
+                    if (serviceDestroyed || !listening) return
                     listening = false
                     demoteFromMicrophone()
                     val message = when (error) {
@@ -340,6 +343,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     showStatus(message, STATE_IDLE)
                 }
                 override fun onResults(results: Bundle?) {
+                    if (serviceDestroyed) return
                     listening = false
                     demoteFromMicrophone()
                     val hypotheses = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
@@ -387,6 +391,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun reply(message: String) {
+        if (serviceDestroyed) return
         lastReplyMessage = message
         var spokenMessage = message
         if (planExecutionActive && !planAwaitingStart) {
@@ -421,6 +426,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onInit(status: Int) {
+        if (serviceDestroyed) return
         val engine = tts ?: return
         if (status != TextToSpeech.SUCCESS) {
             speechReady = false
@@ -803,7 +809,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     override fun onTaskRemoved(rootIntent: Intent?) { super.onTaskRemoved(rootIntent) }
 
     override fun onDestroy() {
-        // Destroying the service releases its foreground-service and microphone ownership.
+        // Ignore asynchronous recognizer/model/TTS callbacks after service teardown begins.
+        serviceDestroyed = true
         listening = false
         runCatching { recognizer?.cancel(); recognizer?.destroy() }
         recognizer = null
