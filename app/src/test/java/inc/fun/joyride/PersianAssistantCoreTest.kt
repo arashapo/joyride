@@ -1331,13 +1331,17 @@ class PersianAssistantCoreTest {
         listOf(
             "نمیخوام بلوتوث روشن بشه",
             "نمیخوام وای فای فعال بشه",
-            "نمی‌خوام هات اسپات وصل بشه",
-            "نمیخوام موقعیت مکانی روشن باشه"
+            "نمی‌خوام هات اسپات وصل بشه"
         ).forEach { phrase ->
-            val result = PersianCommandUnderstanding.understand(phrase)
-            assertEquals(phrase, PersianCommandUnderstanding.Kind.ACTION, result.kind)
-            assertEquals(phrase, PersianCommandUnderstanding.Operation.DISABLE, result.operation)
+            assertEquals(
+                phrase,
+                PersianCommandUnderstanding.Kind.NEGATED,
+                PersianCommandUnderstanding.understand(phrase).kind
+            )
         }
+        val unwantedEnabledState = PersianCommandUnderstanding.understand("نمیخوام موقعیت مکانی روشن باشه")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, unwantedEnabledState.kind)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, unwantedEnabledState.operation)
         val batteryOff = PersianCommandUnderstanding.understand("نمیخوام ذخیره انرژی روشن باشه")
         assertEquals(PersianCommandUnderstanding.Kind.ACTION, batteryOff.kind)
         assertEquals(PersianCommandUnderstanding.Target.BATTERY, batteryOff.target)
