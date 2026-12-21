@@ -304,6 +304,14 @@ class PersianAssistantCoreTest {
         assertEquals("", PersianIntentEngine.extractExplicitMessageBody("به علی پیام بده"))
     }
 
+    @Test fun recognizesColloquialMusicPlaybackCommands() {
+        val result = PersianCommandUnderstanding.understand("آهنگ بزار")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
+        assertEquals(PersianCommandUnderstanding.Target.MUSIC, result.target)
+        assertEquals(PersianCommandUnderstanding.Operation.PLAY, result.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(result))
+    }
+
     @Test fun recognizesReadCurrentScreenTextCommand() {
         val result = PersianCommandUnderstanding.understand("متن رو بخون")
         assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
