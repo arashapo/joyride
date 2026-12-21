@@ -220,7 +220,7 @@ class LocalModelAssistant private constructor(private val context: Context) {
                                 "هیچ فرمانی را اجرا نکن و هیچ کار تازه‌ای پیشنهاد یا اختراع نکن. " +
                                 "مقادیر مجاز kind: ACTION, QUESTION, AMBIGUOUS, NEGATED, UNKNOWN. " +
                                 "مقادیر مجاز target: WIFI, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, SPEAKERPHONE, BRIGHTNESS, CAMERA, MUSIC, READ_TEXT, MAPS, ALARM, PHONE, MESSAGES, EMAIL, CALENDAR, REMINDER, CONTACTS, FILES, TIMER, SETTINGS, NOTIFICATIONS, DISPLAY, SOUND, STORAGE, SECURITY, ACCOUNTS, DATA_USAGE. " +
-                                "مقادیر مجاز operation: ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, PLAY, PAUSE, NEXT, PREVIOUS, READ, ASK, UNSPECIFIED. " +
+                                "مقادیر مجاز operation: ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, PLAY, PAUSE, NEXT, PREVIOUS, READ, LIST, CANCEL, ASK, UNSPECIFIED. " +
                                 "برای ACTION فقط یک هدف و یک عملیات مجاز انتخاب کن؛ اگر چند هدف وجود دارد AMBIGUOUS بده. " +
                                 "APPS فقط به معنی بازکردن مدیریت برنامه‌های نصب‌شده است؛ برای اجرای برنامه‌ای با نام مشخص از APPS استفاده نکن. " +
                                 "از سؤال عمومی یا جمله مبهم، فرمان گوشی نتیجه نگیر. " +
