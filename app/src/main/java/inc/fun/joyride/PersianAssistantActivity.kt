@@ -18,8 +18,8 @@ import android.widget.TextView
 import java.util.Locale
 
 /**
- * Offline intent router. Speech recognition is supplied by Android's installed
- * recognition service; intent matching and command execution remain on-device.
+ * Lightweight assistant home screen. Microphone capture, offline Persian ASR,
+ * command interpretation and Android actions are owned by AssistantBubbleService.
  */
 class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     companion object {
