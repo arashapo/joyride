@@ -568,8 +568,12 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         }
         if (understood.kind == PersianCommandUnderstanding.Kind.SEARCH ||
             PersianIntentEngine.matchesAny(command, "جستجو", "سرچ", "گوگل")) {
-            val term = PersianIntentEngine.extractSearchQuery(command).ifBlank { raw }
-            searchInternet(term)
+            val term = PersianIntentEngine.extractSearchQuery(command)
+            if (term.isBlank()) {
+                reply("دنبال چه موضوعی در اینترنت بگردم؟")
+            } else {
+                searchInternet(term)
+            }
             return
         }
         val target = understood.target
