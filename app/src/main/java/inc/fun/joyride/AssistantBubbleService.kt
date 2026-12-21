@@ -1003,7 +1003,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             val parts = manager.divideMessage(body)
             if (parts.size <= 1) manager.sendTextMessage(destination, null, body, null, null)
             else manager.sendMultipartTextMessage(destination, null, parts, null, null)
-            reply("درخواست ارسال پیامک به شماره ${destination} به سرویس پیامک گوشی سپرده شد؛ تحویل پیام به گیرنده هنوز تأیید نشده است.")
+            reply("درخواست ارسال پیامک ثبت شد؛ تحویل پیام به گیرنده هنوز تأیید نشده است.")
         } catch (_: SecurityException) {
             pendingSmsDestination = destination
             pendingSmsBody = body
