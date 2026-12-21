@@ -29,11 +29,22 @@ object ReminderScheduler {
         val usedIds = (0 until items.length()).mapNotNull { items.optJSONObject(it)?.optInt("id") }.toSet()
         var id = (System.currentTimeMillis() and 0x7fffffff).toInt().coerceAtLeast(1)
         while (id in usedIds) id = if (id == Int.MAX_VALUE) 1 else id + 1
-        // Register the alarm first so a failed registration never leaves a phantom saved reminder.
-        schedulePending(context, id, title, triggerAtMillis)
-        items.put(JSONObject().put("id", id).put("title", title).put("at", triggerAtMillis))
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY, items.toString()).apply()
+        val item = JSONObject().put("id", id).put("title", title).put("at", triggerAtMillis)
+        items.put(item)
+        // Persist before registering: an alarm that fires immediately must be
+        // able to find and remove its own record in the receiver.
+        write(context, items)
+        try {
+            schedulePending(context, id, title, triggerAtMillis)
+        } catch (error: Exception) {
+            val rollback = JSONArray()
+            for (index in 0 until items.length()) {
+                val saved = items.optJSONObject(index) ?: continue
+                if (saved.optInt("id") != id) rollback.put(saved)
+            }
+            write(context, rollback)
+            throw error
+        }
         return id
     }
 
@@ -52,8 +63,10 @@ object ReminderScheduler {
             val at = item.optLong("at")
             if (id <= 0 || title.isBlank()) continue
             if (at > now) {
+                // Keep the record even if AlarmManager temporarily rejects the
+                // registration; the next app launch/resume can retry it.
                 runCatching { schedulePending(context, id, title, at) }
-                    .onSuccess { remaining.put(item) }
+                remaining.put(item)
             } else if (!postNotification(context, id, title)) {
                 // Keep due reminders until Android permits notification delivery.
                 remaining.put(item)
@@ -70,8 +83,24 @@ object ReminderScheduler {
             val item = current.optJSONObject(index) ?: continue
             if (item.optInt("id") != id) remaining.put(item)
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY, remaining.toString()).apply()
+        write(context, remaining)
+    }
+
+    /** Retries only overdue notifications; future alarms are left untouched. */
+    fun retryDueReminders(context: Context) {
+        val current = read(context)
+        val remaining = JSONArray()
+        val now = System.currentTimeMillis()
+        for (index in 0 until current.length()) {
+            val item = current.optJSONObject(index) ?: continue
+            val id = item.optInt("id")
+            val title = item.optString("title")
+            val at = item.optLong("at")
+            if (id <= 0 || title.isBlank()) continue
+            if (at <= now && postNotification(context, id, title)) continue
+            remaining.put(item)
+        }
+        write(context, remaining)
     }
 
     private fun schedulePending(context: Context, id: Int, title: String, at: Long) {
@@ -91,6 +120,11 @@ object ReminderScheduler {
     private fun read(context: Context): JSONArray = runCatching {
         JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]") ?: "[]")
     }.getOrDefault(JSONArray())
+
+    private fun write(context: Context, items: JSONArray) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY, items.toString()).apply()
+    }
 
     /** Returns true only when Android accepted the notification for delivery. */
     internal fun postNotification(context: Context, id: Int, title: String): Boolean {
