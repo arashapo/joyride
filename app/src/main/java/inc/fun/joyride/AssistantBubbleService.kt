@@ -740,6 +740,24 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             target == PersianCommandUnderstanding.Target.VOLUME && operation == PersianCommandUnderstanding.Operation.DECREASE -> {
                 audio().adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); reply("صدای رسانه کاهش یافت.")
             }
+            target == PersianCommandUnderstanding.Target.VOLUME && operation == PersianCommandUnderstanding.Operation.SET -> {
+                val percent = PersianCommandParameters.parsePercentage(command)
+                if (percent == null) {
+                    reply("درصد صدا را واضح بگویید؛ مثلاً «صدا را روی ۵۰ درصد بگذار».")
+                } else {
+                    runCatching {
+                        val manager = audio()
+                        val max = manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                        val level = (max * percent / 100f).toInt().coerceIn(0, max)
+                        manager.setStreamVolume(AudioManager.STREAM_MUSIC, level, AudioManager.FLAG_SHOW_UI)
+                    }.onSuccess {
+                        reply("صدای رسانه روی $percent درصد تنظیم شد.")
+                    }.onFailure {
+                        reply("اندروید اجازه تنظیم مستقیم صدا را نداد؛ تنظیمات صدا را باز می‌کنم.")
+                        openSettings(Settings.Panel.ACTION_VOLUME, "تنظیمات صدا باز شد.")
+                    }
+                }
+            }
             target == PersianCommandUnderstanding.Target.VOLUME -> openSettings(Settings.Panel.ACTION_VOLUME, "تنظیمات صدا باز شد.")
             target == PersianCommandUnderstanding.Target.PHONE -> {
                 val number = PersianIntentEngine.extractPhoneNumber(command)
