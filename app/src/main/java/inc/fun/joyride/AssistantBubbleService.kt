@@ -307,6 +307,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private fun stopListening(message: String = "شنیدن متوقف شد.") {
         continuousListenHandler.removeCallbacks(continuousListenRunnable)
         commandGeneration++
+        val hadPendingInteraction = pendingConfirmation != null ||
+            pendingSmsDestination != null || pendingPlan.isNotEmpty()
         continuousListenHandler.removeCallbacks(pendingConfirmationTimeout)
         pendingConfirmation = null
         pendingConfirmationText = ""
@@ -320,7 +322,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         recognitionGeneration++
         runCatching { offlineAsr?.stop() }
         demoteFromMicrophone()
-        showStatus(message, STATE_IDLE)
+        val statusMessage = if (hadPendingInteraction) {
+            "$message درخواست تأییدنشده یا مراحل نیمه‌تمام لغو شدند."
+        } else message
+        showStatus(statusMessage, STATE_IDLE)
     }
 
     private fun beginListening() {
