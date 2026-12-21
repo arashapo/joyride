@@ -467,6 +467,15 @@ class PersianAssistantCoreTest {
         assertTrue(help.contains("صفحه رسمی اندروید"))
     }
 
+    @Test fun extractsExplicitContactNamesFromPersianCallAndMessageCommands() {
+        assertEquals("علی", PersianIntentEngine.extractContactName("به علی زنگ بزن"))
+        assertEquals("مریم رضایی", PersianIntentEngine.extractContactName("با مریم رضایی تماس بگیر"))
+        assertEquals("علی", PersianIntentEngine.extractContactName("به علی پیام بده با متن ممنون"))
+        assertEquals("رضا", PersianIntentEngine.extractContactName("پیامک بده به رضا"))
+        assertEquals(null, PersianIntentEngine.extractContactName("با شماره ۱۲۵ تماس بگیر"))
+        assertEquals(null, PersianIntentEngine.extractContactName("تماس بگیر"))
+    }
+
     @Test fun parsesSpokenPersianAlarmTimes() {
         assertEquals(7 to 0, PersianCommandParameters.parseAlarmTime("برای ساعت هفت صبح آلارم بذار"))
         assertEquals(19 to 30, PersianCommandParameters.parseAlarmTime("آلارم ساعت ۱۹:۳۰ تنظیم کن"))
