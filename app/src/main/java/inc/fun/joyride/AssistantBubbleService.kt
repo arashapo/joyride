@@ -641,9 +641,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 }
             }
             target == PersianCommandUnderstanding.Target.MESSAGES -> {
-                val number = PersianIntentEngine.extractPhoneNumber(command)
-                val contact = PersianIntentEngine.extractContactName(raw)
                 val body = PersianIntentEngine.extractExplicitMessageBody(raw)
+                val recipientText = if (body.isNotBlank()) raw.substringBeforeLast(body).trim() else raw
+                val number = PersianIntentEngine.extractPhoneNumber(recipientText)
+                val contact = PersianIntentEngine.extractContactName(recipientText)
                 when {
                     !number.isNullOrBlank() -> prepareSms(number, body)
                     !contact.isNullOrBlank() -> prepareSmsToContact(contact, body)
