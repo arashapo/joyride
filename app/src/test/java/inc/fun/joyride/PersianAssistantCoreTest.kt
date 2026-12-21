@@ -474,6 +474,10 @@ class PersianAssistantCoreTest {
         assertEquals(PersianCommandUnderstanding.Kind.ACTION, call.kind)
         assertEquals(PersianCommandUnderstanding.Target.PHONE, call.target)
         assertEquals("علی", PersianIntentEngine.extractContactName("به علی زنگ بزن"))
+        assertEquals(
+            PersianCommandUnderstanding.Target.PHONE,
+            PersianCommandUnderstanding.understand("به علی زنگ بزنم").target
+        )
         assertEquals("علی", PersianIntentEngine.extractContactName("به علی زنگ بزنم"))
         assertEquals("علی", PersianIntentEngine.extractContactName("به علی زنگ بزنید"))
         assertEquals("علی", PersianIntentEngine.extractContactName("به علی تماس بگیرم"))
