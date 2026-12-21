@@ -32,6 +32,8 @@ object ConversationPrivacyPolicy {
                 PersianCommandUnderstanding.isExplicitPhoneCommand(normalized) ||
                     PersianCommandUnderstanding.isExplicitMessageCommand(normalized) ||
                     PersianCommandUnderstanding.isExplicitEmailCommand(normalized) ||
+                    listOf("تماس", "زنگ", "پیام", "پیامک", "اس ام اس", "ایمیل", "شماره تلفن")
+                        .any { PersianIntentEngine.containsPhrase(normalized, it) } ||
                     PersianIntentEngine.extractContactLookupName(normalized) != null
                 )
         ) return false
