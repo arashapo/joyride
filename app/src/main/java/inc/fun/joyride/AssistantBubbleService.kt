@@ -1272,19 +1272,21 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 reply("در حال پخش ${title.ifBlank { "آهنگ انتخاب‌شده" }}.")
             }
             player.setOnCompletionListener { completed ->
-                if (serviceDestroyed) return@setOnCompletionListener
+                if (serviceDestroyed || localMusicPlayer !== completed) {
+                    runCatching { completed.release() }
+                    return@setOnCompletionListener
+                }
                 runCatching { completed.release() }
-                if (localMusicPlayer === completed) localMusicPlayer = null
+                localMusicPlayer = null
                 demoteFromMediaPlayback()
             }
             player.setOnErrorListener { failed, _, _ ->
-                if (serviceDestroyed) {
-                    if (localMusicPlayer === failed) localMusicPlayer = null
+                if (serviceDestroyed || localMusicPlayer !== failed) {
                     runCatching { failed.release() }
                     return@setOnErrorListener true
                 }
                 runCatching { failed.release() }
-                if (localMusicPlayer === failed) localMusicPlayer = null
+                localMusicPlayer = null
                 demoteFromMediaPlayback()
                 reply("پخش این فایل موسیقی ناموفق بود؛ یک آهنگ دیگر انتخاب کنید.")
                 true
