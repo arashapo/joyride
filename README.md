@@ -70,7 +70,7 @@ For unfamiliar Persian sentences, the optional local model receives only a short
 
 ### Floating assistant lifecycle
 
-The floating bubble is enabled by default on first launch. The app requests the Android "display over other apps" permission; after the user grants it, a foreground service owns the bubble independently of the assistant Activity. Dismissing the app from Recents does not intentionally stop this service, and the bubble position is saved locally and restored when Android recreates the service. The user can explicitly turn the bubble off in the assistant screen. Android force-stop, reboot before a boot-resume feature is configured, battery-management policies, and system/security screens can still prevent or hide overlays; the app does not bypass those Android controls.
+The floating bubble is enabled by default on first launch. The app requests the Android "display over other apps" permission; after the user grants it, a foreground service owns the bubble independently of the assistant Activity. Dismissing the app from Recents does not intentionally stop this service, and the bubble position is saved locally and restored when Android recreates the service. The user can explicitly turn the bubble off in the assistant screen. Android force-stop, battery-management policies, revoked overlay permission, and system/security screens can still prevent or hide overlays; the app does not bypass those Android controls.
 
 ## Voice, natural-language, and communication improvements
 
