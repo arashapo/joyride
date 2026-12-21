@@ -35,15 +35,20 @@ object ReminderScheduler {
 
     fun rescheduleAll(context: Context) {
         val items = read(context)
+        val future = JSONArray()
+        val now = System.currentTimeMillis()
         for (index in 0 until items.length()) {
             val item = items.optJSONObject(index) ?: continue
             val id = item.optInt("id")
             val title = item.optString("title")
             val at = item.optLong("at")
-            if (id > 0 && title.isNotBlank() && at > System.currentTimeMillis()) {
+            if (id > 0 && title.isNotBlank() && at > now) {
                 schedulePending(context, id, title, at)
+                future.put(item)
             }
         }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY, future.toString()).apply()
     }
 
     fun complete(context: Context, id: Int) {
