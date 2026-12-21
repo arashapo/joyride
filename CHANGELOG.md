@@ -2,7 +2,7 @@
 
 ## Audited assistant build — 2026-12-21
 
-- Distinguish a requested OFF state (for example, «بلوتوث روشن نباشه») from an instruction that forbids an action (for example, «بلوتوث رو روشن نکن»).
+- Distinguish a requested OFF state (for example, «بلوتوث روشن نباشه») from an instruction that forbids an action (for example, «بلوتوث رو روشن نکن») across Wi-Fi, Bluetooth, airplane mode, location, battery saving, hotspot and speakerphone.
 - Keep one-shot sessions alive while a call, SMS, external-share confirmation or multi-step plan is pending, even when the floating bubble is disabled.
 - Filter and purge legacy sensitive conversation turns and saved preferences before they can enter local model context, including colloquial call/message requests classified by the optional model.
 - Remove a redundant no-op service lifecycle override; retain public helper methods covered by the test suite.
