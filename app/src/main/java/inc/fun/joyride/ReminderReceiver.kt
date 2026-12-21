@@ -37,22 +37,30 @@ object ReminderScheduler {
         return id
     }
 
+    /**
+     * Restores future alarms and retries due reminders that could not be shown
+     * earlier because notification permission or notifications were disabled.
+     */
     fun rescheduleAll(context: Context) {
         val items = read(context)
-        val future = JSONArray()
+        val remaining = JSONArray()
         val now = System.currentTimeMillis()
         for (index in 0 until items.length()) {
             val item = items.optJSONObject(index) ?: continue
             val id = item.optInt("id")
             val title = item.optString("title")
             val at = item.optLong("at")
-            if (id > 0 && title.isNotBlank() && at > now) {
-                schedulePending(context, id, title, at)
-                future.put(item)
+            if (id <= 0 || title.isBlank()) continue
+            if (at > now) {
+                runCatching { schedulePending(context, id, title, at) }
+                    .onSuccess { remaining.put(item) }
+            } else if (!postNotification(context, id, title)) {
+                // Keep due reminders until Android permits notification delivery.
+                remaining.put(item)
             }
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY, future.toString()).apply()
+            .edit().putString(KEY, remaining.toString()).apply()
     }
 
     fun complete(context: Context, id: Int) {
@@ -84,8 +92,10 @@ object ReminderScheduler {
         JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]") ?: "[]")
     }.getOrDefault(JSONArray())
 
-    internal fun postNotification(context: Context, id: Int, title: String) {
+    /** Returns true only when Android accepted the notification for delivery. */
+    internal fun postNotification(context: Context, id: Int, title: String): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return false
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL, "یادآوری‌های Joyride", NotificationManager.IMPORTANCE_HIGH)
@@ -93,7 +103,7 @@ object ReminderScheduler {
         }
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
+        ) return false
         val openIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
         val contentIntent = openIntent?.let {
             PendingIntent.getActivity(
@@ -109,7 +119,10 @@ object ReminderScheduler {
             .setAutoCancel(true)
             .apply { if (contentIntent != null) setContentIntent(contentIntent) }
             .build()
-        runCatching { manager.notify(id, notification) }
+        return runCatching {
+            manager.notify(id, notification)
+            true
+        }.getOrDefault(false)
     }
 }
 
@@ -119,7 +132,8 @@ class ReminderReceiver : BroadcastReceiver() {
         val id = intent.getIntExtra("reminder_id", 0)
         val title = intent.getStringExtra("reminder_title").orEmpty()
         if (id <= 0 || title.isBlank()) return
-        ReminderScheduler.postNotification(context, id, title)
-        ReminderScheduler.complete(context, id)
+        if (ReminderScheduler.postNotification(context, id, title)) {
+            ReminderScheduler.complete(context, id)
+        }
     }
 }
