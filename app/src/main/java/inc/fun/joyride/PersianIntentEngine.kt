@@ -171,6 +171,15 @@ object PersianIntentEngine {
         }
     }
 
+    /** Matches whole name tokens to avoid treating «محمدعلی» as «علی». */
+    fun contactNameMatches(displayName: String, requestedName: String): Boolean {
+        val displayTokens = canonicalize(displayName).split(' ').filter { it.isNotBlank() }
+        val requestedTokens = canonicalize(requestedName).split(' ').filter { it.isNotBlank() }
+        if (displayTokens.isEmpty() || requestedTokens.isEmpty()) return false
+        if (requestedTokens.size > displayTokens.size) return false
+        return displayTokens.windowed(requestedTokens.size).any { it == requestedTokens }
+    }
+
     /** Only copies text after an explicit message-body marker; never guesses what to send. */
     fun extractExplicitMessageBody(input: String): String {
         // Preserve the user's exact message text; do not canonicalize the body.
