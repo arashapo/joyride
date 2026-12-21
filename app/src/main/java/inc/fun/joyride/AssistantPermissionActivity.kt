@@ -38,6 +38,13 @@ class AssistantPermissionActivity : Activity() {
             setPadding(0, 18, 0, 18)
         }
         root.addView(title)
+        root.addView(TextView(this).apply {
+            text = "برای خواندن متنِ قابل‌مشاهدهٔ برنامه‌ها و کمک به اجرای بعضی فرمان‌های گوشی، باید سرویس دسترسی Joyride را خودتان در تنظیمات اندروید روشن کنید. این مجوز فقط پس از تأیید شما فعال می‌شود."
+            textSize = 14f
+            setTextColor(0xFFE0E7F2.toInt())
+            gravity = Gravity.CENTER
+            setPadding(4, 18, 4, 10)
+        })
         root.addView(status)
         addAction(root, "فعال‌سازی میکروفون", ::requestMicrophone)
         addAction(root, "فعال‌سازی شنیدن پیوسته پس از اولین لمس", ::toggleContinuousListening)
@@ -49,9 +56,7 @@ class AssistantPermissionActivity : Activity() {
         addAction(root, "اجازه کنترل پخش موسیقی", {
             openSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         })
-        addAction(root, "فعال‌سازی خواندن متن صفحه", {
-            openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        })
+        addAction(root, "فعال‌سازی Accessibility برای Joyride", ::requestAccessibility)
         addAction(root, "اجازه نمایش حباب روی برنامه‌ها", {
             if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
                 openSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -168,6 +173,35 @@ class AssistantPermissionActivity : Activity() {
         else refreshStatus()
     }
 
+    private fun requestAccessibility() {
+        if (isAccessibilityEnabled()) {
+            status.text = "دسترسی Accessibility فعال است؛ خواندن متن صفحه در دسترس است."
+            return
+        }
+        status.text = "در صفحهٔ بازشده، بخش «برنامه‌های نصب‌شده» یا «سرویس‌های نصب‌شده» را باز کنید، Joyride را انتخاب و کلید آن را روشن کنید؛ سپس پیام تأیید اندروید را بپذیرید و به برنامه برگردید."
+        val detailsIntent = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").apply {
+            putExtra("android.intent.extra.COMPONENT_NAME", android.content.ComponentName(
+                this@AssistantPermissionActivity,
+                ScreenTextAccessibilityService::class.java
+            ).flattenToString())
+        }
+        val opened = runCatching { startActivity(detailsIntent) }.isSuccess
+        if (!opened) openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+
+    private fun isAccessibilityEnabled(): Boolean {
+        val expected = android.content.ComponentName(
+            this,
+            ScreenTextAccessibilityService::class.java
+        )
+        return Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty().split(':').any { entry ->
+            android.content.ComponentName.unflattenFromString(entry) == expected
+        }
+    }
+
     private fun openSettings(intent: Intent) {
         runCatching { startActivity(intent) }
             .onFailure { status.text = "این صفحه تنظیمات در نسخه اندروید شما موجود نیست." }
@@ -185,8 +219,7 @@ class AssistantPermissionActivity : Activity() {
         val sms = if (checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
         val overlay = if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) "فعال" else "نیازمند اجازه"
         val write = if (Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(this)) "فعال" else "نیازمند اجازه"
-        val screenReader = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            .orEmpty().contains(ScreenTextAccessibilityService::class.java.name, ignoreCase = true)
+        val screenReader = isAccessibilityEnabled()
         val mediaControl = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
             .orEmpty().contains(packageName, ignoreCase = true)
         val screenReaderLabel = if (screenReader) "فعال" else "نیازمند فعال‌سازی"
