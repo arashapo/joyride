@@ -13,6 +13,13 @@ object ConversationPrivacyPolicy {
         if (text.isBlank()) return false
         val normalized = PersianIntentEngine.canonicalize(text)
         val normalizedForPrivacy = PersianTextNormalizer.normalize(text)
+        val sensitiveMarkers = listOf(
+            "رمز عبور", "گذرواژه", "پسورد", "password", "پین کد", "کد تایید",
+            "کد تأیید", "رمز یکبار مصرف", "رمز یک بار مصرف", "کد ملی",
+            "شماره کارت", "cvv", "cvv2", "شماره شبا", "شماره حساب",
+            "اطلاعات بانکی", "توکن ورود", "کلید خصوصی", "private key"
+        )
+        if (sensitiveMarkers.any { normalized.contains(PersianIntentEngine.canonicalize(it)) }) return false
         val containsPrivateAddress = Regex(
             """[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}""",
             RegexOption.IGNORE_CASE
