@@ -19,11 +19,21 @@ object ConversationPrivacyPolicy {
                     PersianIntentEngine.extractContactLookupName(normalized) != null
                 )
         ) return false
-        if (role == "assistant" && listOf(
-                "درخواست تماس با",
-                "این پیامک ارسال شود",
-                "درخواست ارسال پیامک ثبت شد"
-            ).any { normalized.contains(it) }
+        if (role == "assistant" && (
+                listOf(
+                    "درخواست تماس با",
+                    "این پیامک ارسال شود",
+                    "درخواست ارسال پیامک ثبت شد",
+                    "شماره ثبت شده برای",
+                    "شماره ثبت‌شده برای",
+                    "چند شماره ثبت شده است"
+                ).any { normalized.contains(it) } ||
+                    Regex("""(?<![\\w])\\+?\\d[\\d\\s()\\-]{5,}\\d(?![\\w])""").containsMatchIn(
+                        PersianTextNormalizer.normalize(text)
+                    ) ||
+                    Regex("""[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}""", RegexOption.IGNORE_CASE)
+                        .containsMatchIn(text)
+                )
         ) return false
         return true
     }
