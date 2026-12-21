@@ -139,6 +139,9 @@ object ReminderScheduler {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL, "یادآوری‌های Joyride", NotificationManager.IMPORTANCE_HIGH)
             )
+            if (manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) {
+                return false
+            }
         }
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
