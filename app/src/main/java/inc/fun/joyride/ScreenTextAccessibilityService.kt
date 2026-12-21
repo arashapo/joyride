@@ -105,13 +105,10 @@ class ScreenTextAccessibilityService : AccessibilityService() {
     ): AccessibilityNodeInfo? {
         if (!node.isVisibleToUser || node.isPassword) return null
         if (node.isCheckable) {
-            val ownText = listOfNotNull(
-                node.text?.toString(),
-                node.contentDescription?.toString(),
-                node.parent?.text?.toString(),
-                node.parent?.contentDescription?.toString(),
-                node.parent?.parent?.text?.toString(),
-                node.parent?.parent?.contentDescription?.toString()
+            val rowText = linkedSetOf<String>()
+            node.parent?.let { collectText(it, rowText) }
+            val ownText = (
+                listOfNotNull(node.text?.toString(), node.contentDescription?.toString()) + rowText
             ).joinToString(" ").lowercase()
             if (aliases.any { ownText.contains(it) }) return node
         }
