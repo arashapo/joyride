@@ -306,7 +306,7 @@ class PersianAssistantCoreTest {
 
     @Test fun protectsExplicitCallAndSmsCommandsFromSubordinateText() {
         assertTrue(PersianCommandUnderstanding.isExplicitMessageCommand("به علی پیام بده: کمکم کن"))
-        assertTrue(PersianCommandUnderstanding.isExplicitPhoneCommand("به علی زنگ بزن ساعت ۷"))
+        assertTrue(PersianCommandUnderstanding.isExplicitPhoneCommand("به علی زنگ بزن ببین جواب میده؟"))
         assertFalse(PersianCommandUnderstanding.isExplicitPhoneCommand("چطور به علی زنگ بزنم؟"))
     }
 
