@@ -70,6 +70,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private var bubbleState = STATE_IDLE
     private var listening = false
     private var recognitionGeneration = 0
+    private var commandGeneration = 0
     private var serviceDestroyed = false
     private var speechReady = false
     private val continuousListenHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -290,6 +291,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
 
     private fun stopListening(message: String = "شنیدن متوقف شد.") {
         continuousListenHandler.removeCallbacks(continuousListenRunnable)
+        commandGeneration++
+        pendingConfirmation = null
+        pendingConfirmationText = ""
         listening = false
         recognitionGeneration++
         runCatching { offlineAsr?.stop() }
@@ -348,6 +352,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun handleRecognizedPhrase(phrase: String) {
+        val phraseGeneration = ++commandGeneration
         val normalized = PersianIntentEngine.canonicalize(phrase)
         if (PersianIntentEngine.matchesAny(normalized,
                 "شنیدن پیوسته رو خاموش کن",
@@ -566,7 +571,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             val context = memory.recent().takeLast(8).joinToString("\n") { "${it.first}: ${it.second}" }
             showStatus("در حال بررسی معنای جمله…", STATE_WORKING)
             localModel.interpretCommand(raw, context) { modelResult ->
-                if (serviceDestroyed) return@interpretCommand
+                if (serviceDestroyed || phraseGeneration != commandGeneration) return@interpretCommand
                 when (modelResult?.kind) {
                     PersianCommandUnderstanding.Kind.ACTION -> {
                         pendingConfirmation = modelResult
@@ -1293,6 +1298,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     override fun onDestroy() {
         // Ignore asynchronous recognizer/model/TTS callbacks after service teardown begins.
         serviceDestroyed = true
+        commandGeneration++
+        pendingConfirmation = null
+        pendingConfirmationText = ""
         continuousListenHandler.removeCallbacks(continuousListenRunnable)
         listening = false
         ScreenTextAccessibilityService.cancelToggle()
