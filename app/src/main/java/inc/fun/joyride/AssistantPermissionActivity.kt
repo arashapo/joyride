@@ -183,7 +183,7 @@ class AssistantPermissionActivity : Activity() {
             putExtra("android.intent.extra.COMPONENT_NAME", android.content.ComponentName(
                 this@AssistantPermissionActivity,
                 ScreenTextAccessibilityService::class.java
-            ).flattenToString())
+            ))
         }
         val opened = runCatching { startActivity(detailsIntent) }.isSuccess
         if (!opened) openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
