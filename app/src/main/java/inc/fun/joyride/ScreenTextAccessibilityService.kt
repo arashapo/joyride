@@ -17,7 +17,8 @@ class ScreenTextAccessibilityService : AccessibilityService() {
         private data class DtmfRequest(
             val digits: String,
             var index: Int = 0,
-            var keypadOpenAttempts: Int = 0
+            var keypadOpenAttempts: Int = 0,
+            var digitClickAttempts: Int = 0
         )
 
         @Volatile private var activeService: ScreenTextAccessibilityService? = null
@@ -122,7 +123,18 @@ class ScreenTextAccessibilityService : AccessibilityService() {
             clickAttempted = false
         } else if (!clickAttempted && switch.isEnabled) {
             clickAttempted = true
-            switch.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            val clicked = switch.performAction(AccessibilityNodeInfo.ACTION_CLICK) ||
+                (switch.parent?.let { parent ->
+                    parent.isClickable && parent.isEnabled &&
+                        parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                } == true)
+            if (!clicked) {
+                // Do not leave the caller waiting for a toggle that Android
+                // rejected. The caller can safely report that it was not changed.
+                toggleResult = false
+                pendingToggle = null
+                clickAttempted = false
+            }
         }
     }
 
@@ -168,8 +180,30 @@ class ScreenTextAccessibilityService : AccessibilityService() {
             }
             return
         }
-        val clicked = button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        if (!clicked) return
+        val clicked = button.performAction(AccessibilityNodeInfo.ACTION_CLICK) ||
+            (button.parent?.let { parent ->
+                parent.isClickable && parent.isEnabled &&
+                    parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            } == true)
+        if (!clicked) {
+            // Some dialers expose the digit label as a child of the actual
+            // clickable key. Retry briefly instead of leaving DTMF pending
+            // until the service-level timeout.
+            if (request.digitClickAttempts < 3) {
+                request.digitClickAttempts++
+                dtmfAdvanceScheduled = true
+                mainHandler.postDelayed({
+                    dtmfAdvanceScheduled = false
+                    if (pendingDtmf === request) processPendingDtmf()
+                }, 250)
+            } else {
+                dtmfResult = false
+                pendingDtmf = null
+                dtmfAdvanceScheduled = false
+            }
+            return
+        }
+        request.digitClickAttempts = 0
         request.index += 1
         if (request.index >= request.digits.length) {
             dtmfResult = true
@@ -261,12 +295,30 @@ class ScreenTextAccessibilityService : AccessibilityService() {
     ): AccessibilityNodeInfo? {
         if (!node.isVisibleToUser || node.isPassword) return null
         if (node.isCheckable) {
-            val rowText = linkedSetOf<String>()
-            node.parent?.let { collectText(it, rowText) }
-            val ownText = (
-                listOfNotNull(node.text?.toString(), node.contentDescription?.toString()) + rowText
-            ).joinToString(" ").lowercase()
-            if (aliases.any { ownText.contains(it) }) return node
+            val labels = mutableListOf(
+                node.text?.toString().orEmpty(),
+                node.contentDescription?.toString().orEmpty()
+            )
+            // Only inspect the nearest clickable row and its direct labels.
+            // Recursively reading the whole parent can include neighboring
+            // settings, causing an unrelated switch to match the requested alias.
+            var ancestor = node.parent
+            repeat(3) {
+                if (ancestor == null) return@repeat
+                if (ancestor.isClickable) {
+                    labels += ancestor.text?.toString().orEmpty()
+                    labels += ancestor.contentDescription?.toString().orEmpty()
+                    for (index in 0 until ancestor.childCount) {
+                        val sibling = ancestor.getChild(index) ?: continue
+                        labels += sibling.text?.toString().orEmpty()
+                        labels += sibling.contentDescription?.toString().orEmpty()
+                    }
+                    break
+                }
+                ancestor = ancestor.parent
+            }
+            val ownText = labels.joinToString(" ").lowercase()
+            if (aliases.any { alias -> alias.isNotBlank() && ownText.contains(alias) }) return node
         }
         for (index in 0 until node.childCount) {
             val child = node.getChild(index) ?: continue
