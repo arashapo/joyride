@@ -716,15 +716,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
     private fun answerDateTimeIfRequested(raw: String): Boolean {
         val text = PersianIntentEngine.canonicalize(raw)
-        val asksDate = listOf(
-            "امروز چندمه", "امروز چندم", "تاریخ امروز", "امروز چه تاریخیه",
-            "امروز چه روزیه", "امروز چه روزی است", "امروز چند شنبه است",
-            "امروز چندشنبه است", "امروز چه روزی هست"
-        ).any { PersianIntentEngine.containsPhrase(text, it) }
-        val asksTime = listOf(
-            "الان ساعت چنده", "ساعت چنده", "ساعت الان چنده",
-            "الان چه ساعتیه", "ساعت الان", "الان ساعت"
-        ).any { PersianIntentEngine.containsPhrase(text, it) }
+        val asksDate = PersianDateTimeIntent.isDateQuestion(text)
+        val asksTime = PersianDateTimeIntent.isTimeQuestion(text)
         if (!asksDate && !asksTime) return false
 
         val now = System.currentTimeMillis()
