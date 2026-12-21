@@ -319,7 +319,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
      * notification and release the foreground service instead of lingering.
      */
     private fun finishStandaloneSession(): Boolean {
-        if (bubble != null || isContinuousListeningEnabled() || serviceDestroyed) return false
+        val hasVisibleBubble = bubble != null && isBubbleEnabled() &&
+            (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))
+        if (hasVisibleBubble || isContinuousListeningEnabled() || serviceDestroyed) return false
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("همراه فارسی")
