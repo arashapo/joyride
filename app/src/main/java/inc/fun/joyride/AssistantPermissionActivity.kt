@@ -124,11 +124,17 @@ class AssistantPermissionActivity : Activity() {
         val sms = if (checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
         val overlay = if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) "فعال" else "نیازمند اجازه"
         val write = if (Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(this)) "فعال" else "نیازمند اجازه"
+        val screenReader = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            .orEmpty().contains(ScreenTextAccessibilityService::class.java.name, ignoreCase = true)
+        val mediaControl = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+            .orEmpty().contains(packageName, ignoreCase = true)
+        val screenReaderLabel = if (screenReader) "فعال" else "نیازمند فعال‌سازی"
+        val mediaControlLabel = if (mediaControl) "فعال" else "نیازمند فعال‌سازی"
         val notifications = if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) "فعال" else "خاموش"
         val battery = if (Build.VERSION.SDK_INT < 23 ||
             (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
         ) "بدون محدودیت باتری" else "ممکن است محدود شود"
-        status.text = "میکروفون: $mic\nمخاطبین: $contacts\nآهنگ‌های گوشی: $audioFiles\nتماس مستقیم: $calls\nارسال پیامک: $sms\nحباب شناور: $overlay\nتغییر روشنایی: $write\nاعلان‌ها: $notifications\nباتری: $battery\n\nبرای شروع خودکار، مجوز BOOT_COMPLETED در برنامه اضافه شده است؛ در گوشی‌هایی که محدودیت سازنده دارند، شروع خودکار را از تنظیمات برنامه فعال کنید."
+        status.text = "میکروفون: $mic\\nمخاطبین: $contacts\\nآهنگ‌های گوشی: $audioFiles\\nتماس مستقیم: $calls\\nارسال پیامک: $sms\\nخواندن صفحه: $screenReaderLabel\\nکنترل رسانه: $mediaControlLabel\\nحباب شناور: $overlay\\nتغییر روشنایی: $write\\nاعلان‌ها: $notifications\\nباتری: $battery\\n\\nبرای شروع خودکار، مجوز BOOT_COMPLETED در برنامه اضافه شده است؛ در گوشی‌هایی که محدودیت سازنده دارند، شروع خودکار را از تنظیمات برنامه فعال کنید."
     }
 
     override fun onResume() {
