@@ -1300,6 +1300,8 @@ class PersianAssistantCoreTest {
             listOf(
                 "user" to "سلام",
                 "user" to "به علی زنگ بزن",
+                "user" to "یه تماس به علی بزن",
+                "user" to "یه پیام برای علی بفرست",
                 "user" to "رمز عبور من 123456 است",
                 "assistant" to "شماره ثبت شده برای علی 09123456789 است",
                 "assistant" to "مخاطبی با نام علی پیدا نشد",
