@@ -1250,4 +1250,56 @@ class PersianAssistantCoreTest {
         )
     }
 
+
+    @Test fun keepsOneShotSessionAliveForPendingConfirmationsAndPlans() {
+        assertFalse(
+            AssistantSessionPolicy.shouldFinishStandaloneSession(
+                hasVisibleBubble = false,
+                continuousListening = false,
+                serviceDestroyed = false,
+                hasPendingInteraction = true
+            )
+        )
+        assertFalse(
+            AssistantSessionPolicy.shouldFinishStandaloneSession(
+                hasVisibleBubble = false,
+                continuousListening = false,
+                serviceDestroyed = false,
+                hasPendingInteraction = false
+            ).not()
+        )
+        assertTrue(
+            AssistantSessionPolicy.shouldFinishStandaloneSession(
+                hasVisibleBubble = false,
+                continuousListening = false,
+                serviceDestroyed = false,
+                hasPendingInteraction = false
+            )
+        )
+        assertFalse(
+            AssistantSessionPolicy.shouldFinishStandaloneSession(
+                hasVisibleBubble = true,
+                continuousListening = false,
+                serviceDestroyed = false,
+                hasPendingInteraction = false
+            )
+        )
+        assertFalse(
+            AssistantSessionPolicy.shouldFinishStandaloneSession(
+                hasVisibleBubble = false,
+                continuousListening = true,
+                serviceDestroyed = false,
+                hasPendingInteraction = false
+            )
+        )
+        assertFalse(
+            AssistantSessionPolicy.shouldFinishStandaloneSession(
+                hasVisibleBubble = false,
+                continuousListening = false,
+                serviceDestroyed = true,
+                hasPendingInteraction = false
+            )
+        )
+    }
+
 }
