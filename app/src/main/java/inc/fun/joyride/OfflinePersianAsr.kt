@@ -252,18 +252,22 @@ class OfflinePersianAsr(context: Context) {
                 if (!speechStarted && count >= startLimit) break
             }
         } finally {
-            runCatching { recorder.stop() }
-            recorder.release()
-            if (audioRecord === recorder) audioRecord = null
+            synchronized(recorder) {
+                if (audioRecord === recorder) audioRecord = null
+                runCatching { recorder.stop() }
+                runCatching { recorder.release() }
+            }
         }
         return if (speechStarted && count > SAMPLE_RATE / 3) output.copyOf(count) else FloatArray(0)
     }
 
     private fun releaseRecorder() {
         val active = audioRecord ?: return
-        audioRecord = null
-        runCatching { active.stop() }
-        runCatching { active.release() }
+        synchronized(active) {
+            if (audioRecord === active) audioRecord = null
+            runCatching { active.stop() }
+            runCatching { active.release() }
+        }
     }
 
     private fun isCancelled(token: Int): Boolean =
