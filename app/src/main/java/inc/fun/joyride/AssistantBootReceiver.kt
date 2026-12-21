@@ -20,6 +20,10 @@ class AssistantBootReceiver : BroadcastReceiver() {
             else -> return
         }
 
+        // Android clears AlarmManager registrations on reboot and package replacement.
+        // Restore saved reminders independently of whether the floating bubble is enabled.
+        ReminderScheduler.rescheduleAll(context)
+
         val enabled = context.getSharedPreferences("assistant_bubble_settings", Context.MODE_PRIVATE)
             .getBoolean("enabled", true)
         if (!enabled || (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(context))) return
