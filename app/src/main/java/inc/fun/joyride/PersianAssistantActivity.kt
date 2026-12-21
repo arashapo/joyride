@@ -8,25 +8,21 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
-import android.speech.tts.UtteranceProgressListener
-import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import java.util.Locale
 
 /**
  * Lightweight assistant home screen. Microphone capture, offline Persian ASR,
  * command interpretation and Android actions are owned by AssistantBubbleService.
  */
-class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
+class PersianAssistantActivity : Activity() {
     companion object {
         private const val TINY_AVA_ENGINE_PACKAGE = "com.oncillaai.tinyava"
         private const val TINY_AVA_RELEASES_URL = "https://github.com/mallahyari/tiny-ava/releases/latest"
     }
-    private var tts: TextToSpeech? = null
     private lateinit var status: TextView
     private lateinit var transcript: TextView
     private lateinit var listen: Button
@@ -47,12 +43,6 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         if (bubbleMode) setTheme(R.style.BubbleAssistant)
         super.onCreate(savedInstanceState)
         ReminderScheduler.rescheduleAll(this)
-        tts = if (isPackageInstalled(TINY_AVA_ENGINE_PACKAGE)) {
-            runCatching { TextToSpeech(this, this, TINY_AVA_ENGINE_PACKAGE) }
-                .getOrElse { TextToSpeech(this, this) }
-        } else {
-            TextToSpeech(this, this)
-        }
         conversationMemory = ConversationMemory(this)
         localModel = LocalModelAssistant.acquire(this)
         pendingAutoListen = intent.getBooleanExtra("AUTO_LISTEN", false)
@@ -351,45 +341,6 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         setContentView(ScrollView(this).apply { addView(root) })
     }
 
-    override fun onInit(result: Int) {
-        if (result != TextToSpeech.SUCCESS) {
-            status.text = "موتور گفتار آماده نشد."
-            return
-        }
-        tts?.setLanguage(Locale("fa", "IR"))
-        val availableVoices = tts?.voices.orEmpty()
-        val offlinePersianVoice =
-            availableVoices.firstOrNull { it.name == "fa-IR-parisa-local" }
-                ?: availableVoices.firstOrNull { it.name == "fa-IR-mana-local" }
-                ?: availableVoices.firstOrNull { voice ->
-                    voice.locale.language == "fa" &&
-                        !voice.features.contains(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS)
-                }
-        if (offlinePersianVoice != null) {
-            tts?.voice = offlinePersianVoice
-            status.text = when (offlinePersianVoice.name) {
-                "fa-IR-parisa-local" -> "صدای زنانه فارسی آفلاین پریسا فعال شد."
-                "fa-IR-mana-local" -> "صدای زنانه فارسی آفلاین مانا فعال شد."
-                else -> "صدای فارسی آفلاین نصب‌شده فعال شد."
-            }
-            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {}
-                override fun onError(utteranceId: String?) {}
-                override fun onDone(utteranceId: String?) {
-                    if (continuousConversationEnabled && activityVisible) {
-                        window.decorView.post {
-                            if (continuousConversationEnabled && activityVisible) startListening()
-                        }
-                    }
-                }
-            })
-        } else {
-            tts?.shutdown()
-            tts = null
-            status.text = "صدای فارسی آفلاین نصب نیست؛ برای حفظ حالت محلی، از صدای آنلاین استفاده نمی‌کنم."
-        }
-    }
-
     /**
      * The foreground bubble service is the single owner of microphone capture,
      * offline Persian ASR and command execution for both app entry points.
@@ -415,12 +366,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
         }
-        if (tts != null) {
-            tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "assistant_reply")
-        } else if (continuousConversationEnabled && activityVisible) {
-            // Keep turn-taking usable when this device has no offline Persian TTS voice.
-            window.decorView.post { if (continuousConversationEnabled && activityVisible) startListening() }
-        }
+
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -463,9 +409,6 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onDestroy() {
         continuousConversationEnabled = false
         localModel.close()
-        tts?.stop()
-        tts?.shutdown()
-        tts = null
         super.onDestroy()
     }
 }
