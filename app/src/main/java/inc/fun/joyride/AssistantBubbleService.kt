@@ -801,7 +801,17 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     else -> reply("نام مخاطب یا شماره را برای پیامک مشخص کنید.")
                 }
             }
-            target == PersianCommandUnderstanding.Target.EMAIL -> openEmailDraft(raw)
+            target == PersianCommandUnderstanding.Target.EMAIL -> {
+                val hasRecipientAddress = Regex(
+                    """[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}""",
+                    RegexOption.IGNORE_CASE
+                ).containsMatchIn(raw)
+                if (hasRecipientAddress) openEmailDraft(raw)
+                else open(
+                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_EMAIL),
+                    "برنامه ایمیل باز شد."
+                )
+            }
             target == PersianCommandUnderstanding.Target.CALENDAR -> {
                 if (operation == PersianCommandUnderstanding.Operation.SET) {
                     createCalendarEvent(command)
