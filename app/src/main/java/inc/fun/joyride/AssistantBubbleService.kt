@@ -322,11 +322,19 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private fun createRecognizer() {
         recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this).apply {
             setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) { listening = true; setBubbleState(STATE_LISTENING) }
-                override fun onBeginningOfSpeech() { setBubbleState(STATE_LISTENING) }
+                override fun onReadyForSpeech(params: Bundle?) {
+                    if (serviceDestroyed) return
+                    listening = true
+                    setBubbleState(STATE_LISTENING)
+                }
+                override fun onBeginningOfSpeech() {
+                    if (!serviceDestroyed) setBubbleState(STATE_LISTENING)
+                }
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() { setBubbleState(STATE_WORKING, "در حال بررسی فرمان…") }
+                override fun onEndOfSpeech() {
+                    if (!serviceDestroyed) setBubbleState(STATE_WORKING, "در حال بررسی فرمان…")
+                }
                 override fun onError(error: Int) {
                     if (serviceDestroyed || !listening) return
                     listening = false
