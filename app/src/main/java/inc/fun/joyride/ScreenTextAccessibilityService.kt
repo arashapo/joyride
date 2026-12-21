@@ -302,20 +302,22 @@ class ScreenTextAccessibilityService : AccessibilityService() {
             // Only inspect the nearest clickable row and its direct labels.
             // Recursively reading the whole parent can include neighboring
             // settings, causing an unrelated switch to match the requested alias.
-            var ancestor = node.parent
-            repeat(3) {
-                if (ancestor == null) return@repeat
-                if (ancestor.isClickable) {
-                    labels += ancestor.text?.toString().orEmpty()
-                    labels += ancestor.contentDescription?.toString().orEmpty()
-                    for (index in 0 until ancestor.childCount) {
-                        val sibling = ancestor.getChild(index) ?: continue
+            var ancestor: AccessibilityNodeInfo? = node.parent
+            var depth = 0
+            while (ancestor != null && depth < 3) {
+                val current = ancestor
+                if (current.isClickable) {
+                    labels += current.text?.toString().orEmpty()
+                    labels += current.contentDescription?.toString().orEmpty()
+                    for (index in 0 until current.childCount) {
+                        val sibling = current.getChild(index) ?: continue
                         labels += sibling.text?.toString().orEmpty()
                         labels += sibling.contentDescription?.toString().orEmpty()
                     }
                     break
                 }
-                ancestor = ancestor.parent
+                ancestor = current.parent
+                depth++
             }
             val ownText = labels.joinToString(" ").lowercase()
             if (aliases.any { alias -> alias.isNotBlank() && ownText.contains(alias) }) return node
