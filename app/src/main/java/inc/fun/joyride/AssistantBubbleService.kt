@@ -839,7 +839,11 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 if (operation == PersianCommandUnderstanding.Operation.READ) {
                     readActiveNotifications()
                 } else {
-                    openSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, "تنظیمات دسترسی اعلان‌ها باز شد.")
+                    open(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+                        "تنظیمات اعلان‌های Joyride باز شد."
+                    )
                 }
             }
             target == PersianCommandUnderstanding.Target.DISPLAY ->
