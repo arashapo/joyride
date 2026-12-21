@@ -239,6 +239,20 @@ class PersianAssistantCoreTest {
         )
     }
 
+    @Test fun rejectsActionWhenAnotherSpeechHypothesisNegatesIt() {
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(listOf("وای فای را خاموش کن", "وای فای را خاموش نکن"))
+        )
+    }
+
+    @Test fun rejectsActionWhenAnotherSpeechHypothesisIsAQuestion() {
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(listOf("بلوتوث را روشن کن", "بلوتوث را چطور روشن کنم؟"))
+        )
+    }
+
     @Test fun keepsFirstHypothesisForGeneralConversation() {
         assertEquals(
             "امروز چه خبر است؟",
