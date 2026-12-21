@@ -72,6 +72,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private var recognitionGeneration = 0
     private var serviceDestroyed = false
     private var speechReady = false
+    private val continuousListenHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val continuousListenRunnable = Runnable {
+        if (!serviceDestroyed && !listening && isContinuousListeningEnabled()) beginListening()
+    }
     private var pendingConfirmation: PersianCommandUnderstanding.Result? = null
     private var pendingConfirmationText: String = ""
     private var pendingSmsDestination: String? = null
@@ -279,13 +283,13 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             .getBoolean("continuous_listening", false)
 
     private fun scheduleContinuousListening(delayMillis: Long = 450L) {
-        if (!isContinuousListeningEnabled() || serviceDestroyed) return
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            if (!serviceDestroyed && !listening && isContinuousListeningEnabled()) beginListening()
-        }, delayMillis)
+        continuousListenHandler.removeCallbacks(continuousListenRunnable)
+        if (!isContinuousListeningEnabled() || serviceDestroyed || listening) return
+        continuousListenHandler.postDelayed(continuousListenRunnable, delayMillis)
     }
 
     private fun stopListening(message: String = "شنیدن متوقف شد.") {
+        continuousListenHandler.removeCallbacks(continuousListenRunnable)
         listening = false
         recognitionGeneration++
         runCatching { offlineAsr?.stop() }
@@ -294,6 +298,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun beginListening() {
+        continuousListenHandler.removeCallbacks(continuousListenRunnable)
+        if (serviceDestroyed || listening) return
         runCatching { tts?.stop() }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             open(
@@ -1287,6 +1293,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     override fun onDestroy() {
         // Ignore asynchronous recognizer/model/TTS callbacks after service teardown begins.
         serviceDestroyed = true
+        continuousListenHandler.removeCallbacks(continuousListenRunnable)
         listening = false
         ScreenTextAccessibilityService.cancelToggle()
         ScreenTextAccessibilityService.cancelDtmf()
