@@ -451,8 +451,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 }
             }
             override fun onError(utteranceId: String?) {
-                speechReady = false
                 if (!listening) {
+                    speechReady = false
                     showStatus("پخش صدای فارسی آفلاین ناموفق بود؛ پاسخ‌ها روی حباب نمایش داده می‌شوند.", STATE_IDLE)
                 }
             }
