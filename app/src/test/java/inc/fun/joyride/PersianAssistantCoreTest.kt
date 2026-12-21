@@ -485,6 +485,11 @@ class PersianAssistantCoreTest {
         assertEquals("رضا", PersianIntentEngine.extractContactName("پیامک بده به رضا"))
         assertEquals(null, PersianIntentEngine.extractContactName("با شماره ۱۲۵ تماس بگیر"))
         assertEquals(null, PersianIntentEngine.extractContactName("تماس بگیر"))
+        assertTrue(PersianIntentEngine.contactNameMatches("علی رضایی", "علی"))
+        assertTrue(PersianIntentEngine.contactNameMatches("مریم رضایی", "مریم رضایی"))
+        assertFalse(PersianIntentEngine.contactNameMatches("محمدعلی رضایی", "علی"))
+        assertFalse(PersianIntentEngine.contactNameMatches("علی رضایی", "رضا"))
+        assertFalse(PersianIntentEngine.contactNameMatches("علی", ""))
     }
 
     @Test fun recognizesFormalAndColloquialPersianDateTimeQuestions() {
