@@ -1209,6 +1209,21 @@ class PersianAssistantCoreTest {
         assertEquals("مریم", PersianIntentEngine.extractContactLookupName("شماره تلفن خانم مریم رو بگو"))
     }
 
+    @Test fun recognizesWhatsAppAndTelegramMessageDraftRequests() {
+        val commands = listOf(
+            "در واتساپ پیام بده متن سلام" to "سلام",
+            "در تلگرام پیام بده متن وقت بخیر" to "وقت بخیر"
+        )
+        commands.forEach { (command, expectedBody) ->
+            val result = PersianCommandUnderstanding.understand(command)
+            assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertEquals(PersianCommandUnderstanding.Target.MESSAGES, result.target)
+            assertTrue(PersianCommandUnderstanding.isExplicitMessageCommand(command))
+            assertEquals(expectedBody, PersianIntentEngine.extractExplicitMessageBody(command))
+            assertFalse(ConversationPrivacyPolicy.shouldStore("user", command))
+        }
+    }
+
     @Test fun contactLookupDetailsAreExcludedFromConversationMemory() {
         assertFalse(ConversationPrivacyPolicy.shouldStore("user", "شماره علی چنده؟"))
         assertFalse(ConversationPrivacyPolicy.shouldStore("user", "شماره تلفن مریم رو بگو"))
