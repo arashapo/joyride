@@ -321,7 +321,16 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private fun finishStandaloneSession(): Boolean {
         val hasVisibleBubble = bubble != null && isBubbleEnabled() &&
             (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))
-        if (hasVisibleBubble || isContinuousListeningEnabled() || serviceDestroyed) return false
+        val hasPendingInteraction = pendingConfirmation != null ||
+            pendingSmsDestination != null || pendingExternalMessagePackage != null ||
+            pendingPlan.isNotEmpty()
+        if (!AssistantSessionPolicy.shouldFinishStandaloneSession(
+                hasVisibleBubble = hasVisibleBubble,
+                continuousListening = isContinuousListeningEnabled(),
+                serviceDestroyed = serviceDestroyed,
+                hasPendingInteraction = hasPendingInteraction
+            )
+        ) return false
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("همراه فارسی")
