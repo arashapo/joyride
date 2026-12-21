@@ -725,15 +725,21 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun promoteForMediaPlayback() {
-        if (Build.VERSION.SDK_INT >= 29) {
+        if (Build.VERSION.SDK_INT >= 34) {
             val types = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
             startForeground(NOTIFICATION_ID, lastNotification, types)
+        } else if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(
+                NOTIFICATION_ID,
+                lastNotification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            )
         }
     }
 
     private fun demoteFromMediaPlayback() {
-        if (Build.VERSION.SDK_INT >= 29) {
+        if (Build.VERSION.SDK_INT >= 34) {
             runCatching {
                 startForeground(
                     NOTIFICATION_ID,
@@ -741,6 +747,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
                 )
             }
+        } else if (Build.VERSION.SDK_INT >= 29) {
+            runCatching { startForeground(NOTIFICATION_ID, lastNotification) }
         }
     }
 
