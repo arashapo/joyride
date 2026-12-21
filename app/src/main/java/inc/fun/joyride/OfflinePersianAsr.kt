@@ -180,8 +180,9 @@ class OfflinePersianAsr(context: Context) {
             AudioFormat.ENCODING_PCM_16BIT,
             maxOf(minimum * 2, 8_192)
         )
-        check(recorder.state == AudioRecord.STATE_INITIALIZED) {
-            "میکروفون در دسترس نیست"
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+            recorder.release()
+            error("میکروفون در دسترس نیست")
         }
         audioRecord = recorder
         val capacity = SAMPLE_RATE * MAX_SECONDS
@@ -192,8 +193,8 @@ class OfflinePersianAsr(context: Context) {
         var silenceSamples = 0
         val silenceLimit = SAMPLE_RATE * 11 / 10
         val startLimit = SAMPLE_RATE * 6
-        recorder.startRecording()
         try {
+            recorder.startRecording()
             while (!isCancelled(token) && count < capacity) {
                 val read = recorder.read(buffer, 0, buffer.size)
                 if (read < 0) throw IllegalStateException("خواندن صدای میکروفون ناموفق بود: $read")
