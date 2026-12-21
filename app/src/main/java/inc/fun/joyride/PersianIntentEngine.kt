@@ -119,8 +119,36 @@ object PersianIntentEngine {
 
     fun hasMultipleActionTargets(input: String): Boolean = matchedActionGroups(input).size > 1
 
+    /**
+     * Persian state-negation is not always a refusal. «بلوتوث روشن نباشه» and
+     * «نمی‌خوام وای‌فای روشن باشه» request the OFF state; they must not be
+     * confused with «بلوتوث رو روشن نکن», which explicitly forbids an action.
+     */
+    fun isDesiredDisabledState(input: String): Boolean {
+        val text = canonicalize(input)
+        val targets = listOf(
+            "وای فای", "وایفای", "اینترنت بی سیم", "بلوتوث", "حالت پرواز",
+            "موقعیت مکانی", "لوکیشن", "هات اسپات", "نقطه اتصال",
+            "صدای رسانه", "صدای گوشی", "روشنایی", "نور صفحه"
+        )
+        if (targets.none { containsPhrase(text, it) }) return false
+        val offStatePhrases = listOf(
+            "روشن نباشه", "روشن نباشد", "روشن نشه", "روشن نشود",
+            "فعال نباشه", "فعال نباشد", "فعال نشه", "فعال نشود",
+            "وصل نباشه", "وصل نباشد", "وصل نشه", "وصل نشود",
+            "متصل نباشه", "متصل نباشد", "متصل نشه", "متصل نشود",
+            "خاموش باشه", "خاموش باشد", "خاموش بمونه", "خاموش بماند",
+            "قطع باشه", "قطع باشد", "قطع بمونه", "قطع بماند"
+        )
+        if (offStatePhrases.any { containsPhrase(text, it) }) return true
+        return containsPhrase(text, "نمی خواهم") &&
+            listOf("روشن باشه", "روشن باشد", "فعال باشه", "فعال باشد", "وصل باشه", "وصل باشد")
+                .any { containsPhrase(text, it) }
+    }
+
     fun isExplicitlyNegated(normalizedText: String): Boolean {
         val text = canonicalize(normalizedText)
+        if (isDesiredDisabledState(text)) return false
         return negations.any { containsPhrase(text, it) }
     }
 
