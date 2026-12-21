@@ -75,8 +75,8 @@ The floating bubble is enabled by default on first launch. The app requests the 
 ## Voice, natural-language, and communication improvements
 
 - Persian command matching includes common colloquial call and message phrases, Persian/Arabic digit normalization, and explicit phone-number parsing.
-- Calling a contact uses Android's contact picker without requesting broad contacts access. A call number is shown for confirmation and opened in the system dialer; the app does not place calls itself.
-- SMS opens the system messaging composer. Text is prefilled only when the user explicitly marks it (for example, `متن پیام: ...`); the user reviews and sends it.
+- A command that names a contact (for example, «به علی زنگ بزن» or «به علی پیام بده») requests the Android `READ_CONTACTS` runtime permission. If granted, the bubble searches matching local phone records only when that command is issued. One unique number opens the system dialer or SMS composer; multiple matches are not guessed. The permission can be denied or revoked in Android settings.
+- Calls open `ACTION_DIAL`; the user must press the call button in the dialer. SMS opens the system messaging composer; a clearly spoken message body may be prefilled, but the app never sends it.
 - The optional LiteRT-LM classifier is still user-supplied and runs locally. Its classification now preserves the original spoken phrase so phone numbers and other command details are not discarded. Model output is routed through the same allowlisted handlers and confirmation flow as deterministic commands.
 - Continuous on-device speech recognition retries after temporary no-match and timeout errors. If an offline Persian TTS voice is unavailable, the app does not silently switch to a network voice.
 - The floating bubble stores its position and clamps it to the current screen bounds when recreated. Drag behavior, reboot restoration, and persistence across display sizes and OEM power-management settings still require physical-device testing.
