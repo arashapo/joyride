@@ -1131,6 +1131,8 @@ class PersianAssistantCoreTest {
         assertEquals(PersianCommandUnderstanding.Target.REMINDER, understood.target)
         assertEquals(PersianCommandUnderstanding.Operation.SET, understood.operation)
         assertTrue(PersianCommandUnderstanding.isCompatibleAction(understood))
+        assertTrue(!PersianCommandUnderstanding.isExplicitPhoneCommand(command))
+        assertTrue(!PersianCommandUnderstanding.isExplicitMessageCommand(command))
 
         val details = PersianCommandParameters.parseCalendarEvent(command)
         assertEquals("با علی تماس بگیر", details?.title)
