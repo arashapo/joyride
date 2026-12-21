@@ -717,7 +717,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                             add(number)
                         }
                     }
-                }
+                }.distinct()
             }.orEmpty()
         }.getOrElse {
             reply("خواندن مخاطبین ممکن نشد؛ مجوز مخاطبین را بررسی کنید.")
