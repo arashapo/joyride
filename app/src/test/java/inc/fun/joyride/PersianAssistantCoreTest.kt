@@ -333,6 +333,14 @@ class PersianAssistantCoreTest {
         assertEquals(PersianCommandUnderstanding.Operation.PLAY, music.operation)
 
         assertEquals("هوش مصنوعی", PersianIntentEngine.extractSearchQuery("در اینترنت درباره هوش مصنوعی بگرد"))
+        assertEquals(
+            PersianCommandUnderstanding.Kind.SEARCH,
+            PersianCommandUnderstanding.understand("در اینترنت بگرد چرا آسمان آبی است").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.QUESTION,
+            PersianCommandUnderstanding.understand("چرا باید جستجو کنم؟").kind
+        )
     }
 
     @Test fun recognizesNaturalPhoneDialingAndScreenReadingAliases() {
