@@ -455,8 +455,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             if (PersianIntentEngine.matchesAny(answer, "بله", "آره", "درسته", "تأیید", "تایید", "انجام بده")) {
                 executeCommand(original, pending, confirmedDirectCall = callConfirmed)
             } else if (PersianIntentEngine.matchesAny(answer, "نه", "خیر", "لغو", "انصراف")) {
+                pendingDtmfDigits = null
                 reply("عملیات لغو شد و هیچ تغییری اعمال نکردم.")
             } else {
+                pendingDtmfDigits = null
                 reply("پاسخ تأیید روشن نبود؛ عملیات لغو شد.")
             }
         } else {
