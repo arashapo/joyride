@@ -709,16 +709,15 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             )?.use { cursor ->
                 val nameIndex = cursor.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME)
                 val numberIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
-                val requested = PersianIntentEngine.canonicalize(name)
                 buildList {
                     while (cursor.moveToNext()) {
-                        val displayName = PersianIntentEngine.canonicalize(cursor.getString(nameIndex).orEmpty())
+                        val displayName = cursor.getString(nameIndex).orEmpty()
                         val number = PersianIntentEngine.normalizePhoneNumber(cursor.getString(numberIndex).orEmpty())
-                        if (displayName.isNotBlank() && number.isNotBlank() &&
-                            (displayName == requested || displayName.contains(requested) || requested.contains(displayName))
-                        ) add(number)
+                        if (number.isNotBlank() && PersianIntentEngine.contactNameMatches(displayName, name)) {
+                            add(number)
+                        }
                     }
-                }.distinct()
+                }
             }.orEmpty()
         }.getOrElse {
             reply("خواندن مخاطبین ممکن نشد؛ مجوز مخاطبین را بررسی کنید.")
