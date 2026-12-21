@@ -619,7 +619,11 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             target == PersianCommandUnderstanding.Target.APPS -> openSettings(Settings.ACTION_APPLICATION_SETTINGS, "فهرست برنامه‌ها باز شد.")
             target == PersianCommandUnderstanding.Target.PRIVACY -> openSettings(Settings.ACTION_PRIVACY_SETTINGS, "تنظیمات حریم خصوصی باز شد.")
             target == PersianCommandUnderstanding.Target.SPEAKERPHONE -> {
-                reply("برای تغییر بلندگوی تماس، در صفحه تماس دکمه بلندگو را بزنید؛ اندروید اجازه تغییر مطمئن این گزینه را از حباب نمی‌دهد.")
+                when (operation) {
+                    PersianCommandUnderstanding.Operation.ENABLE -> toggleSpeakerphone(true)
+                    PersianCommandUnderstanding.Operation.DISABLE -> toggleSpeakerphone(false)
+                    else -> reply("برای تغییر بلندگوی تماس بگویید «بلندگو را روشن کن» یا «بلندگو را خاموش کن».")
+                }
             }
             target == PersianCommandUnderstanding.Target.BRIGHTNESS &&
                 operation == PersianCommandUnderstanding.Operation.INCREASE -> adjustBrightness(32)
@@ -720,6 +724,22 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         } catch (_: Exception) {
             reply("بازکردن جستجوی اینترنتی ممکن نشد.")
         }
+    }
+
+    private fun toggleSpeakerphone(enable: Boolean) {
+        if (!ScreenTextAccessibilityService.isConnected()) {
+            open(
+                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                "برای کنترل بلندگوی تماس، دسترسی دستیار را یک‌بار در تنظیمات دسترسی‌پذیری فعال کنید."
+            )
+            return
+        }
+        if (!ScreenTextAccessibilityService.requestSpeakerphoneToggle(enable)) {
+            reply("کنترل بلندگوی تماس در دسترس نیست؛ هنگام تماس دوباره فرمان بدهید.")
+            return
+        }
+        showStatus("در حال تغییر بلندگوی تماس…", STATE_WORKING)
+        awaitToggleResult("بلندگوی تماس", enable)
     }
 
     private fun waitForSearchResults(attempt: Int = 0) {
