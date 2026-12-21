@@ -11,9 +11,6 @@ import android.os.Bundle
 import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.Settings
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
@@ -33,7 +30,6 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         private const val TINY_AVA_ENGINE_PACKAGE = "com.oncillaai.tinyava"
         private const val TINY_AVA_RELEASES_URL = "https://github.com/mallahyari/tiny-ava/releases/latest"
     }
-    private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private lateinit var status: TextView
     private lateinit var transcript: TextView
@@ -80,7 +76,6 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         localModel.loadExisting { message -> if (!isFinishing && !isDestroyed) status.text = message }
         startOrRequestFloatingBubble()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            prepareRecognizer()
         } else if (pendingAutoListen) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
         } else {
@@ -133,7 +128,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         // Retry overdue reminders that previously could not notify because
         // notifications were disabled or AlarmManager registration failed.
         ReminderScheduler.retryDueReminders(this)
-        if (continuousConversationEnabled && recognizer != null) {
+        if (continuousConversationEnabled && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             window.decorView.post { if (continuousConversationEnabled) startListening() }
         }
         if (isBubbleEnabled() && (android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))) {
@@ -226,11 +221,14 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 } else {
                     "گفتگوی صوتی پیوسته (تا وقتی برنامه باز است)"
                 }
+                getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE)
+                    .edit().putBoolean("continuous_listening", continuousConversationEnabled).apply()
                 if (continuousConversationEnabled) {
                     status.text = "گفتگوی پیوسته فعال است؛ برای توقف، همین دکمه را بزنید."
                     startListening()
                 } else {
-                    recognizer?.cancel()
+                    startService(Intent(this@PersianAssistantActivity, AssistantBubbleService::class.java)
+                        .setAction(AssistantBubbleService.ACTION_STOP_LISTENING))
                     status.text = "گفتگوی پیوسته متوقف شد."
                 }
             }
@@ -411,78 +409,19 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun prepareRecognizer() {
-        if (android.os.Build.VERSION.SDK_INT < 31 ||
-            !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            status.text = "موتور تشخیص گفتار آفلاین روی دستگاه موجود نیست؛ برای حفظ حالت محلی، از سرویس آنلاین استفاده نمی‌کنم."
-            recognizer = null
-            return
-        }
-        recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-        recognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { status.text = "گوش می‌دهم…" }
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { status.text = "در حال بررسی فرمان…" }
-            override fun onError(error: Int) {
-                status.text = when (error) {
-                    SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
-                        "بسته زبان فارسی برای تشخیص گفتار آفلاین نصب نیست؛ زبان فارسی آفلاین موتور گفتار گوشی را نصب کنید."
-                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
-                        "موتور تشخیص گفتار آفلاین این گوشی از زبان فارسی پشتیبانی نمی‌کند."
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
-                        "دسترسی میکروفون داده نشده است؛ مجوز میکروفون را از تنظیمات برنامه فعال کنید."
-                    SpeechRecognizer.ERROR_NO_MATCH ->
-                        "گفتار واضح تشخیص داده نشد؛ دوباره و کوتاه‌تر بگویید."
-                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                        "صدایی دریافت نشد؛ دوباره فرمان بدهید."
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
-                        "موتور گفتار مشغول است؛ لحظه‌ای دیگر تلاش کنید."
-                    else -> "تشخیص گفتار آفلاین خطا داد (کد $error)."
-                }
-                if (pendingAutoListen) pendingAutoListen = false
-                val recoverable = error == SpeechRecognizer.ERROR_NO_MATCH ||
-                    error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
-                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
-                if (recoverable && continuousConversationEnabled && activityVisible) {
-                    window.decorView.postDelayed({
-                        if (continuousConversationEnabled && activityVisible) startListening()
-                    }, 700)
-                }
-            }
-            override fun onResults(results: Bundle?) {
-                val hypotheses = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                val phrase = PersianTranscriptSelector.select(hypotheses)
-                if (phrase == null) {
-                    say("چند برداشت متفاوت از فرمان شنیدم؛ لطفاً واضح‌تر تکرار کنید.")
-                    return
-                }
-                transcript.text = "فرمان: $phrase"
-                execute(phrase)
-            }
-            override fun onPartialResults(partialResults: Bundle?) {}
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
-    }
-
+    /**
+     * The foreground bubble service is the single owner of microphone capture,
+     * offline Persian ASR and command execution for both app entry points.
+     */
     private fun startListening() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingAutoListen = true
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
             return
         }
-        if (recognizer == null) prepareRecognizer()
-        if (recognizer == null) { say("تشخیص گفتار آفلاین روی گوشی آماده نیست."); return }
         pendingAutoListen = false
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-        }
-        runCatching { recognizer?.startListening(intent) }
-            .onFailure { status.text = "شروع تشخیص گفتار ممکن نشد." }
+        AssistantBubbleService.requestListening(this)
+        status.text = "گوی دستیار در حال آماده‌سازی تشخیص گفتار فارسی آفلاین است…"
     }
 
     private fun say(message: String) {
@@ -1020,7 +959,6 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 41) {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-                prepareRecognizer()
                 if (pendingAutoListen) window.decorView.post { startListening() }
             } else {
                 pendingAutoListen = false
@@ -1031,15 +969,11 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onPause() {
         activityVisible = false
-        recognizer?.cancel()
         super.onPause()
     }
 
     override fun onDestroy() {
         continuousConversationEnabled = false
-        recognizer?.cancel()
-        recognizer?.destroy()
-        recognizer = null
         localModel.close()
         tts?.stop()
         tts?.shutdown()
