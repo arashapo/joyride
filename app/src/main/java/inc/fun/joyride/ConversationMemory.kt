@@ -71,7 +71,7 @@ class ConversationMemory(context: Context) {
 
     @Synchronized
     fun savePreference(value: String): Boolean {
-        if (!isPreferenceMemoryEnabled() || value.isBlank()) return false
+        if (!isPreferenceMemoryEnabled() || !ConversationPrivacyPolicy.shouldStore("user", value)) return false
         val items = readPreferences()
         val normalized = PersianTextNormalizer.normalize(value).take(240)
         if ((0 until items.length()).any { items.optString(it) == normalized }) return true
