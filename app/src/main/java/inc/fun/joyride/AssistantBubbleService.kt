@@ -569,7 +569,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         if (understood.kind == PersianCommandUnderstanding.Kind.SEARCH ||
             PersianIntentEngine.matchesAny(command, "جستجو", "سرچ", "گوگل")) {
             val term = PersianIntentEngine.extractSearchQuery(command).ifBlank { raw }
-            open(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + URLEncoder.encode(term, "UTF-8"))), "جستجو باز شد.")
+            searchInternet(term)
             return
         }
         val target = understood.target
@@ -693,6 +693,27 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             target == PersianCommandUnderstanding.Target.SETTINGS -> openSettings(Settings.ACTION_SETTINGS, "تنظیمات باز شد.")
             else -> reply("این فرمان در فهرست دستورات قابل اجرای فعلی حباب پشتیبانی نمی‌شود؛ لطفاً درخواست را دقیق‌تر بیان کنید.")
+        }
+    }
+
+    private fun searchInternet(term: String) {
+        val query = URLEncoder.encode(term, "UTF-8")
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$query"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(intent)
+            showStatus("در حال جستجوی «$term»…", STATE_WORKING)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                if (serviceDestroyed) return@postDelayed
+                val results = ScreenTextAccessibilityService.readVisibleText()
+                if (results.isNullOrBlank()) {
+                    reply("نتایج جستجو باز شدند؛ برای خواندن خودکار آن‌ها، دسترسی خواندن صفحه را فعال کنید.")
+                } else {
+                    reply("نتایج جستجو: " + results.take(2800))
+                }
+            }, 5500)
+        } catch (_: Exception) {
+            reply("بازکردن جستجوی اینترنتی ممکن نشد.")
         }
     }
 
