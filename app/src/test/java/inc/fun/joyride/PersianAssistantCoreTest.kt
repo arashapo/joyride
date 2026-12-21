@@ -1224,6 +1224,12 @@ class PersianAssistantCoreTest {
         }
     }
 
+    @Test fun assistantContactDetailsNeverEnterConversationMemory() {
+        assertFalse(ConversationPrivacyPolicy.shouldStore("assistant", "شماره ثبت‌شده برای علی این است: 09123456789"))
+        assertFalse(ConversationPrivacyPolicy.shouldStore("assistant", "نشانی ایمیل ثبت‌شده: ali@example.com"))
+        assertTrue(ConversationPrivacyPolicy.shouldStore("assistant", "بلوتوث روشن شد."))
+    }
+
     @Test fun contactLookupDetailsAreExcludedFromConversationMemory() {
         assertFalse(ConversationPrivacyPolicy.shouldStore("user", "شماره علی چنده؟"))
         assertFalse(ConversationPrivacyPolicy.shouldStore("user", "شماره تلفن مریم رو بگو"))
