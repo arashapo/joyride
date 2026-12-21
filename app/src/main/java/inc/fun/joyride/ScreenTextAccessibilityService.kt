@@ -45,6 +45,7 @@ class ScreenTextAccessibilityService : AccessibilityService() {
                 enable,
                 packageHints.map { it.lowercase() }
             )
+            activeService?.processPendingToggle()
             return true
         }
 
@@ -67,6 +68,10 @@ class ScreenTextAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        processPendingToggle()
+    }
+
+    private fun processPendingToggle() {
         val request = pendingToggle ?: return
         val root = windows.asSequence()
             .mapNotNull { it.root }
