@@ -31,7 +31,6 @@ class PersianAssistantActivity : Activity() {
     private lateinit var preferenceMemoryButton: Button
     private lateinit var conversationModeButton: Button
     private var continuousConversationEnabled = false
-    private var activityVisible = false
     private lateinit var localModel: LocalModelAssistant
     private var overlayPermissionPrompted = false
     private var pendingAutoListen = false
@@ -101,7 +100,6 @@ class PersianAssistantActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        activityVisible = true
         // Retry overdue reminders that previously could not notify because
         // notifications were disabled or AlarmManager registration failed.
         ReminderScheduler.retryDueReminders(this)
@@ -399,7 +397,6 @@ class PersianAssistantActivity : Activity() {
     }
 
     override fun onPause() {
-        activityVisible = false
         super.onPause()
     }
 
