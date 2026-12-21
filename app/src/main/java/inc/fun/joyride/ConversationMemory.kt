@@ -12,6 +12,15 @@ object ConversationPrivacyPolicy {
     fun shouldStore(role: String, text: String): Boolean {
         if (text.isBlank()) return false
         val normalized = PersianIntentEngine.canonicalize(text)
+        val normalizedForPrivacy = PersianTextNormalizer.normalize(text)
+        val containsPrivateAddress = Regex(
+            """[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}""",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(text)
+        val containsPhoneNumber = Regex(
+            """(?<![\w])\+?\d[\d\s()\-]{5,}\d(?![\w])"""
+        ).containsMatchIn(normalizedForPrivacy)
+        if (role == "user" && (containsPrivateAddress || containsPhoneNumber)) return false
         if (role == "user" && (
                 PersianCommandUnderstanding.isExplicitPhoneCommand(normalized) ||
                     PersianCommandUnderstanding.isExplicitMessageCommand(normalized) ||
