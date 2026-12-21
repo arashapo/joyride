@@ -566,8 +566,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             return
         }
-        if (understood.kind == PersianCommandUnderstanding.Kind.SEARCH ||
-            PersianIntentEngine.matchesAny(command, "جستجو", "سرچ", "گوگل")) {
+        if (understood.kind == PersianCommandUnderstanding.Kind.SEARCH) {
             val term = PersianIntentEngine.extractSearchQuery(raw).ifBlank { PersianIntentEngine.extractSearchQuery(command) }
             if (term.isBlank()) {
                 reply("دنبال چه موضوعی در اینترنت بگردم؟")
