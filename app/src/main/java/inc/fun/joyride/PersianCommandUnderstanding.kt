@@ -234,14 +234,17 @@ object PersianCommandUnderstanding {
             )
         }
 
-        if (PersianIntentEngine.isInformationRequest(text)) {
-            return Result(Kind.QUESTION, normalizedCommand = text, confidence = 0.96f)
-        }
         if (PersianIntentEngine.isExplicitlyNegated(text)) {
             return Result(Kind.NEGATED, normalizedCommand = text, clarification = "این جمله شامل منع انجام فرمان است.")
         }
-        if (listOf("جستجو", "سرچ", "گوگل کن", "پیدا کن", "بگرد").any { PersianIntentEngine.containsPhrase(text, it) }) {
+        if (listOf("جستجو کن", "سرچ کن", "گوگل کن", "پیدا کن", "بگرد").any {
+                PersianIntentEngine.containsPhrase(text, it)
+            }
+        ) {
             return Result(Kind.SEARCH, normalizedCommand = text, confidence = 0.92f)
+        }
+        if (PersianIntentEngine.isInformationRequest(text)) {
+            return Result(Kind.QUESTION, normalizedCommand = text, confidence = 0.96f)
         }
 
         // Ignore subordinate purpose/explanation clauses when selecting the action target.
