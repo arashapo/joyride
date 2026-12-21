@@ -414,7 +414,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             reply("شنیدن پیوسته خاموش شد.")
             return
         }
-        memory.add("user", phrase)
+        // A reply supplied while composing an SMS is message content, not
+        // conversational context; never persist it, even when it has no marker.
+        if (pendingSmsDestination == null) memory.add("user", phrase)
         showStatus(phrase, STATE_WORKING)
         if (pendingPlan.isNotEmpty()) {
             val answer = PersianIntentEngine.canonicalize(phrase)
