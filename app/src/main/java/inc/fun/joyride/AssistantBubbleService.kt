@@ -785,7 +785,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         }.getOrNull() ?: return false
 
         return runCatching {
-            localMusicPlayer?.runCatching { stop(); release() }
+            runCatching { localMusicPlayer?.release() }
             val player = MediaPlayer()
             localMusicPlayer = player
             player.setAudioAttributes(
@@ -802,6 +802,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 }
                 prepared.start()
                 reply("در حال پخش ${track.second.ifBlank { "آهنگ ذخیره‌شده" }}.")
+            }
+            player.setOnCompletionListener { completed ->
+                runCatching { completed.release() }
+                if (localMusicPlayer === completed) localMusicPlayer = null
             }
             player.setOnErrorListener { failed, _, _ ->
                 runCatching { failed.release() }
@@ -1039,7 +1043,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         listening = false
         runCatching { offlineAsr?.close() }
         offlineAsr = null
-        runCatching { localMusicPlayer?.stop(); localMusicPlayer?.release() }
+        runCatching { localMusicPlayer?.release() }
         localMusicPlayer = null
         runCatching { tts?.stop(); tts?.shutdown() }
         tts = null
