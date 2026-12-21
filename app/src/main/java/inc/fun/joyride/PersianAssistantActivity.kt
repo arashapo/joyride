@@ -34,12 +34,9 @@ class PersianAssistantActivity : Activity() {
     private lateinit var localModel: LocalModelAssistant
     private var overlayPermissionPrompted = false
     private var pendingAutoListen = false
-    private var bubbleMode = false
     private lateinit var conversationMemory: ConversationMemory
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        bubbleMode = intent.getBooleanExtra("BUBBLE_MODE", false)
-        if (bubbleMode) setTheme(R.style.BubbleAssistant)
         super.onCreate(savedInstanceState)
         ReminderScheduler.rescheduleAll(this)
         conversationMemory = ConversationMemory(this)
@@ -47,13 +44,7 @@ class PersianAssistantActivity : Activity() {
         pendingAutoListen = intent.getBooleanExtra("AUTO_LISTEN", false)
         continuousConversationEnabled = getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE)
             .getBoolean("continuous_listening", false)
-        if (bubbleMode) buildBubbleUi() else buildUi()
-        if (bubbleMode) {
-            window.setBackgroundDrawableResource(android.R.color.transparent)
-            window.setDimAmount(0f)
-            window.setLayout((300 * resources.displayMetrics.density).toInt(), android.view.WindowManager.LayoutParams.WRAP_CONTENT)
-            window.attributes = window.attributes.apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = (90 * resources.displayMetrics.density).toInt() }
-        }
+        buildUi()
         localModel.loadExisting { message -> if (!isFinishing && !isDestroyed) status.text = message }
         startOrRequestFloatingBubble()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -68,7 +59,6 @@ class PersianAssistantActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        bubbleMode = intent.getBooleanExtra("BUBBLE_MODE", bubbleMode)
         if (intent.getBooleanExtra("AUTO_LISTEN", false)) {
             pendingAutoListen = true
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -110,38 +100,6 @@ class PersianAssistantActivity : Activity() {
             val serviceIntent = Intent(this, AssistantBubbleService::class.java)
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
         }
-    }
-
-    private fun buildBubbleUi() {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(22, 18, 22, 18)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xF21A2638.toInt())
-                cornerRadius = 24f * resources.displayMetrics.density
-                setStroke((1 * resources.displayMetrics.density).toInt(), 0x887FAAFF.toInt())
-            }
-        }
-        status = TextView(this).apply {
-            text = "در حال آماده‌سازی دستیار…"
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setTextColor(android.graphics.Color.WHITE)
-        }
-        transcript = TextView(this).apply {
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFD4DCE8.toInt())
-        }
-        val close = Button(this).apply {
-            text = "بستن"
-            setOnClickListener { finish() }
-        }
-        panel.addView(status)
-        panel.addView(transcript)
-        panel.addView(close)
-        setContentView(panel)
     }
 
     private fun buildUi() {
