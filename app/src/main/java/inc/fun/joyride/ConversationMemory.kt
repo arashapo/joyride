@@ -84,7 +84,11 @@ class ConversationMemory(context: Context) {
     @Synchronized
     fun savedPreferences(): List<String> {
         val items = readPreferences()
-        return (0 until items.length()).mapNotNull { items.optString(it).takeIf { value -> value.isNotBlank() } }
+        return (0 until items.length()).mapNotNull { index ->
+            items.optString(index).takeIf { value ->
+                value.isNotBlank() && ConversationPrivacyPolicy.shouldStore("user", value)
+            }
+        }
     }
 
     @Synchronized
