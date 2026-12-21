@@ -31,11 +31,18 @@ object PersianCommandParameters {
             .joinToString("|") { Regex.escape(it) }
         val spokenNumber = "(?:(?:$numberWords)(?:\\s+و\\s+(?:$unitWords))?)"
         val pattern = Regex(
-            """(?<![\p{L}\d])(?:ساعت\s*)?(\d{1,2}|$spokenNumber)(?::(\d{1,2}))?(?![\p{L}\d])"""
+            """(?<![\p{L}\d])(?:ساعت\s*)?(\d{1,2}|$spokenNumber)(?::(\d{1,2}))?(?:\s+و\s+(نیم|ربع|سه\s+ربع))?(?![\p{L}\d])"""
         )
         val match = pattern.find(text) ?: return null
         val hour = numberValue(match.groupValues[1])?.toInt() ?: return null
-        val minute = match.groupValues[2].takeIf { it.isNotBlank() }?.toIntOrNull() ?: 0
+        val spokenMinute = when (match.groupValues[3].replace(Regex("\\s+"), " ").trim()) {
+            "نیم" -> 30
+            "ربع" -> 15
+            "سه ربع" -> 45
+            else -> null
+        }
+        val minute = match.groupValues[2].takeIf { it.isNotBlank() }?.toIntOrNull()
+            ?: spokenMinute ?: 0
         if (hour !in 0..23 || minute !in 0..59) return null
         return hour to minute
     }
