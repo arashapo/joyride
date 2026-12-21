@@ -34,7 +34,7 @@ object PersianCommandUnderstanding {
         EMAIL("ایمیل", listOf("ایمیل", "ایمیل بزن", "ایمیل بفرست", "نامه الکترونیکی", "ایمیل جدید")),
         CALENDAR("تقویم", listOf("تقویم", "رویداد", "قرار ملاقات", "جلسه")),
         REMINDER("یادآوری", listOf("یادم بنداز", "یادآوری کن", "یادم باشه", "یادت باشه", "یادآورم کن", "یادآور شو")),
-        CONTACTS("مخاطبین", listOf("مخاطبین", "مخاطب", "دفترچه تلفن")),
+        CONTACTS("مخاطبین", listOf("مخاطبین", "مخاطب", "دفترچه تلفن", "شماره تلفن", "شماره تماس", "شماره", "اطلاعات مخاطب", "اطلاعات تماس")),
         FILES("فایل ها", listOf("فایل ها", "فایل های من", "مدیریت فایل", "فایل من")),
         TIMER("تایمر", listOf("تایمر", "زمان سنج", "شمارش معکوس")),
         SETTINGS("تنظیمات", listOf("تنظیمات", "ستینگ", "settings")),
@@ -107,8 +107,11 @@ object PersianCommandUnderstanding {
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
             )
             Target.CAMERA, Target.READ_TEXT, Target.MAPS, Target.PHONE,
-            Target.MESSAGES, Target.EMAIL, Target.CONTACTS, Target.FILES -> result.operation in setOf(
+            Target.MESSAGES, Target.EMAIL, Target.FILES -> result.operation in setOf(
                 Operation.OPEN, Operation.UNSPECIFIED
+            )
+            Target.CONTACTS -> result.operation in setOf(
+                Operation.OPEN, Operation.READ, Operation.UNSPECIFIED
             )
             Target.CALENDAR, Target.REMINDER -> result.operation in setOf(Operation.OPEN, Operation.SET, Operation.UNSPECIFIED)
             Target.MUSIC -> result.operation in setOf(Operation.OPEN, Operation.PLAY, Operation.PAUSE, Operation.NEXT, Operation.PREVIOUS, Operation.UNSPECIFIED)
@@ -387,6 +390,9 @@ object PersianCommandUnderstanding {
             target == Target.REMINDER && listOf("یادم بنداز", "یادآوری کن", "یادم باشه", "یادت باشه", "یادآورم کن", "یادآور شو").any {
                 PersianIntentEngine.containsPhrase(commandText, it)
             } -> Operation.SET
+            target == Target.CONTACTS && listOf("چنده", "چیه", "چیست", "بگو", "بخوان", "بخون").any {
+                PersianIntentEngine.containsPhrase(commandText, it)
+            } -> Operation.READ
             target == Target.NOTIFICATIONS && readPhrases.any {
                 PersianIntentEngine.containsPhrase(commandText, it)
             } -> Operation.READ
