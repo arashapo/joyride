@@ -322,6 +322,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         try { speech.startListening(intent) }
         catch (error: Exception) {
             listening = false
+            recognitionGeneration++
+            runCatching { speech.cancel(); speech.destroy() }
+            if (recognizer === speech) recognizer = null
             demoteFromMicrophone()
             showStatus("شروع شنیدن ممکن نشد: ${error.message ?: "خطای نامشخص"}", STATE_IDLE)
         }
