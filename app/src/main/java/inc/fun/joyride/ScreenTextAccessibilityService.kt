@@ -14,7 +14,7 @@ import android.os.Looper
 class ScreenTextAccessibilityService : AccessibilityService() {
     companion object {
         private data class ToggleRequest(val aliases: List<String>, val enable: Boolean, val packageHints: List<String>)
-        private data class DtmfRequest(val digits: String, var index: Int = 0)
+        private data class DtmfRequest(val digits: String, var index: Int = 0, var keypadOpenAttempted: Boolean = false)
 
         @Volatile private var activeService: ScreenTextAccessibilityService? = null
         @Volatile private var pendingToggle: ToggleRequest? = null
@@ -142,7 +142,21 @@ class ScreenTextAccessibilityService : AccessibilityService() {
             return
         }
         val digit = request.digits[request.index].toString()
-        val button = findDigitButton(root, digit) ?: return
+        val button = findDigitButton(root, digit)
+        if (button == null) {
+            if (!request.keypadOpenAttempted) {
+                request.keypadOpenAttempted = true
+                val keypad = findKeypadButton(root)
+                if (keypad?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
+                    dtmfAdvanceScheduled = true
+                    mainHandler.postDelayed({
+                        dtmfAdvanceScheduled = false
+                        processPendingDtmf()
+                    }, 500)
+                }
+            }
+            return
+        }
         val clicked = button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         if (!clicked) return
         request.index += 1
@@ -157,6 +171,24 @@ class ScreenTextAccessibilityService : AccessibilityService() {
                 processPendingDtmf()
             }, 350)
         }
+    }
+
+    private fun findKeypadButton(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (!node.isVisibleToUser || node.isPassword) return null
+        val labels = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
+            .joinToString(" ").lowercase()
+        val isKeypad = listOf("keypad", "dialpad", "dial pad", "صفحه کلید", "صفحه‌کلید", "شماره گیر", "شماره‌گیر")
+            .any(labels::contains)
+        if (isKeypad && node.isEnabled) {
+            if (node.isClickable) return node
+            node.parent?.takeIf { it.isClickable && it.isEnabled }?.let { return it }
+        }
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            val found = findKeypadButton(child)
+            if (found != null) return found
+        }
+        return null
     }
 
     private fun findDigitButton(node: AccessibilityNodeInfo, digit: String): AccessibilityNodeInfo? {
