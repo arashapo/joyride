@@ -1041,6 +1041,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         // Ignore asynchronous recognizer/model/TTS callbacks after service teardown begins.
         serviceDestroyed = true
         listening = false
+        ScreenTextAccessibilityService.cancelToggle()
         runCatching { offlineAsr?.close() }
         offlineAsr = null
         runCatching { localMusicPlayer?.release() }
