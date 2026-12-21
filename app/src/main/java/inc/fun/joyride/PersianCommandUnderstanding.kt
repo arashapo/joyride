@@ -127,6 +127,15 @@ object PersianCommandUnderstanding {
         return "$page باز شد."
     }
 
+    private fun explicitPhoneCommandHead(text: String): String? {
+        val markers = listOf("زنگ بزن", "تماس بگیر", "تماس برقرار کن", "شماره بگیر")
+        val match = markers.mapNotNull { marker ->
+            val index = text.indexOf(marker)
+            if (index >= 0) index to (index + marker.length) else null
+        }.minByOrNull { it.first } ?: return null
+        return text.substring(0, match.second)
+    }
+
     private fun explicitMessageCommandHead(text: String): String? {
         val markers = listOf(
             "پیام بده", "پیامک بده", "پیام بفرست", "پیامک بفرست",
@@ -205,6 +214,20 @@ object PersianCommandUnderstanding {
             return Result(
                 Kind.ACTION,
                 Target.MESSAGES,
+                Operation.UNSPECIFIED,
+                normalizedCommand = text,
+                confidence = 0.96f
+            )
+        }
+
+        val phoneHead = explicitPhoneCommandHead(text)
+        if (phoneHead != null &&
+            !PersianIntentEngine.isInformationRequest(phoneHead) &&
+            !PersianIntentEngine.isExplicitlyNegated(phoneHead)
+        ) {
+            return Result(
+                Kind.ACTION,
+                Target.PHONE,
                 Operation.UNSPECIFIED,
                 normalizedCommand = text,
                 confidence = 0.96f
