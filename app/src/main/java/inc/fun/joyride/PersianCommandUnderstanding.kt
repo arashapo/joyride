@@ -150,6 +150,13 @@ object PersianCommandUnderstanding {
         return "$page باز شد."
     }
 
+    fun isExplicitEmailCommand(input: String): Boolean {
+        val text = PersianIntentEngine.canonicalize(input)
+        return listOf("ایمیل بزن", "ایمیل بفرست", "نامه الکترونیکی بفرست", "ایمیل جدید").any {
+            PersianIntentEngine.containsPhrase(text, it)
+        } && !PersianIntentEngine.isInformationRequest(text) &&
+            !PersianIntentEngine.isExplicitlyNegated(text)
+    }
     fun isExplicitMessageCommand(input: String): Boolean {
         val text = PersianIntentEngine.canonicalize(input)
         val head = explicitMessageCommandHead(text) ?: return false
