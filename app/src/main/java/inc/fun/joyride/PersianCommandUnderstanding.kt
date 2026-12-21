@@ -382,6 +382,7 @@ object PersianCommandUnderstanding {
             Result(Kind.APP_LAUNCH, normalizedCommand = text, confidence = 0.90f)
         } else Result(Kind.UNKNOWN, normalizedCommand = text)
         val operation = when {
+            PersianIntentEngine.isDesiredDisabledState(commandText) -> Operation.DISABLE
             target == Target.MUSIC && listOf("مکث کن", "پاز کن", "متوقف کن", "توقف کن", "قطع پخش").any {
                 PersianIntentEngine.containsPhrase(commandText, it)
             } -> Operation.PAUSE
