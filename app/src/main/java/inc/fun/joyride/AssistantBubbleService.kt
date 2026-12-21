@@ -724,6 +724,26 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun promoteForMediaPlayback() {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val types = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            startForeground(NOTIFICATION_ID, lastNotification, types)
+        }
+    }
+
+    private fun demoteFromMediaPlayback() {
+        if (Build.VERSION.SDK_INT >= 29) {
+            runCatching {
+                startForeground(
+                    NOTIFICATION_ID,
+                    lastNotification,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            }
+        }
+    }
+
     private fun startMusicPlayback() {
         val controller = runCatching {
             val manager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
@@ -806,19 +826,23 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             player.setOnCompletionListener { completed ->
                 runCatching { completed.release() }
                 if (localMusicPlayer === completed) localMusicPlayer = null
+                demoteFromMediaPlayback()
             }
             player.setOnErrorListener { failed, _, _ ->
                 runCatching { failed.release() }
                 if (localMusicPlayer === failed) localMusicPlayer = null
+                demoteFromMediaPlayback()
                 reply("پخش این فایل موسیقی ناموفق بود.")
                 true
             }
+            promoteForMediaPlayback()
             player.prepareAsync()
             showStatus("در حال آماده‌سازی آهنگ…", STATE_WORKING)
             true
         }.getOrElse {
             localMusicPlayer?.runCatching { release() }
             localMusicPlayer = null
+            demoteFromMediaPlayback()
             false
         }
     }
