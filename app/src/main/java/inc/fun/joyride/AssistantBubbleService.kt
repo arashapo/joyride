@@ -978,8 +978,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private fun readVisibleScreenText() {
         if (!ScreenTextAccessibilityService.isConnected()) {
             open(
-                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
-                "برای خواندن متن صفحه، دسترسی خواندن صفحه را یک‌بار فعال کنید و سپس فرمان را تکرار کنید."
+                Intent(this, AssistantPermissionActivity::class.java),
+                "برای خواندن متن صفحه، از بخش Accessibility در صفحه دسترسی‌های برنامه، سرویس Joyride را فعال کنید؛ سپس فرمان را تکرار کنید."
             )
             return
         }
