@@ -835,8 +835,13 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     else Uri.parse("geo:0,0?q=$query")
                 open(Intent(Intent.ACTION_VIEW, mapUri), if (destination.isBlank()) "نقشه باز شد." else "نقشه برای $destination باز شد.")
             }
-            target == PersianCommandUnderstanding.Target.NOTIFICATIONS ->
-                open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName), "تنظیمات اعلان‌های Joyride باز شد.")
+            target == PersianCommandUnderstanding.Target.NOTIFICATIONS -> {
+                if (operation == PersianCommandUnderstanding.Operation.READ) {
+                    readActiveNotifications()
+                } else {
+                    openSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, "تنظیمات دسترسی اعلان‌ها باز شد.")
+                }
+            }
             target == PersianCommandUnderstanding.Target.DISPLAY ->
                 openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تنظیمات نمایشگر باز شد.")
             target == PersianCommandUnderstanding.Target.SOUND ->
@@ -970,6 +975,35 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
         } else if (Build.VERSION.SDK_INT >= 29) {
             runCatching { startForeground(NOTIFICATION_ID, lastNotification) }
+        }
+    }
+
+    private fun readActiveNotifications() {
+        when (val summaries = MediaControlNotificationListener.activeSummaries()) {
+            null -> openSettings(
+                Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
+                "برای خواندن اعلان‌ها، دسترسی اعلان‌های Joyride را فعال کنید و سپس دوباره فرمان بدهید."
+            )
+            else -> {
+                if (summaries.isEmpty()) {
+                    replyTransient("اعلان فعالی برای خواندن پیدا نشد.")
+                } else {
+                    replyTransient("اعلان‌های اخیر: " + summaries.joinToString("؛ "))
+                }
+            }
+        }
+    }
+
+    /** Notification contents are spoken on demand but deliberately excluded from saved conversation memory. */
+    private fun replyTransient(message: String) {
+        if (serviceDestroyed) return
+        refreshPendingInteractionTimeout()
+        lastReplyMessage = message
+        showStatus(message, STATE_WORKING)
+        if (speechReady) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "bubble_transient_reply")
+        else {
+            setBubbleState(STATE_IDLE, message)
+            scheduleContinuousListening()
         }
     }
 
