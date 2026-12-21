@@ -1177,6 +1177,26 @@ class PersianAssistantCoreTest {
         assertTrue(ConversationPrivacyPolicy.shouldStore("user", "فردا ساعت ۹ یادم بنداز جلسه دارم"))
     }
 
+    @Test fun recognizesExplicitContactNumberLookupRequests() {
+        val first = PersianCommandUnderstanding.understand("شماره علی چنده؟")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, first.kind)
+        assertEquals(PersianCommandUnderstanding.Target.CONTACTS, first.target)
+        assertEquals(PersianCommandUnderstanding.Operation.READ, first.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(first))
+        assertEquals("علی", PersianIntentEngine.extractContactLookupName("شماره علی چنده؟"))
+
+        val second = PersianCommandUnderstanding.understand("شماره تلفن خانم مریم رو بگو")
+        assertEquals(PersianCommandUnderstanding.Target.CONTACTS, second.target)
+        assertEquals(PersianCommandUnderstanding.Operation.READ, second.operation)
+        assertEquals("مریم", PersianIntentEngine.extractContactLookupName("شماره تلفن خانم مریم رو بگو"))
+    }
+
+    @Test fun contactLookupDetailsAreExcludedFromConversationMemory() {
+        assertFalse(ConversationPrivacyPolicy.shouldStore("user", "شماره علی چنده؟"))
+        assertFalse(ConversationPrivacyPolicy.shouldStore("user", "شماره تلفن مریم رو بگو"))
+        assertTrue(ConversationPrivacyPolicy.shouldStore("user", "مخاطبین رو باز کن"))
+    }
+
     @Test fun recognizesEmailDraftRequestsWithoutSendingAutomatically() {
         val result = PersianCommandUnderstanding.understand("به ali@example.com ایمیل بزن")
         assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
