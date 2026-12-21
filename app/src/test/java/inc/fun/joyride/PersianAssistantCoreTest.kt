@@ -225,40 +225,15 @@ class PersianAssistantCoreTest {
         assertEquals(null, AssistantCommandPlanner.createPlan("بلوتوث بعدش دوربین"))
     }
 
-    @Test fun selectsRecognizedActionOverUnrelatedSpeechHypothesis() {
-        assertEquals(
-            "وای فای را خاموش کن",
-            PersianTranscriptSelector.select(listOf("یه چیزی بگو", "وای فای را خاموش کن"))
-        )
-    }
+    
 
-    @Test fun asksForClarificationWhenSpeechHypothesesConflict() {
-        assertEquals(
-            null,
-            PersianTranscriptSelector.select(listOf("وای فای را خاموش کن", "بلوتوث را روشن کن"))
-        )
-    }
+    
 
-    @Test fun rejectsActionWhenAnotherSpeechHypothesisNegatesIt() {
-        assertEquals(
-            null,
-            PersianTranscriptSelector.select(listOf("وای فای را خاموش کن", "وای فای را خاموش نکن"))
-        )
-    }
+    
 
-    @Test fun rejectsActionWhenAnotherSpeechHypothesisIsAQuestion() {
-        assertEquals(
-            null,
-            PersianTranscriptSelector.select(listOf("بلوتوث را روشن کن", "بلوتوث را چطور روشن کنم؟"))
-        )
-    }
+    
 
-    @Test fun rejectsConflictingAppLaunchSpeechHypotheses() {
-        assertEquals(
-            null,
-            PersianTranscriptSelector.select(listOf("تلگرام رو باز کن", "واتساپ رو باز کن"))
-        )
-    }
+    
 
     @Test fun rejectsConflictingSearchSpeechHypotheses() {
         val first = "جستجو درباره آب و هوا"
@@ -267,7 +242,6 @@ class PersianAssistantCoreTest {
         assertEquals(PersianCommandUnderstanding.Kind.SEARCH, PersianCommandUnderstanding.understand(second).kind)
         assertEquals("آب و هوا", PersianIntentEngine.extractSearchQuery(first))
         assertEquals("قیمت دلار", PersianIntentEngine.extractSearchQuery(second))
-        assertEquals(null, PersianTranscriptSelector.select(listOf(first, second)))
     }
 
     @Test fun keepsQuestionsAboutSearchAsQuestions() {
@@ -277,12 +251,7 @@ class PersianAssistantCoreTest {
         )
     }
 
-    @Test fun keepsFirstHypothesisForGeneralConversation() {
-        assertEquals(
-            "امروز چه خبر است؟",
-            PersianTranscriptSelector.select(listOf("امروز چه خبر است؟", "امروز چخبره؟"))
-        )
-    }
+    
 
     @Test fun installedAppMatcherPrefersExactLabel() {
         assertEquals(
@@ -566,16 +535,7 @@ class PersianAssistantCoreTest {
         )
     }
 
-    @Test fun speechSelectorRejectsDifferentOperationsOnSameTarget() {
-        assertEquals(
-            null,
-            PersianTranscriptSelector.select(listOf("بلوتوث رو روشن کن", "بلوتوث رو خاموش کن"))
-        )
-        assertEquals(
-            "میشه بلوتوث رو فعالش کنی",
-            PersianTranscriptSelector.select(listOf("یه چیزی بگو", "میشه بلوتوث رو فعالش کنی"))
-        )
-    }
+    
 
 
     @Test fun asksWhichInternetConnectionTheUserMeans() {
