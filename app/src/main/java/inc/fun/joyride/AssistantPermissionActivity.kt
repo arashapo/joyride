@@ -42,6 +42,9 @@ class AssistantPermissionActivity : Activity() {
         addAction(root, "اجازه دسترسی به مخاطبین برای تماس و پیام", ::requestContacts)
         addAction(root, "اجازه برقراری تماس مستقیم", ::requestCalls)
         addAction(root, "اجازه ارسال پیامک", ::requestSms)
+        addAction(root, "اجازه کنترل پخش موسیقی", {
+            openSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        })
         addAction(root, "فعال‌سازی خواندن متن صفحه", {
             openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
