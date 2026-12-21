@@ -11,7 +11,7 @@ import android.view.accessibility.AccessibilityNodeInfo
  */
 class ScreenTextAccessibilityService : AccessibilityService() {
     companion object {
-        private data class ToggleRequest(val aliases: List<String>, val enable: Boolean)
+        private data class ToggleRequest(val aliases: List<String>, val enable: Boolean, val packageHints: List<String>)
 
         @Volatile private var activeService: ScreenTextAccessibilityService? = null
         @Volatile private var pendingToggle: ToggleRequest? = null
@@ -22,11 +22,29 @@ class ScreenTextAccessibilityService : AccessibilityService() {
 
         fun readVisibleText(): String? = activeService?.extractVisibleText()
 
-        fun requestToggle(aliases: List<String>, enable: Boolean): Boolean {
+        fun requestToggle(aliases: List<String>, enable: Boolean): Boolean =
+            requestToggleInPackages(aliases, enable, listOf("settings", "systemui"))
+
+        fun requestSpeakerphoneToggle(enable: Boolean): Boolean =
+            requestToggleInPackages(
+                listOf("speaker", "speakerphone", "بلندگو", "اسپیکر"),
+                enable,
+                listOf("incallui", "dialer", "com.android.phone")
+            )
+
+        private fun requestToggleInPackages(
+            aliases: List<String>,
+            enable: Boolean,
+            packageHints: List<String>
+        ): Boolean {
             if (activeService == null || aliases.isEmpty()) return false
             toggleResult = null
             clickAttempted = false
-            pendingToggle = ToggleRequest(aliases.map { it.lowercase() }, enable)
+            pendingToggle = ToggleRequest(
+                aliases.map { it.lowercase() },
+                enable,
+                packageHints.map { it.lowercase() }
+            )
             return true
         }
 
@@ -53,13 +71,11 @@ class ScreenTextAccessibilityService : AccessibilityService() {
         val root = windows.asSequence()
             .mapNotNull { it.root }
             .firstOrNull {
-                val pkg = it.packageName?.toString().orEmpty()
-                pkg.contains("settings", ignoreCase = true) || pkg.contains("systemui", ignoreCase = true)
+                val pkg = it.packageName?.toString().orEmpty().lowercase()
+                request.packageHints.any { hint -> pkg.contains(hint) }
             } ?: return
-        val activePackage = root.packageName?.toString().orEmpty()
-        if (!activePackage.contains("settings", ignoreCase = true) &&
-            !activePackage.contains("systemui", ignoreCase = true)
-        ) return
+        val activePackage = root.packageName?.toString().orEmpty().lowercase()
+        if (request.packageHints.none { activePackage.contains(it) }) return
         val switch = findMatchingSwitch(root, request.aliases) ?: return
         if (switch.isChecked == request.enable) {
             toggleResult = true
