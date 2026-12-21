@@ -511,6 +511,13 @@ class PersianAssistantCoreTest {
         assertFalse(PersianIntentEngine.contactNameMatches("علی", ""))
     }
 
+    @Test fun extractsOnlyExplicitPersianMapDestinations() {
+        assertEquals("تهران", PersianIntentEngine.extractMapDestination("مسیر به تهران رو نشون بده"))
+        assertEquals("فرودگاه", PersianIntentEngine.extractMapDestination("مسیر از خانه تا فرودگاه"))
+        assertEquals("شیراز", PersianIntentEngine.extractMapDestination("نقشه شیراز رو باز کن"))
+        assertEquals("", PersianIntentEngine.extractMapDestination("نقشه رو باز کن"))
+    }
+
     @Test fun recognizesFormalAndColloquialPersianDateTimeQuestions() {
         listOf(
             "امروز چندمه؟", "چندمه امروز؟", "امروز چندم ماهه",
