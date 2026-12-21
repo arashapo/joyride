@@ -241,13 +241,38 @@ class LocalModelAssistant private constructor(private val context: Context) {
                     )
                 )
                 try {
-                    val prompt = "متن فارسی کاربر را فقط از نظر منظور دسته‌بندی کن. هیچ فرمانی اجرا نکن. " +
-                        "شکل‌های محاوره‌ای مثل «رو»، «واسه»، «می‌خوام»، «میشه»، «خاموشش کن»، «وصلش کن» و غلط‌های شنیداری را با توجه به جمله تفسیر کن. " +
-                        "اگر کاربر به چیزی در گفتگوی اخیر اشاره کرد، فقط وقتی مرجع روشن است از آن استفاده کن؛ " +
-                        "در غیر این صورت UNKNOWN یا AMBIGUOUS برگردان.\n" +
-                        "گفتگوی اخیر (فقط برای ارجاع‌های روشن):\n" + recentContext.takeLast(900) +
-                        "\nدرخواست فعلی:\n" + userText.take(400) +
-                        "\nفقط JSON مطابق schema برگردان."
+                    val normalizedText = PersianTextNormalizer.normalize(userText)
+                    val examples = """
+                        نمونه‌های آموزشی؛ این‌ها را الگو بگیر و متن تازه را مستقل تحلیل کن:
+                        «وای فای رو خاموشش کن» => {"kind":"ACTION","target":"WIFI","operation":"DISABLE","confidence":0.95}
+                        «نت رو وصل کن» => {"kind":"AMBIGUOUS","target":"","operation":"UNSPECIFIED","confidence":0.90}
+                        «بلوتوثو روشن کن لطفا» => {"kind":"ACTION","target":"BLUETOOTH","operation":"ENABLE","confidence":0.94}
+                        «نمیخوام وای فای روشن بشه» => {"kind":"NEGATED","target":"WIFI","operation":"ENABLE","confidence":0.96}
+                        «وای فای رو خاموش نکن» => {"kind":"NEGATED","target":"WIFI","operation":"DISABLE","confidence":0.96}
+                        «چطوری صدای گوشی رو بیشتر کنم؟» => {"kind":"QUESTION","target":"VOLUME","operation":"INCREASE","confidence":0.94}
+                        «صدای گوشی خیلی کمه، بیشترش کن» => {"kind":"ACTION","target":"VOLUME","operation":"INCREASE","confidence":0.94}
+                        «صدای گوشی رو نمی‌شنوم» => {"kind":"UNKNOWN","target":"","operation":"UNSPECIFIED","confidence":0.90}
+                        «آهنگ پخش کن» => {"kind":"ACTION","target":"MUSIC","operation":"PLAY","confidence":0.94}
+                        «این صفحه رو برام بخون» => {"kind":"ACTION","target":"READ_TEXT","operation":"OPEN","confidence":0.94}
+                        «به مادرم زنگ بزن» => {"kind":"ACTION","target":"PHONE","operation":"UNSPECIFIED","confidence":0.96}
+                        «یه پیام به علی بده» => {"kind":"ACTION","target":"MESSAGES","operation":"UNSPECIFIED","confidence":0.94}
+                        «همونو انجام بده» با مرجع نامشخص => {"kind":"AMBIGUOUS","target":"","operation":"UNSPECIFIED","confidence":0.94}
+                        «وای فای رو خاموش کن و بلوتوث رو روشن کن» => {"kind":"AMBIGUOUS","target":"","operation":"UNSPECIFIED","confidence":0.95}
+                        «میشه بگی چطور بلوتوث رو روشن کنم؟» => {"kind":"QUESTION","target":"BLUETOOTH","operation":"ENABLE","confidence":0.94}
+                        «موقعیت مکانی رو برای نقشه روشن کن» => {"kind":"ACTION","target":"LOCATION","operation":"ENABLE","confidence":0.92}
+                    """.trimIndent()
+                    val prompt = "متن فارسی را با توجه به کل جمله، لحن و منظور دسته‌بندی کن؛ وجود یک واژه به‌تنهایی کافی نیست. " +
+                        "صورت‌های گفتاری و املایی هم‌معنی را یکسان بفهم؛ مانند «رو/را»، «روشنش کن/روشن کن»، «خاموشش کن/قطعش کن»، " +
+                        "«میخوام/می‌خوام»، «میشه/می‌شه»، «واسه/برای»، «بذار/بزار». " +
+                        "نفی را دقیق بررسی کن: «خاموش نکن» و «نمی‌خوام روشن شود» هرگز ACTION نیستند. " +
+                        "شکایت یا توصیف وضعیت مثل «صدا نمیاد» درخواست تغییر تنظیمات محسوب نمی‌شود. " +
+                        "سؤال درباره روش انجام کار QUESTION است؛ درخواست مستقیم برای انجام آن ACTION است. " +
+                        "اگر دو هدف مستقل در جمله هست AMBIGUOUS بده. اگر ضمیر مرجع روشن ندارد حدس نزن. " +
+                        "نمونه‌ها:\n" + examples +
+                        "\nگفتگوی اخیر (فقط برای حل ارجاع صریح و روشن):\n" + recentContext.takeLast(700) +
+                        "\nمتن اصلی کاربر:\n" + userText.take(350) +
+                        "\nمتن نرمال‌شده برای کمک به خواندن املای فارسی:\n" + normalizedText.take(350) +
+                        "\nفقط یک JSON معتبر مطابق schema بده؛ بدون Markdown، توضیح یا متن اضافه. برای اطمینان پایین UNKNOWN بده."
                     val output = classifier.sendMessage(prompt)?.toString().orEmpty()
                     val json = Regex("\\{[\\s\\S]*?\\}").find(output)?.value ?: return@runCatching null
                     val obj = org.json.JSONObject(json)
