@@ -508,7 +508,7 @@ class PersianAssistantCoreTest {
         assertFalse(help.contains("تماس رو روی بلندگو بذار"))
         assertTrue(help.contains("پخش موسیقی از آهنگ‌های ذخیره‌شده"))
         assertTrue(help.contains("خواندن متن صفحه"))
-        assertTrue(help.contains("صفحه رسمی اندروید"))
+        assertTrue(help.contains("دسترسی کنترل تنظیمات"))
     }
 
     @Test fun extractsExplicitContactNamesFromPersianCallAndMessageCommands() {
