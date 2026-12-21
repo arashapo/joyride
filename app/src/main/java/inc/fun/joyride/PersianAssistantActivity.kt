@@ -60,6 +60,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         bubbleMode = intent.getBooleanExtra("BUBBLE_MODE", false)
         if (bubbleMode) setTheme(R.style.BubbleAssistant)
         super.onCreate(savedInstanceState)
+        ReminderScheduler.rescheduleAll(this)
         tts = if (isPackageInstalled(TINY_AVA_ENGINE_PACKAGE)) {
             runCatching { TextToSpeech(this, this, TINY_AVA_ENGINE_PACKAGE) }
                 .getOrElse { TextToSpeech(this, this) }
