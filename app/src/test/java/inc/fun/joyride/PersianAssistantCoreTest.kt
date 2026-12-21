@@ -1018,6 +1018,17 @@ class PersianAssistantCoreTest {
         }
     }
 
+    @Test fun specificSettingsPanelWinsOverGenericSettingsOrVolumeWords() {
+        assertEquals(
+            PersianCommandUnderstanding.Target.BLUETOOTH,
+            PersianCommandUnderstanding.understand("تنظیمات بلوتوث رو باز کن").target
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Target.SOUND,
+            PersianCommandUnderstanding.understand("تنظیمات صدا رو باز کن").target
+        )
+    }
+
     @Test fun rejectsUnsupportedOperationsForNewSettingsTargets() {
         val targets = listOf(
             PersianCommandUnderstanding.Target.NOTIFICATIONS,
