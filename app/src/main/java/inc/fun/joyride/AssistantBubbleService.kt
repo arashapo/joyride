@@ -476,9 +476,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         raw: String,
         interpreted: PersianCommandUnderstanding.Result? = null
     ) {
-        val explicitDirectCommand =
-            PersianCommandUnderstanding.isExplicitMessageCommand(raw) ||
-                PersianCommandUnderstanding.isExplicitPhoneCommand(raw)
+        val explicitMessageCommand = PersianCommandUnderstanding.isExplicitMessageCommand(raw)
+        val explicitPhoneCommand = PersianCommandUnderstanding.isExplicitPhoneCommand(raw)
+        val explicitDirectCommand = explicitMessageCommand || explicitPhoneCommand
         if (!explicitDirectCommand && PersianCommandLibrary.isHelpRequest(raw)) {
             reply(PersianCommandLibrary.helpText())
             return
@@ -495,8 +495,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             return
         }
-        if (!explicitDirectCommand && answerDateTimeIfRequested(raw)) return
-        val plan = if (explicitDirectCommand) null else AssistantCommandPlanner.createPlan(raw)
+        if (!explicitMessageCommand && answerDateTimeIfRequested(raw)) return
+        val plan = if (explicitMessageCommand) null else AssistantCommandPlanner.createPlan(raw)
         if (plan != null) {
             pendingPlan = plan
             pendingPlanIndex = 0
