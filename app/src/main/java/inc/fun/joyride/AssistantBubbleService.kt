@@ -753,8 +753,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     }.onSuccess {
                         reply("صدای رسانه روی $percent درصد تنظیم شد.")
                     }.onFailure {
-                        reply("اندروید اجازه تنظیم مستقیم صدا را نداد؛ تنظیمات صدا را باز می‌کنم.")
-                        openSettings(Settings.Panel.ACTION_VOLUME, "تنظیمات صدا باز شد.")
+                        openSettings(Settings.Panel.ACTION_VOLUME, "اندروید اجازه تنظیم مستقیم صدا را نداد؛ تنظیمات صدا باز شد.")
                     }
                 }
             }
