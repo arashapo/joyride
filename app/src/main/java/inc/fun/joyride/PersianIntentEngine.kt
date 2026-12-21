@@ -155,6 +155,26 @@ object PersianIntentEngine {
         }
     }
 
+    /** Extracts a stated map destination without guessing when the user only asks to open maps. */
+    fun extractMapDestination(input: String): String {
+        val text = canonicalize(input)
+        val markers = listOf("مسیریابی به ", "مسیر به ", "نقشه به ", "نقشه ")
+        val match = markers.mapNotNull { marker ->
+            text.indexOf(marker).takeIf { it >= 0 }?.let { it to marker }
+        }.minByOrNull { it.first }
+        val destinationStart = match?.let { it.first + it.second.length }
+            ?: text.lastIndexOf(" تا ").takeIf { it >= 0 }?.plus(4)
+            ?: return ""
+        var destination = text.substring(destinationStart).trim()
+        listOf(
+            " رو نشون بده", " را نشان بده", " نشون بده", " نشان بده",
+            " نمایش بده", " بازش کن", " باز کن", " پیدا کن", " مسیریابی کن"
+        ).forEach { suffix ->
+            if (destination.endsWith(suffix)) destination = destination.removeSuffix(suffix).trim()
+        }
+        return destination.removeSuffix(" رو").removeSuffix(" را").trim()
+    }
+
     /** Extracts an explicitly named contact from common Persian call/SMS phrasing. */
     fun extractContactName(input: String): String? {
         val text = canonicalize(input)
