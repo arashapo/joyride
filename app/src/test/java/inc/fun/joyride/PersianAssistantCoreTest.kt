@@ -546,6 +546,8 @@ class PersianAssistantCoreTest {
         assertEquals(150, PersianCommandParameters.parseTimerSeconds("دو دقیقه و سی ثانیه"))
         assertEquals(1500, PersianCommandParameters.parseTimerSeconds("بیست و پنج دقیقه"))
         assertEquals(1500, PersianCommandParameters.parseTimerSeconds("تایمر بیست و پنج دقیقه"))
+        assertEquals(4500, PersianCommandParameters.parseTimerSeconds("هفتاد و پنج دقیقه"))
+        assertEquals(5400, PersianCommandParameters.parseTimerSeconds("نود دقیقه"))
         assertEquals(330, PersianCommandParameters.parseTimerSeconds("پنج دقیقه و نیم"))
         assertTrue(PersianCommandParameters.parseTimerSeconds("تایمر") == null)
         assertTrue(PersianCommandParameters.parseTimerSeconds("تایمر ۲۵ ساعت") == null)
