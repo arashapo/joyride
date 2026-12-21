@@ -83,9 +83,23 @@ class AssistantPermissionActivity : Activity() {
         preferences.edit().putBoolean("continuous_listening", enabled).apply()
         refreshStatus()
         status.text = if (enabled) {
-            "شنیدن پیوسته فعال شد؛ گوی را یک‌بار لمس کنید. تا وقتی خاموشش نکنید، پس از هر فرمان دوباره گوش می‌دهم."
+            "شنیدن پیوسته فعال شد؛ تا وقتی خاموشش نکنید، پس از هر فرمان دوباره گوش می‌دهم."
         } else {
             "شنیدن پیوسته خاموش شد؛ برای هر فرمان باید گوی را لمس کنید."
+        }
+        if (enabled) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                AssistantBubbleService.requestListening(this)
+            } else {
+                status.text = "شنیدن پیوسته فعال شد؛ ابتدا اجازه میکروفون را بدهید تا گوش‌دادن شروع شود."
+            }
+        } else {
+            val stopIntent = Intent(this, AssistantBubbleService::class.java)
+                .setAction(AssistantBubbleService.ACTION_STOP_LISTENING)
+            runCatching {
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(stopIntent)
+                else startService(stopIntent)
+            }
         }
     }
 
@@ -192,5 +206,12 @@ class AssistantPermissionActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         refreshStatus()
+        if (requestCode == 501 &&
+            grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED &&
+            getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE)
+                .getBoolean("continuous_listening", false)
+        ) {
+            AssistantBubbleService.requestListening(this)
+        }
     }
 }
