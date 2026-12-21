@@ -22,6 +22,7 @@ class ScreenTextAccessibilityService : AccessibilityService() {
         @Volatile private var clickAttempted = false
         @Volatile private var pendingDtmf: DtmfRequest? = null
         @Volatile private var dtmfResult: Boolean? = null
+        @Volatile private var dtmfAdvanceScheduled = false
         private val mainHandler = Handler(Looper.getMainLooper())
 
         fun isConnected(): Boolean = activeService != null
@@ -60,6 +61,7 @@ class ScreenTextAccessibilityService : AccessibilityService() {
             if (activeService == null || safeDigits.isEmpty() || safeDigits.length > 16) return false
             pendingDtmf = DtmfRequest(safeDigits)
             dtmfResult = null
+            dtmfAdvanceScheduled = false
             activeService?.processPendingDtmf()
             return true
         }
@@ -73,6 +75,7 @@ class ScreenTextAccessibilityService : AccessibilityService() {
         fun cancelDtmf() {
             pendingDtmf = null
             dtmfResult = null
+            dtmfAdvanceScheduled = false
         }
 
         fun consumeToggleResult(): Boolean? {
@@ -121,6 +124,7 @@ class ScreenTextAccessibilityService : AccessibilityService() {
 
     private fun processPendingDtmf() {
         val request = pendingDtmf ?: return
+        if (dtmfAdvanceScheduled) return
         val root = windows.asSequence().mapNotNull { it.root }.firstOrNull { window ->
             val pkg = window.packageName?.toString().orEmpty().lowercase()
             val recognizedPhoneUi = listOf("incallui", "dialer", "com.android.phone", "phone").any(pkg::contains)
@@ -134,6 +138,7 @@ class ScreenTextAccessibilityService : AccessibilityService() {
         if (request.index >= request.digits.length) {
             dtmfResult = true
             pendingDtmf = null
+            dtmfAdvanceScheduled = false
             return
         }
         val digit = request.digits[request.index].toString()
@@ -144,8 +149,13 @@ class ScreenTextAccessibilityService : AccessibilityService() {
         if (request.index >= request.digits.length) {
             dtmfResult = true
             pendingDtmf = null
+            dtmfAdvanceScheduled = false
         } else {
-            mainHandler.postDelayed({ processPendingDtmf() }, 350)
+            dtmfAdvanceScheduled = true
+            mainHandler.postDelayed({
+                dtmfAdvanceScheduled = false
+                processPendingDtmf()
+            }, 350)
         }
     }
 
