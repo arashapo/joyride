@@ -907,6 +907,11 @@ class PersianAssistantCoreTest {
             listOf("دوربین رو باز کن", "نقشه رو باز کن", "تقویم رو باز کن", "مخاطبین رو باز کن"),
             fourSteps
         )
+
+        val twentySteps = AssistantCommandPlanner.createPlan(
+            List(20) { "دوربین رو باز کن" }.joinToString(" و بعد ")
+        )
+        assertEquals(20, twentySteps?.size)
     }
 
     @Test fun rejectsUnsafeAmbiguousAndOverlongMultiStepPlans() {
@@ -922,7 +927,7 @@ class PersianAssistantCoreTest {
         )
         assertTrue(
             AssistantCommandPlanner.createPlan(
-                "وای فای رو روشن کن و بعد بلوتوث رو روشن کن و سپس دوربین رو باز کن و بعد نقشه رو باز کن و سپس تقویم رو باز کن"
+                List(21) { "دوربین رو باز کن" }.joinToString(" و بعد ")
             ) == null
         )
         assertTrue(AssistantCommandPlanner.createPlan("وای فای رو روشن کن") == null)
