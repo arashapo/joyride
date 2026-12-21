@@ -18,7 +18,7 @@ class MediaControlNotificationListener : NotificationListenerService() {
                 listener.activeNotifications.orEmpty()
                     .asSequence()
                     .filter { it.packageName != listener.packageName }
-                    .sortedByDescending(StatusBarNotification::getPostTime)
+                    .sortedByDescending { it.postTime }
                     .mapNotNull { notification ->
                         val extras = notification.notification.extras
                         val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
