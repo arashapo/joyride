@@ -82,13 +82,14 @@ class OfflinePersianAsr(context: Context) {
 
     fun stop() {
         cancelled = true
-        releaseRecorder()
+        // Stop the blocking read; the worker owns final release in its finally block.
+        runCatching { audioRecord?.stop() }
     }
 
     fun close() {
         closed = true
         cancelled = true
-        releaseRecorder()
+        runCatching { audioRecord?.stop() }
         worker.shutdownNow()
         runCatching { recognizer?.release() }
         recognizer = null
