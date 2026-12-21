@@ -289,6 +289,21 @@ class PersianAssistantCoreTest {
         )
     }
 
+    @Test fun extractsContactNamesForDirectCallAndSmsCommands() {
+        assertEquals("علی", PersianIntentEngine.extractContactName("به علی زنگ بزن"))
+        assertEquals("علی", PersianIntentEngine.extractContactName("با علی تماس بگیر"))
+        assertEquals("علی", PersianIntentEngine.extractContactName("برای علی پیام بده"))
+        assertEquals("علی", PersianIntentEngine.extractContactName("به علی پیام بده: سلام حالت چطوره"))
+    }
+
+    @Test fun preservesSmsBodyForVoiceConfirmedSending() {
+        assertEquals(
+            "سلام، حالت چطوره؟",
+            PersianIntentEngine.extractExplicitMessageBody("به علی پیام بده: سلام، حالت چطوره؟")
+        )
+        assertEquals("", PersianIntentEngine.extractExplicitMessageBody("به علی پیام بده"))
+    }
+
     @Test fun recognizesAppLaunchRequests() {
         assertTrue(PersianIntentEngine.isAppLaunchRequest("باز کن دوربین"))
         assertTrue(PersianIntentEngine.isAppLaunchRequest("دوربین را اجرا کن"))
