@@ -14,8 +14,8 @@ object ConversationPrivacyPolicy {
         val normalized = PersianIntentEngine.canonicalize(text)
         if (role == "user" && (
                 PersianCommandUnderstanding.isExplicitPhoneCommand(normalized) ||
-                    PersianCommandUnderstanding.isExplicitMessageCommand(normalized)
-                    || PersianCommandUnderstanding.isExplicitEmailCommand(normalized)
+                    PersianCommandUnderstanding.isExplicitMessageCommand(normalized) ||
+                    PersianCommandUnderstanding.isExplicitEmailCommand(normalized)
                 )
         ) return false
         if (role == "assistant" && listOf(
