@@ -108,7 +108,11 @@ class ScreenTextAccessibilityService : AccessibilityService() {
 
     private fun processPendingToggle() {
         val request = pendingToggle ?: return
+        // Only operate on the currently focused window. Android may expose
+        // background Settings/Phone windows in the accessibility window list;
+        // interacting with one of those could change a hidden, unrelated control.
         val root = windows.asSequence()
+            .filter { it.isFocused }
             .mapNotNull { it.root }
             .firstOrNull {
                 val pkg = it.packageName?.toString().orEmpty().lowercase()
@@ -141,7 +145,10 @@ class ScreenTextAccessibilityService : AccessibilityService() {
     private fun processPendingDtmf() {
         val request = pendingDtmf ?: return
         if (dtmfAdvanceScheduled) return
-        val root = windows.asSequence().mapNotNull { it.root }.firstOrNull { window ->
+        // Never tap digits in a background dialer window. A stale in-call
+        // window can remain exposed while another app is in the foreground.
+        val root = windows.asSequence().filter { it.isFocused }
+            .mapNotNull { it.root }.firstOrNull { window ->
             val pkg = window.packageName?.toString().orEmpty().lowercase()
             val recognizedPhoneUi = listOf("incallui", "dialer", "com.android.phone", "phone").any(pkg::contains)
             if (!recognizedPhoneUi) return@firstOrNull false
