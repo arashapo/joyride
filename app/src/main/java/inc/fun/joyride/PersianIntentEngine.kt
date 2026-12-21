@@ -224,6 +224,22 @@ object PersianIntentEngine {
         return displayTokens.windowed(requestedTokens.size).any { it == requestedTokens }
     }
 
+    /** Extracts only an explicitly requested contact lookup name; it never guesses a recipient. */
+    fun extractContactLookupName(input: String): String? {
+        val text = canonicalize(input)
+        val match = Regex(
+            """(?:شماره(?: تلفن| تماس)?|اطلاعات(?: تماس)?(?: مخاطب)?|مخاطب)\\s+(?:به نام\\s+)?(.+?)(?:\\s+(?:چنده|چیه|چیست|رو بگو|را بگو|رو بخون|را بخوان|رو نشون بده|را نشان بده|بگو|بخوان|بخون))?$"""
+        ).find(text) ?: return null
+        val name = match.groupValues.getOrNull(1).orEmpty()
+            .removePrefix("آقای ").removePrefix("اقای ")
+            .removePrefix("خانم ").removePrefix("جناب ").removePrefix("دکتر ")
+            .removeSuffix(" رو").removeSuffix(" را").trim()
+        return name.takeIf {
+            it.isNotBlank() && it.length <= 80 && it.any(Char::isLetter) &&
+                !it.contains(Regex("""\\d{3,}"""))
+        }
+    }
+
     /** Only copies text after an explicit message-body marker; never guesses what to send. */
     fun extractExplicitMessageBody(input: String): String {
         // Preserve the user's exact message text; do not canonicalize the body.
