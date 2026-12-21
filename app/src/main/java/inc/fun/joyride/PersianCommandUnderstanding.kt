@@ -26,6 +26,7 @@ object PersianCommandUnderstanding {
         BRIGHTNESS("روشنایی", listOf("روشنایی", "نور صفحه", "نور نمایشگر")),
         CAMERA("دوربین", listOf("دوربین", "کمرا", "camera")),
         MUSIC("موسیقی", listOf("آهنگ", "موسیقی", "موزیک", "ترانه")),
+        READ_TEXT("خواندن متن صفحه", listOf("متن رو بخون", "متن را بخوان", "متن صفحه رو بخون", "متن صفحه را بخوان", "این صفحه رو بخون", "صفحه رو بخون", "محتوای صفحه رو بخون", "متن این صفحه رو بخون", "متن رو برام بخون", "بلند بخون")),
         MAPS("نقشه", listOf("نقشه", "مسیریاب", "مسیریابی", "مسیر به", "مپ", "گوگل مپس")),
         ALARM("آلارم", listOf("آلارم", "زنگ بیدارباش", "زنگ هشدار", "ساعت زنگ دار")),
         PHONE("تلفن", listOf("تلفن", "تماس", "شماره گیر", "شماره گیری", "تماس تلفنی", "زنگ بزن", "زنگ بزنم", "زنگ بزنید", "زنگ بزن به", "تماس بگیر", "تماس بگیرم", "تماس بگیرید", "بهش زنگ بزن")),
@@ -88,7 +89,7 @@ object PersianCommandUnderstanding {
             Target.ALARM -> result.operation in setOf(
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
             )
-            Target.CAMERA, Target.MUSIC, Target.MAPS, Target.PHONE,
+            Target.CAMERA, Target.MUSIC, Target.READ_TEXT, Target.MAPS, Target.PHONE,
             Target.MESSAGES, Target.CALENDAR, Target.CONTACTS, Target.FILES -> result.operation in setOf(
                 Operation.OPEN, Operation.UNSPECIFIED
             )
