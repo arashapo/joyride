@@ -73,7 +73,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private var commandGeneration = 0
     private var serviceDestroyed = false
     private var speechReady = false
-    private val continuousListenHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val continuousListenHandler = mainHandler
     private val continuousListenRunnable = Runnable {
         if (!serviceDestroyed && !listening && isContinuousListeningEnabled()) beginListening()
     }
@@ -858,7 +859,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             reply("صفحه جستجو باز شد، اما متن نتایج از این صفحه قابل خواندن نبود.")
             return
         }
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+        mainHandler.postDelayed({
             waitForSearchResults(attempt + 1)
         }, 500)
     }
@@ -881,7 +882,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             reply("صفحه تنظیمات $label باز شد، اما تغییر آن تأیید نشد؛ وضعیت را در تنظیمات بررسی کنید.")
             return
         }
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+        mainHandler.postDelayed({
             awaitToggleResult(label, enable, attempt + 1)
         }, 400)
     }
@@ -943,7 +944,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             runCatching { controller.transportControls.play() }
                 .onSuccess {
                     showStatus("درخواست پخش به برنامه موسیقی ارسال شد.", STATE_WORKING)
-                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    mainHandler.postDelayed({
                         if (serviceDestroyed) return@postDelayed
                         if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) {
                             reply("موسیقی در حال پخش است.")
@@ -1166,7 +1167,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             reply("صفحه‌کلید تماس قابل‌شناسایی نبود؛ لطفاً اعداد $digits را پس از اتصال تماس دستی وارد کنید.")
             return
         }
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+        mainHandler.postDelayed({
             awaitDtmfResult(digits, attempt + 1)
         }, 500)
     }
@@ -1350,6 +1351,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     override fun onDestroy() {
         // Ignore asynchronous recognizer/model/TTS callbacks after service teardown begins.
         serviceDestroyed = true
+        // Cancel every delayed poll/retry (search, settings, DTMF, media and listening)
+        // so callbacks cannot outlive this service instance.
+        mainHandler.removeCallbacksAndMessages(null)
         commandGeneration++
         continuousListenHandler.removeCallbacks(pendingConfirmationTimeout)
         pendingConfirmation = null
