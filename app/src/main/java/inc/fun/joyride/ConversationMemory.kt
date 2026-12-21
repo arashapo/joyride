@@ -53,6 +53,10 @@ object ConversationPrivacyPolicy {
         ) return false
         return true
     }
+
+    /** Filters legacy history too, not just new turns written after this policy was added. */
+    fun filterSafeTurns(turns: List<Pair<String, String>>): List<Pair<String, String>> =
+        turns.filter { (role, text) -> shouldStore(role, text) }
 }
 
 /** Small, bounded, on-device conversation history. No network access. */
@@ -109,12 +113,28 @@ class ConversationMemory(context: Context) {
     @Synchronized
     fun recent(): List<Pair<String, String>> {
         val turns = read()
-        return (0 until turns.length()).mapNotNull { index ->
+        val rawTurns = (0 until turns.length()).mapNotNull { index ->
             val item = turns.optJSONObject(index) ?: return@mapNotNull null
             val role = item.optString("role")
             val text = item.optString("text")
             if (role.isBlank() || text.isBlank()) null else role to text
         }
+        val safeTurns = ConversationPrivacyPolicy.filterSafeTurns(rawTurns)
+        if (safeTurns.size != rawTurns.size) {
+            // Remove old sensitive records from disk as well as excluding them
+            // from future model context. Keep the original timestamps for safe entries.
+            val sanitized = JSONArray()
+            for (index in 0 until turns.length()) {
+                val item = turns.optJSONObject(index) ?: continue
+                if (ConversationPrivacyPolicy.shouldStore(
+                        item.optString("role"),
+                        item.optString("text")
+                    )
+                ) sanitized.put(item)
+            }
+            prefs.edit().putString(key, sanitized.toString()).apply()
+        }
+        return safeTurns
     }
 
     @Synchronized
