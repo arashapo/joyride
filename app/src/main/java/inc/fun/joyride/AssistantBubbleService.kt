@@ -78,10 +78,18 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         if (!serviceDestroyed && !listening && isContinuousListeningEnabled()) beginListening()
     }
     private val pendingConfirmationTimeout = Runnable {
-        if (pendingConfirmation != null) {
-            pendingConfirmation = null
-            pendingConfirmationText = ""
-            reply("مهلت تأیید فرمان تمام شد؛ برای اجرای آن دوباره درخواست بدهید.")
+        val hadPendingInteraction = pendingConfirmation != null ||
+            pendingSmsDestination != null || pendingPlan.isNotEmpty()
+        pendingConfirmation = null
+        pendingConfirmationText = ""
+        pendingSmsDestination = null
+        pendingSmsBody = ""
+        pendingPlan = emptyList()
+        pendingPlanIndex = 0
+        planAwaitingStart = false
+        planExecutionActive = false
+        if (hadPendingInteraction) {
+            reply("مهلت تأیید یا ادامهٔ عملیات تمام شد؛ برای امنیت، درخواست قبلی لغو شد. اگر هنوز لازم است، دوباره فرمان بدهید.")
         }
     }
     private var pendingConfirmation: PersianCommandUnderstanding.Result? = null
@@ -302,6 +310,12 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         continuousListenHandler.removeCallbacks(pendingConfirmationTimeout)
         pendingConfirmation = null
         pendingConfirmationText = ""
+        pendingSmsDestination = null
+        pendingSmsBody = ""
+        pendingPlan = emptyList()
+        pendingPlanIndex = 0
+        planAwaitingStart = false
+        planExecutionActive = false
         listening = false
         recognitionGeneration++
         runCatching { offlineAsr?.stop() }
@@ -438,6 +452,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
 
     private fun reply(message: String) {
         if (serviceDestroyed) return
+        refreshPendingInteractionTimeout()
         lastReplyMessage = message
         var spokenMessage = message
         if (planExecutionActive && !planAwaitingStart) {
@@ -461,11 +476,19 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun refreshPendingInteractionTimeout() {
+        continuousListenHandler.removeCallbacks(pendingConfirmationTimeout)
+        if (pendingConfirmation != null || pendingSmsDestination != null || pendingPlan.isNotEmpty()) {
+            continuousListenHandler.postDelayed(pendingConfirmationTimeout, 60_000L)
+        }
+    }
+
     private fun clearPendingPlan() {
         pendingPlan = emptyList()
         pendingPlanIndex = 0
         planAwaitingStart = false
         planExecutionActive = false
+        refreshPendingInteractionTimeout()
     }
 
     private fun executePlannedStep() {
@@ -1185,6 +1208,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private fun clearPendingSms() {
         pendingSmsDestination = null
         pendingSmsBody = ""
+        refreshPendingInteractionTimeout()
     }
 
     @Suppress("DEPRECATION")
