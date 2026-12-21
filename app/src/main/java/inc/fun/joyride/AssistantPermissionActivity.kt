@@ -42,6 +42,7 @@ class AssistantPermissionActivity : Activity() {
         addAction(root, "اجازه دسترسی به مخاطبین برای تماس و پیام", ::requestContacts)
         addAction(root, "اجازه برقراری تماس مستقیم", ::requestCalls)
         addAction(root, "اجازه ارسال پیامک", ::requestSms)
+        addAction(root, "اجازه دسترسی به آهنگ‌های ذخیره‌شده", ::requestAudioFiles)
         addAction(root, "اجازه کنترل پخش موسیقی", {
             openSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         })
@@ -97,6 +98,12 @@ class AssistantPermissionActivity : Activity() {
         } else refreshStatus()
     }
 
+    private fun requestAudioFiles() {
+        if (checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_AUDIO), 506)
+        } else refreshStatus()
+    }
+
     private fun requestNotifications() {
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -112,6 +119,7 @@ class AssistantPermissionActivity : Activity() {
     private fun refreshStatus() {
         val mic = if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
         val contacts = if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
+        val audioFiles = if (checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
         val calls = if (checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
         val sms = if (checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
         val overlay = if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) "فعال" else "نیازمند اجازه"
@@ -120,7 +128,7 @@ class AssistantPermissionActivity : Activity() {
         val battery = if (Build.VERSION.SDK_INT < 23 ||
             (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
         ) "بدون محدودیت باتری" else "ممکن است محدود شود"
-        status.text = "میکروفون: $mic\\nمخاطبین: $contacts\\nتماس مستقیم: $calls\\nارسال پیامک: $sms\\nحباب شناور: $overlay\\nتغییر روشنایی: $write\\nاعلان‌ها: $notifications\\nباتری: $battery\\n\\nبرای شروع خودکار، مجوز BOOT_COMPLETED در برنامه اضافه شده است؛ در گوشی‌هایی که محدودیت سازنده دارند، شروع خودکار را از تنظیمات برنامه فعال کنید."
+        status.text = "میکروفون: $mic\\nمخاطبین: $contacts\\nآهنگ‌های گوشی: $audioFiles\\nتماس مستقیم: $calls\\nارسال پیامک: $sms\\nحباب شناور: $overlay\\nتغییر روشنایی: $write\\nاعلان‌ها: $notifications\\nباتری: $battery\\n\\nبرای شروع خودکار، مجوز BOOT_COMPLETED در برنامه اضافه شده است؛ در گوشی‌هایی که محدودیت سازنده دارند، شروع خودکار را از تنظیمات برنامه فعال کنید."
     }
 
     override fun onResume() {
