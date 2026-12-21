@@ -263,7 +263,7 @@ class PersianAssistantCoreTest {
     @Test fun rejectsConflictingSearchSpeechHypotheses() {
         assertEquals(
             null,
-            PersianTranscriptSelector.select(listOf("جستجو درباره آب و هوا", "جستجو درباره قیمت دلار"))
+            PersianTranscriptSelector.select(listOf("جستجو کن درباره آب و هوا", "جستجو کن درباره قیمت دلار"))
         )
     }
 
