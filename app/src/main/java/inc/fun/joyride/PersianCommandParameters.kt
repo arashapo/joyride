@@ -8,7 +8,8 @@ object PersianCommandParameters {
         "نه" to 9, "ده" to 10, "یازده" to 11, "دوازده" to 12,
         "سیزده" to 13, "چهارده" to 14, "پانزده" to 15, "شانزده" to 16,
         "هفده" to 17, "هجده" to 18, "نوزده" to 19, "بیست" to 20,
-        "سی" to 30, "چهل" to 40, "پنجاه" to 50, "شصت" to 60
+        "سی" to 30, "چهل" to 40, "پنجاه" to 50, "شصت" to 60,
+        "هفتاد" to 70, "هشتاد" to 80, "نود" to 90
     )
 
     private fun numberValue(value: String): Long? {
@@ -29,7 +30,7 @@ object PersianCommandParameters {
             .joinToString("|") { Regex.escape(it) }
         val unitWords = listOf("یک", "اول", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه")
             .joinToString("|") { Regex.escape(it) }
-        val tensWords = listOf("بیست", "سی", "چهل", "پنجاه", "شصت")
+        val tensWords = listOf("بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود")
             .joinToString("|") { Regex.escape(it) }
         val spokenNumber = "(?:(?:(?:$tensWords)\\s+و\\s+(?:$unitWords))|$numberWords)"
         val pattern = Regex(
