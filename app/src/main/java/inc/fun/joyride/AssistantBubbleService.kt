@@ -1041,7 +1041,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             .find(command)?.groupValues?.getOrNull(1)?.trim().orEmpty()
         val body = Regex("""متن\s+(.+)$""")
             .find(command)?.groupValues?.getOrNull(1)?.trim().orEmpty()
-        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${Uri.encode(address)}")).apply {
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", address, null)).apply {
             if (subject.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, subject)
             if (body.isNotBlank()) putExtra(Intent.EXTRA_TEXT, body)
         }
