@@ -35,7 +35,14 @@ object PersianCommandUnderstanding {
         CONTACTS("مخاطبین", listOf("مخاطبین", "مخاطب", "دفترچه تلفن")),
         FILES("فایل ها", listOf("فایل ها", "فایل های من", "مدیریت فایل", "فایل من")),
         TIMER("تایمر", listOf("تایمر", "زمان سنج", "شمارش معکوس")),
-        SETTINGS("تنظیمات", listOf("تنظیمات", "ستینگ", "settings"))
+        SETTINGS("تنظیمات", listOf("تنظیمات", "ستینگ", "settings")),
+        NOTIFICATIONS("اعلان‌ها", listOf("اعلان‌ها", "اعلان ها", "نوتیفیکیشن", "notification settings")),
+        DISPLAY("نمایشگر", listOf("نمایشگر", "صفحه نمایش", "تنظیمات صفحه", "display settings")),
+        SOUND("صدا", listOf("تنظیمات صدا", "صدای زنگ", "صدای اعلان", "sound settings")),
+        STORAGE("حافظه", listOf("حافظه گوشی", "فضای ذخیره سازی", "فضای ذخیره‌سازی", "استوریج", "storage settings")),
+        SECURITY("امنیت", listOf("امنیت گوشی", "امنیت دستگاه", "قفل صفحه", "تنظیمات امنیت", "security settings")),
+        ACCOUNTS("حساب‌ها", listOf("حساب‌ها", "حساب ها", "اکانت‌ها", "اکانت ها", "مدیریت حساب", "accounts settings")),
+        DATA_USAGE("مصرف اینترنت", listOf("مصرف اینترنت", "مصرف داده", "دیتای مصرفی", "data usage"))
     }
 
     data class Result(
@@ -104,7 +111,9 @@ object PersianCommandUnderstanding {
                 Operation.ENABLE, Operation.DISABLE, Operation.OPEN, Operation.UNSPECIFIED
             )
             Target.LANGUAGE, Target.DATE_TIME, Target.ACCESSIBILITY,
-            Target.APPS, Target.PRIVACY, Target.SETTINGS -> result.operation in setOf(
+            Target.APPS, Target.PRIVACY, Target.SETTINGS, Target.NOTIFICATIONS,
+            Target.DISPLAY, Target.SOUND, Target.STORAGE, Target.SECURITY,
+            Target.ACCOUNTS, Target.DATA_USAGE -> result.operation in setOf(
                 Operation.OPEN, Operation.UNSPECIFIED
             )
             else -> false
