@@ -14,7 +14,11 @@ import android.os.Looper
 class ScreenTextAccessibilityService : AccessibilityService() {
     companion object {
         private data class ToggleRequest(val aliases: List<String>, val enable: Boolean, val packageHints: List<String>)
-        private data class DtmfRequest(val digits: String, var index: Int = 0, var keypadOpenAttempted: Boolean = false)
+        private data class DtmfRequest(
+            val digits: String,
+            var index: Int = 0,
+            var keypadOpenAttempts: Int = 0
+        )
 
         @Volatile private var activeService: ScreenTextAccessibilityService? = null
         @Volatile private var pendingToggle: ToggleRequest? = null
@@ -144,16 +148,23 @@ class ScreenTextAccessibilityService : AccessibilityService() {
         val digit = request.digits[request.index].toString()
         val button = findDigitButton(root, digit)
         if (button == null) {
-            if (!request.keypadOpenAttempted) {
-                request.keypadOpenAttempted = true
+            // The in-call screen can appear before its keypad control is ready.
+            // Retry briefly instead of permanently giving up after one event.
+            if (request.keypadOpenAttempts < 8) {
+                request.keypadOpenAttempts++
                 val keypad = findKeypadButton(root)
-                if (keypad?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
-                    dtmfAdvanceScheduled = true
-                    mainHandler.postDelayed({
-                        dtmfAdvanceScheduled = false
-                        processPendingDtmf()
-                    }, 500)
+                if (keypad != null) {
+                    keypad.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 }
+                dtmfAdvanceScheduled = true
+                mainHandler.postDelayed({
+                    dtmfAdvanceScheduled = false
+                    if (pendingDtmf === request) processPendingDtmf()
+                }, 500)
+            } else {
+                dtmfResult = false
+                pendingDtmf = null
+                dtmfAdvanceScheduled = false
             }
             return
         }
