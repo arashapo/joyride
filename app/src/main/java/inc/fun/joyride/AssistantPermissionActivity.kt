@@ -40,6 +40,7 @@ class AssistantPermissionActivity : Activity() {
         root.addView(title)
         root.addView(status)
         addAction(root, "فعال‌سازی میکروفون", ::requestMicrophone)
+        addAction(root, "فعال‌سازی شنیدن پیوسته پس از اولین لمس", ::toggleContinuousListening)
         addAction(root, "اجازه دسترسی به مخاطبین برای تماس و پیام", ::requestContacts)
         addAction(root, "اجازه برقراری تماس مستقیم", ::requestCalls)
         addAction(root, "اجازه ارسال پیامک", ::requestSms)
@@ -74,6 +75,18 @@ class AssistantPermissionActivity : Activity() {
 
     private fun addAction(root: LinearLayout, label: String, action: () -> Unit) {
         root.addView(Button(this).apply { text = label; setOnClickListener { action() } })
+    }
+
+    private fun toggleContinuousListening() {
+        val preferences = getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE)
+        val enabled = !preferences.getBoolean("continuous_listening", false)
+        preferences.edit().putBoolean("continuous_listening", enabled).apply()
+        refreshStatus()
+        status.text = if (enabled) {
+            "شنیدن پیوسته فعال شد؛ گوی را یک‌بار لمس کنید. تا وقتی خاموشش نکنید، پس از هر فرمان دوباره گوش می‌دهم."
+        } else {
+            "شنیدن پیوسته خاموش شد؛ برای هر فرمان باید گوی را لمس کنید."
+        }
     }
 
     private fun requestMicrophone() {
@@ -148,6 +161,8 @@ class AssistantPermissionActivity : Activity() {
 
     private fun refreshStatus() {
         val mic = if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
+        val continuous = if (getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE)
+            .getBoolean("continuous_listening", false)) "فعال" else "خاموش"
         val contacts = if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
         val selectedMusic = getSharedPreferences("assistant_music", MODE_PRIVATE)
             .getString("selected_uri", null)?.let { "آهنگ انتخاب شده" } ?: "هنوز انتخاب نشده"
@@ -166,7 +181,7 @@ class AssistantPermissionActivity : Activity() {
         val battery = if (Build.VERSION.SDK_INT < 23 ||
             (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
         ) "بدون محدودیت باتری" else "ممکن است محدود شود"
-        status.text = "میکروفون: $mic\nمخاطبین: $contacts\nآهنگ‌های گوشی: $audioFiles ($selectedMusic)\nتماس مستقیم: $calls\nارسال پیامک: $sms\nخواندن صفحه: $screenReaderLabel\nکنترل رسانه: $mediaControlLabel\nحباب شناور: $overlay\nتغییر روشنایی: $write\nاعلان‌ها: $notifications\nباتری: $battery\n\nبرای شروع خودکار، مجوز BOOT_COMPLETED در برنامه اضافه شده است؛ در گوشی‌هایی که محدودیت سازنده دارند، شروع خودکار را از تنظیمات برنامه فعال کنید."
+        status.text = "میکروفون: $mic\nشنیدن پیوسته: $continuous\nمخاطبین: $contacts\nآهنگ‌های گوشی: $audioFiles ($selectedMusic)\nتماس مستقیم: $calls\nارسال پیامک: $sms\nخواندن صفحه: $screenReaderLabel\nکنترل رسانه: $mediaControlLabel\nحباب شناور: $overlay\nتغییر روشنایی: $write\nاعلان‌ها: $notifications\nباتری: $battery\n\nبرای شروع خودکار، مجوز BOOT_COMPLETED در برنامه اضافه شده است؛ در گوشی‌هایی که محدودیت سازنده دارند، شروع خودکار را از تنظیمات برنامه فعال کنید."
     }
 
     override fun onResume() {
