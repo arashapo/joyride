@@ -28,7 +28,5 @@ android {
 dependencies {
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
     implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v1.13.5")
-    // Coroutines Android is kept explicit for the LiteRT-LM streaming API.
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     testImplementation("junit:junit:4.13.2")
 }
