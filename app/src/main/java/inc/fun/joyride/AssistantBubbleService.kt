@@ -810,7 +810,22 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     else Uri.parse("geo:0,0?q=$query")
                 open(Intent(Intent.ACTION_VIEW, mapUri), if (destination.isBlank()) "نقشه باز شد." else "نقشه برای $destination باز شد.")
             }
-            target == PersianCommandUnderstanding.Target.SETTINGS -> openSettings(Settings.ACTION_SETTINGS, "تنظیمات باز شد.")
+            target == PersianCommandUnderstanding.Target.NOTIFICATIONS ->
+                openSettings(Settings.ACTION_NOTIFICATION_SETTINGS, "تنظیمات اعلان‌های برنامه‌ها باز شد.")
+            target == PersianCommandUnderstanding.Target.DISPLAY ->
+                openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تنظیمات نمایشگر باز شد.")
+            target == PersianCommandUnderstanding.Target.SOUND ->
+                openSettings(Settings.ACTION_SOUND_SETTINGS, "تنظیمات صدا و زنگ باز شد.")
+            target == PersianCommandUnderstanding.Target.STORAGE ->
+                openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, "تنظیمات حافظه دستگاه باز شد.")
+            target == PersianCommandUnderstanding.Target.SECURITY ->
+                openSettings(Settings.ACTION_SECURITY_SETTINGS, "تنظیمات امنیت و قفل صفحه باز شد.")
+            target == PersianCommandUnderstanding.Target.ACCOUNTS ->
+                openSettings(Settings.ACTION_SYNC_SETTINGS, "تنظیمات حساب‌ها و همگام‌سازی باز شد.")
+            target == PersianCommandUnderstanding.Target.DATA_USAGE ->
+                openSettings(Settings.ACTION_DATA_USAGE_SETTINGS, "تنظیمات مصرف اینترنت باز شد.")
+            target == PersianCommandUnderstanding.Target.SETTINGS ->
+                openSettings(Settings.ACTION_SETTINGS, "تنظیمات باز شد.")
             else -> reply("این فرمان در فهرست دستورات قابل اجرای فعلی حباب پشتیبانی نمی‌شود؛ لطفاً درخواست را دقیق‌تر بیان کنید.")
         }
     }
