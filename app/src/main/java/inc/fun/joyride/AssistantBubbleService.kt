@@ -6,6 +6,7 @@ import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.content.ContentUris
 import android.app.Notification
+import android.app.PendingIntent
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -1045,9 +1046,32 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         try {
             val manager = SmsManager.getDefault()
             val parts = manager.divideMessage(body)
-            if (parts.size <= 1) manager.sendTextMessage(destination, null, body, null, null)
-            else manager.sendMultipartTextMessage(destination, null, parts, null, null)
-            reply("درخواست ارسال پیامک ثبت شد؛ تحویل پیام به گیرنده هنوز تأیید نشده است.")
+            val requestBase = System.currentTimeMillis().toInt()
+            fun statusIntent(action: String, requestCode: Int): PendingIntent =
+                PendingIntent.getBroadcast(
+                    this,
+                    requestCode,
+                    Intent(this, SmsStatusReceiver::class.java).setAction(action),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            if (parts.size <= 1) {
+                manager.sendTextMessage(
+                    destination,
+                    null,
+                    body,
+                    statusIntent(SmsStatusReceiver.ACTION_SENT, requestBase),
+                    statusIntent(SmsStatusReceiver.ACTION_DELIVERED, requestBase + 1)
+                )
+            } else {
+                val sentIntents = ArrayList<PendingIntent>().apply {
+                    parts.indices.forEach { add(statusIntent(SmsStatusReceiver.ACTION_SENT, requestBase + it)) }
+                }
+                val deliveredIntents = ArrayList<PendingIntent>().apply {
+                    parts.indices.forEach { add(statusIntent(SmsStatusReceiver.ACTION_DELIVERED, requestBase + 100 + it)) }
+                }
+                manager.sendMultipartTextMessage(destination, null, parts, sentIntents, deliveredIntents)
+            }
+            reply("درخواست ارسال پیامک ثبت شد؛ نتیجه ارسال و در صورت پشتیبانی اپراتور، تحویل آن در اعلان‌ها مشخص می‌شود.")
         } catch (_: SecurityException) {
             pendingSmsDestination = destination
             pendingSmsBody = body
