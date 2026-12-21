@@ -353,13 +353,10 @@ class PersianAssistantActivity : Activity() {
 
     private fun say(message: String) {
         status.text = message
-        if (::conversationMemory.isInitialized) {
-            conversationMemory.add("assistant", message)
-            if (::transcript.isInitialized) {
-                transcript.text = conversationMemory.recent().takeLast(8).joinToString("\n") { (role, text) ->
-                    (if (role == "user") "شما: " else "دستیار: ") + text
-                }
-            }
+        if (::conversationMemory.isInitialized && ::transcript.isInitialized) {
+            transcript.text = conversationMemory.recent().takeLast(8).joinToString("\n") { (role, text) ->
+                (if (role == "user") "شما: " else "دستیار: ") + text
+            }.ifBlank { "فرمان‌های صوتی از طریق گوی شناور اجرا می‌شوند." }
         }
 
     }
