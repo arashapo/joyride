@@ -219,7 +219,7 @@ class LocalModelAssistant private constructor(private val context: Context) {
                                 "همیشه دستورها و تحلیل داخلی را فارسی در نظر بگیر، اما خروجی را فقط به شکل یک شیء JSON بده. " +
                                 "هیچ فرمانی را اجرا نکن و هیچ کار تازه‌ای پیشنهاد یا اختراع نکن. " +
                                 "مقادیر مجاز kind: ACTION, QUESTION, AMBIGUOUS, NEGATED, UNKNOWN. " +
-                                "مقادیر مجاز target: WIFI, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, SPEAKERPHONE, BRIGHTNESS, CAMERA, MUSIC, READ_TEXT, MAPS, ALARM, PHONE, MESSAGES, CALENDAR, CONTACTS, FILES, TIMER, SETTINGS, NOTIFICATIONS, DISPLAY, SOUND, STORAGE, SECURITY, ACCOUNTS, DATA_USAGE. " +
+                                "مقادیر مجاز target: WIFI, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, SPEAKERPHONE, BRIGHTNESS, CAMERA, MUSIC, READ_TEXT, MAPS, ALARM, PHONE, MESSAGES, CALENDAR, REMINDER, CONTACTS, FILES, TIMER, SETTINGS, NOTIFICATIONS, DISPLAY, SOUND, STORAGE, SECURITY, ACCOUNTS, DATA_USAGE. " +
                                 "مقادیر مجاز operation: ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, PLAY, PAUSE, NEXT, PREVIOUS, ASK, UNSPECIFIED. " +
                                 "برای ACTION فقط یک هدف و یک عملیات مجاز انتخاب کن؛ اگر چند هدف وجود دارد AMBIGUOUS بده. " +
                                 "APPS فقط به معنی بازکردن مدیریت برنامه‌های نصب‌شده است؛ برای اجرای برنامه‌ای با نام مشخص از APPS استفاده نکن. " +
@@ -252,7 +252,7 @@ class LocalModelAssistant private constructor(private val context: Context) {
                         «چطوری صدای گوشی رو بیشتر کنم؟» => {"kind":"QUESTION","target":"VOLUME","operation":"INCREASE","confidence":0.94}
                         «صدای گوشی خیلی کمه، بیشترش کن» => {"kind":"ACTION","target":"VOLUME","operation":"INCREASE","confidence":0.94}
                         «صدای گوشی رو نمی‌شنوم» => {"kind":"UNKNOWN","target":"","operation":"UNSPECIFIED","confidence":0.90}
-                        «آهنگ پخش کن» => {"kind":"ACTION","target":"MUSIC","operation":"PLAY","confidence":0.94}
+                        «آهنگ پخش کن» => {"kind":"ACTION","target":"MUSIC","operation":"PLAY","confidence":0.94}; «فردا ساعت ۹ صبح یادم بنداز با علی تماس بگیر» => {"kind":"ACTION","target":"REMINDER","operation":"SET","confidence":0.94}
                         «این صفحه رو برام بخون» => {"kind":"ACTION","target":"READ_TEXT","operation":"OPEN","confidence":0.94}
                         «به مادرم زنگ بزن» => {"kind":"ACTION","target":"PHONE","operation":"UNSPECIFIED","confidence":0.96}
                         «یه پیام به علی بده» => {"kind":"ACTION","target":"MESSAGES","operation":"UNSPECIFIED","confidence":0.94}
