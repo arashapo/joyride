@@ -134,7 +134,7 @@ class AssistantPermissionActivity : Activity() {
         val battery = if (Build.VERSION.SDK_INT < 23 ||
             (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
         ) "بدون محدودیت باتری" else "ممکن است محدود شود"
-        status.text = "میکروفون: $mic\\nمخاطبین: $contacts\\nآهنگ‌های گوشی: $audioFiles\\nتماس مستقیم: $calls\\nارسال پیامک: $sms\\nخواندن صفحه: $screenReaderLabel\\nکنترل رسانه: $mediaControlLabel\\nحباب شناور: $overlay\\nتغییر روشنایی: $write\\nاعلان‌ها: $notifications\\nباتری: $battery\\n\\nبرای شروع خودکار، مجوز BOOT_COMPLETED در برنامه اضافه شده است؛ در گوشی‌هایی که محدودیت سازنده دارند، شروع خودکار را از تنظیمات برنامه فعال کنید."
+        status.text = "میکروفون: $mic\nمخاطبین: $contacts\nآهنگ‌های گوشی: $audioFiles\nتماس مستقیم: $calls\nارسال پیامک: $sms\nخواندن صفحه: $screenReaderLabel\nکنترل رسانه: $mediaControlLabel\nحباب شناور: $overlay\nتغییر روشنایی: $write\nاعلان‌ها: $notifications\nباتری: $battery\n\nبرای شروع خودکار، مجوز BOOT_COMPLETED در برنامه اضافه شده است؛ در گوشی‌هایی که محدودیت سازنده دارند، شروع خودکار را از تنظیمات برنامه فعال کنید."
     }
 
     override fun onResume() {
