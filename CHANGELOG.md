@@ -1,5 +1,12 @@
 # Changelog
 
+## Audited assistant build — 2026-12-21
+
+- Distinguish a requested OFF state (for example, «بلوتوث روشن نباشه») from an instruction that forbids an action (for example, «بلوتوث رو روشن نکن»).
+- Keep one-shot sessions alive while a call, SMS, external-share confirmation or multi-step plan is pending, even when the floating bubble is disabled.
+- Filter and purge legacy sensitive conversation turns and saved preferences before they can enter local model context.
+- Remove a redundant no-op service lifecycle override; retain public helper methods covered by the test suite.
+
 ## 0.1.25
 
 - Switch ChatGPT accounts or workspaces from the **•••** menu. Joyride now sends
