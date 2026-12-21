@@ -312,6 +312,10 @@ class PersianAssistantCoreTest {
         val sms = PersianCommandUnderstanding.understand("به علی پیام بده: سلام حالت چطوره؟")
         assertEquals(PersianCommandUnderstanding.Target.MESSAGES, sms.target)
         assertEquals(PersianCommandUnderstanding.Kind.ACTION, sms.kind)
+        assertEquals(
+            PersianCommandUnderstanding.Kind.QUESTION,
+            PersianCommandUnderstanding.understand("چطور به علی پیام بده؟").kind
+        )
 
         val read = PersianCommandUnderstanding.understand("متن رو بخون")
         assertEquals(PersianCommandUnderstanding.Target.READ_TEXT, read.target)
