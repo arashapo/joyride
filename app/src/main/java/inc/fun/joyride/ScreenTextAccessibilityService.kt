@@ -161,11 +161,11 @@ class ScreenTextAccessibilityService : AccessibilityService() {
 
     private fun findDigitButton(node: AccessibilityNodeInfo, digit: String): AccessibilityNodeInfo? {
         if (!node.isVisibleToUser || node.isPassword) return null
-        val text = node.text?.toString()?.trim()
-        val description = node.contentDescription?.toString()?.trim()
+        val text = node.text?.toString()?.let(PersianTextNormalizer::normalize)
+        val description = node.contentDescription?.toString()?.let(PersianTextNormalizer::normalize)
         val matches = text == digit || description == digit ||
-            (digit == "*" && description?.contains("star", true) == true) ||
-            (digit == "#" && description?.contains("pound", true) == true)
+            (digit == "*" && description?.let { it.contains("star") || it.contains("ستاره") } == true) ||
+            (digit == "#" && description?.let { it.contains("pound") || it.contains("hash") || it.contains("مربع") } == true)
         if (matches && node.isEnabled) {
             if (node.isClickable) return node
             node.parent?.takeIf { it.isClickable && it.isEnabled }?.let { return it }
