@@ -40,12 +40,10 @@ object AssistantCommandPlanner {
             )
         ) return false
         val isExplicitAction = PersianIntentEngine.isAppLaunchRequest(q) ||
-            (PersianCommandUnderstanding.understand(raw).let { result ->
-                result.kind == PersianCommandUnderstanding.Kind.SEARCH ||
-                    (result.kind == PersianCommandUnderstanding.Kind.ACTION &&
-                        result.operation != PersianCommandUnderstanding.Operation.UNSPECIFIED &&
-                        PersianCommandUnderstanding.isCompatibleAction(result))
-            }) ||
+            (understood.kind == PersianCommandUnderstanding.Kind.SEARCH ||
+                (understood.kind == PersianCommandUnderstanding.Kind.ACTION &&
+                    understood.operation != PersianCommandUnderstanding.Operation.UNSPECIFIED &&
+                    PersianCommandUnderstanding.isCompatibleAction(understood))) ||
             listOf("عکس بگیر", "پخش کن", "تماس بگیر", "زنگ بزن", "پیام بده", "پیامک بده")
                 .any { PersianIntentEngine.containsPhrase(q, it) }
         if (!isExplicitAction) return false
@@ -61,7 +59,7 @@ object AssistantCommandPlanner {
                 "صدا رو کم", "روشنایی", "نور صفحه", "تلفن", "تماس", "شماره گیر",
                 "پیامک", "اس ام اس", "تقویم", "مخاطبین", "دفترچه تلفن",
                 "مدیریت فایل", "فایل های من", "تایمر", "زمان سنج",
-                "تقویم", "رویداد", "جلسه", "یادآوری", "یادم بنداز", "یادآوری کن"
+                "رویداد", "جلسه", "یادآوری", "یادم بنداز", "یادآوری کن"
             ).any { PersianIntentEngine.matchesAny(q, it) }
     }
 }
