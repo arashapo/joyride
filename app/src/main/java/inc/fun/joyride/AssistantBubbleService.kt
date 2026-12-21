@@ -476,12 +476,15 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         raw: String,
         interpreted: PersianCommandUnderstanding.Result? = null
     ) {
-        if (PersianCommandLibrary.isHelpRequest(raw)) {
+        val explicitDirectCommand =
+            PersianCommandUnderstanding.isExplicitMessageCommand(raw) ||
+                PersianCommandUnderstanding.isExplicitPhoneCommand(raw)
+        if (!explicitDirectCommand && PersianCommandLibrary.isHelpRequest(raw)) {
             reply(PersianCommandLibrary.helpText())
             return
         }
         val rememberPrefixes = listOf("یادت باشه", "یادت بمونه", "این رو به خاطر بسپار", "این را به خاطر بسپار", "به خاطر بسپار که", "یادداشت کن که")
-        val rememberPrefix = rememberPrefixes.firstOrNull { PersianIntentEngine.containsPhrase(raw, it) }
+        val rememberPrefix = if (explicitDirectCommand) null else rememberPrefixes.firstOrNull { PersianIntentEngine.containsPhrase(raw, it) }
         if (rememberPrefix != null) {
             val preference = PersianIntentEngine.canonicalize(raw).replaceFirst(rememberPrefix, "").trim().removePrefix("که ")
             if (!memory.isPreferenceMemoryEnabled()) reply("برای ذخیره ترجیحات، ابتدا حافظه ترجیحات را از صفحه اصلی برنامه فعال کنید.")
@@ -492,8 +495,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             return
         }
-        if (answerDateTimeIfRequested(raw)) return
-        val plan = AssistantCommandPlanner.createPlan(raw)
+        if (!explicitDirectCommand && answerDateTimeIfRequested(raw)) return
+        val plan = if (explicitDirectCommand) null else AssistantCommandPlanner.createPlan(raw)
         if (plan != null) {
             pendingPlan = plan
             pendingPlanIndex = 0
