@@ -123,7 +123,13 @@ class ScreenTextAccessibilityService : AccessibilityService() {
         val request = pendingDtmf ?: return
         val root = windows.asSequence().mapNotNull { it.root }.firstOrNull { window ->
             val pkg = window.packageName?.toString().orEmpty().lowercase()
-            listOf("incallui", "dialer", "com.android.phone", "phone").any(pkg::contains)
+            val recognizedPhoneUi = listOf("incallui", "dialer", "com.android.phone", "phone").any(pkg::contains)
+            if (!recognizedPhoneUi) return@firstOrNull false
+            val visible = linkedSetOf<String>()
+            collectText(window, visible)
+            val labels = visible.joinToString(" ").lowercase()
+            listOf("end call", "hang up", "پایان تماس", "قطع تماس", "پایان دادن به تماس", "در حال مکالمه", "تماس برقرار شد")
+                .any(labels::contains)
         } ?: return
         if (request.index >= request.digits.length) {
             dtmfResult = true
