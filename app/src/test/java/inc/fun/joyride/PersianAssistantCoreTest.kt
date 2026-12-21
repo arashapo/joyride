@@ -1338,6 +1338,16 @@ class PersianAssistantCoreTest {
             assertEquals(phrase, PersianCommandUnderstanding.Kind.ACTION, result.kind)
             assertEquals(phrase, PersianCommandUnderstanding.Operation.DISABLE, result.operation)
         }
+        val batteryOff = PersianCommandUnderstanding.understand("نمیخوام ذخیره انرژی روشن باشه")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, batteryOff.kind)
+        assertEquals(PersianCommandUnderstanding.Target.BATTERY, batteryOff.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, batteryOff.operation)
+
+        val speakerOff = PersianCommandUnderstanding.understand("بلندگو روشن نباشه")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, speakerOff.kind)
+        assertEquals(PersianCommandUnderstanding.Target.SPEAKERPHONE, speakerOff.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, speakerOff.operation)
+
         listOf(
             "بلوتوث رو روشن نکن",
             "وای فای رو فعال نکن",
