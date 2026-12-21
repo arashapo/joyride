@@ -84,6 +84,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             pendingSmsDestination != null || pendingPlan.isNotEmpty()
         pendingConfirmation = null
         pendingConfirmationText = ""
+        pendingCallConfirmation = false
+        pendingDtmfDigits = null
         pendingSmsDestination = null
         pendingSmsBody = ""
         pendingPlan = emptyList()
@@ -96,6 +98,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
     private var pendingConfirmation: PersianCommandUnderstanding.Result? = null
     private var pendingConfirmationText: String = ""
+    private var pendingCallConfirmation = false
     private var pendingSmsDestination: String? = null
     private var pendingSmsBody: String = ""
     private var pendingDtmfDigits: String? = null
@@ -444,9 +447,11 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             continuousListenHandler.removeCallbacks(pendingConfirmationTimeout)
             pendingConfirmation = null
             val original = pendingConfirmationText
+            val callConfirmed = pendingCallConfirmation
             pendingConfirmationText = ""
+            pendingCallConfirmation = false
             if (PersianIntentEngine.matchesAny(answer, "بله", "آره", "درسته", "تأیید", "تایید", "انجام بده")) {
-                executeCommand(original, pending)
+                executeCommand(original, pending, confirmedDirectCall = callConfirmed)
             } else if (PersianIntentEngine.matchesAny(answer, "نه", "خیر", "لغو", "انصراف")) {
                 reply("عملیات لغو شد و هیچ تغییری اعمال نکردم.")
             } else {
@@ -566,7 +571,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
 
     private fun executeCommand(
         raw: String,
-        interpreted: PersianCommandUnderstanding.Result? = null
+        interpreted: PersianCommandUnderstanding.Result? = null,
+        confirmedDirectCall: Boolean = false
     ) {
         val commandGenerationForInterpretation = commandGeneration
         val explicitMessageCommand = PersianCommandUnderstanding.isExplicitMessageCommand(raw)
@@ -764,12 +770,20 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 val contact = PersianIntentEngine.extractContactName(raw)
                 pendingDtmfDigits = PersianIntentEngine.extractPostCallDtmf(raw)
                 when {
-                    !number.isNullOrBlank() -> placeCall(number)
-                    !contact.isNullOrBlank() -> placeCallToContact(contact)
-                    else -> {
+                    number.isNullOrBlank() && contact.isNullOrBlank() -> {
                         pendingDtmfDigits = null
                         reply("نام مخاطب یا شماره تلفن را بگویید تا تماس برقرار کنم.")
                     }
+                    !confirmedDirectCall -> {
+                        pendingConfirmation = understood
+                        pendingConfirmationText = raw
+                        pendingCallConfirmation = true
+                        refreshPendingInteractionTimeout()
+                        val destination = number ?: contact.orEmpty()
+                        reply("درخواست تماس با «$destination» ثبت شد. آیا تماس برقرار کنم؟ برای تأیید بگویید بله؛ برای لغو بگویید نه.")
+                    }
+                    !number.isNullOrBlank() -> placeCall(number)
+                    else -> placeCallToContact(contact.orEmpty())
                 }
             }
             target == PersianCommandUnderstanding.Target.MESSAGES -> {
