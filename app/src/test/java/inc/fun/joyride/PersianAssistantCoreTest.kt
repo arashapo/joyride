@@ -1051,4 +1051,20 @@ class PersianAssistantCoreTest {
             )
         }
     }
+
+    @Test fun parsesExplicitPersianVolumePercentagesSafely() {
+        assertEquals(50, PersianCommandParameters.parsePercentage("صدا را روی ۵۰ درصد بگذار"))
+        assertEquals(0, PersianCommandParameters.parsePercentage("صدا را روی ۰ درصد بگذار"))
+        assertEquals(100, PersianCommandParameters.parsePercentage("صدا را روی 100% بگذار"))
+        assertEquals(null, PersianCommandParameters.parsePercentage("صدا را روی ۱۵۰ درصد بگذار"))
+        assertEquals(null, PersianCommandParameters.parsePercentage("صدا را بیشتر کن"))
+    }
+
+    @Test fun recognizesExplicitVolumeLevelAsASupportedAction() {
+        val result = PersianCommandUnderstanding.understand("صدا رو روی ۵۰ درصد بذار")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
+        assertEquals(PersianCommandUnderstanding.Target.VOLUME, result.target)
+        assertEquals(PersianCommandUnderstanding.Operation.SET, result.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(result))
+    }
 }
