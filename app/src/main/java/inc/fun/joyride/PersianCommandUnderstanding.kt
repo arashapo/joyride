@@ -7,7 +7,7 @@ package inc.`fun`.joyride
  */
 object PersianCommandUnderstanding {
     enum class Kind { ACTION, QUESTION, SEARCH, APP_LAUNCH, NEGATED, AMBIGUOUS, UNKNOWN }
-    enum class Operation { ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, PLAY, PAUSE, NEXT, PREVIOUS, READ, ASK, UNSPECIFIED }
+    enum class Operation { ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, PLAY, PAUSE, NEXT, PREVIOUS, READ, LIST, CANCEL, ASK, UNSPECIFIED }
 
     enum class Target(val canonical: String, val phrases: List<String>) {
         WIFI("وای فای", listOf("وای فای", "وایفای", "wifi", "wi fi", "وایرلس", "اینترنت بی سیم", "شبکه بی سیم", "شبکه اینترنت بی سیم", "دیتای وای فای")),
@@ -33,7 +33,7 @@ object PersianCommandUnderstanding {
         MESSAGES("پیامک", listOf("پیامک", "اس ام اس", "sms", "پیام ها", "پیام بده", "پیام بدهم", "پیام بدهید", "پیامک بده", "پیامک بدهم", "پیام بفرست", "پیام بفرستم", "پیام بفرستید", "پیامک بفرست", "پیامک بفرستم", "اس ام اس بده", "اس ام اس بفرست", "متن پیام")),
         EMAIL("ایمیل", listOf("ایمیل", "ایمیل بزن", "ایمیل بفرست", "نامه الکترونیکی", "ایمیل جدید")),
         CALENDAR("تقویم", listOf("تقویم", "رویداد", "قرار ملاقات", "جلسه")),
-        REMINDER("یادآوری", listOf("یادم بنداز", "یادآوری کن", "یادم باشه", "یادت باشه", "یادآورم کن", "یادآور شو")),
+        REMINDER("یادآوری", listOf("یادآوری", "یادم بنداز", "یادآوری کن", "یادم باشه", "یادت باشه", "یادآورم کن", "یادآور شو")),
         CONTACTS("مخاطبین", listOf("مخاطبین", "مخاطب", "دفترچه تلفن", "شماره تلفن", "شماره تماس", "اطلاعات مخاطب", "اطلاعات تماس")),
         FILES("فایل ها", listOf("فایل ها", "فایل های من", "مدیریت فایل", "فایل من")),
         TIMER("تایمر", listOf("تایمر", "زمان سنج", "شمارش معکوس")),
@@ -113,7 +113,10 @@ object PersianCommandUnderstanding {
             Target.CONTACTS -> result.operation in setOf(
                 Operation.OPEN, Operation.READ, Operation.UNSPECIFIED
             )
-            Target.CALENDAR, Target.REMINDER -> result.operation in setOf(Operation.OPEN, Operation.SET, Operation.UNSPECIFIED)
+            Target.CALENDAR -> result.operation in setOf(Operation.OPEN, Operation.SET, Operation.UNSPECIFIED)
+            Target.REMINDER -> result.operation in setOf(
+                Operation.OPEN, Operation.SET, Operation.LIST, Operation.CANCEL, Operation.UNSPECIFIED
+            )
             Target.MUSIC -> result.operation in setOf(Operation.OPEN, Operation.PLAY, Operation.PAUSE, Operation.NEXT, Operation.PREVIOUS, Operation.UNSPECIFIED)
             Target.TIMER -> result.operation in setOf(
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
@@ -380,6 +383,12 @@ object PersianCommandUnderstanding {
             target == Target.EMAIL && listOf("ایمیل بزن", "ایمیل بفرست", "نامه الکترونیکی بفرست", "ایمیل جدید").any {
                 PersianIntentEngine.containsPhrase(commandText, it)
             } -> Operation.OPEN
+            target == Target.REMINDER && ReminderCommandParser.parse(commandText).action == ReminderCommandParser.Action.LIST -> Operation.LIST
+            target == Target.REMINDER && ReminderCommandParser.parse(commandText).action in setOf(
+                ReminderCommandParser.Action.CANCEL_ALL,
+                ReminderCommandParser.Action.CANCEL_MATCHING,
+                ReminderCommandParser.Action.CANCEL_NEEDS_TITLE
+            ) -> Operation.CANCEL
             target == Target.REMINDER && listOf("یادم بنداز", "یادآوری کن", "یادم باشه", "یادت باشه", "یادآورم کن", "یادآور شو").any {
                 PersianIntentEngine.containsPhrase(commandText, it)
             } -> Operation.SET
