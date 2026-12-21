@@ -93,6 +93,10 @@
             android:exported="false"
             android:label="دسترسی‌های دستیار" />
         <receiver
+            android:name=".SmsStatusReceiver"
+            android:enabled="true"
+            android:exported="false" />
+        <receiver
             android:name=".AssistantBootReceiver"
             android:enabled="true"
             android:exported="true">
