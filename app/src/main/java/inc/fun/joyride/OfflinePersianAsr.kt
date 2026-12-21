@@ -37,6 +37,7 @@ class OfflinePersianAsr(context: Context) {
     @Volatile private var cancelled = false
     @Volatile private var sessionToken = 0
     @Volatile private var audioRecord: AudioRecord? = null
+    @Volatile private var activeConnection: HttpURLConnection? = null
     @Volatile private var closed = false
     private var recognizer: OfflineRecognizer? = null
 
@@ -90,6 +91,7 @@ class OfflinePersianAsr(context: Context) {
         sessionToken++
         // Stop the blocking read; the worker owns final release in its finally block.
         runCatching { audioRecord?.stop() }
+        runCatching { activeConnection?.disconnect() }
     }
 
     fun close() {
@@ -100,6 +102,7 @@ class OfflinePersianAsr(context: Context) {
         // Interrupt a blocking AudioRecord.read(); the worker releases the
         // recorder in its finally block and owns the native recognizer handle.
         runCatching { audioRecord?.stop() }
+        runCatching { activeConnection?.disconnect() }
         // Queue native cleanup behind the active recognition task. Releasing
         // Sherpa while decode() is running can race JNI and crash the process.
         runCatching {
@@ -136,6 +139,7 @@ class OfflinePersianAsr(context: Context) {
     }
 
     private fun download(address: String, target: File, token: Int) {
+        if (isCancelled(token)) throw InterruptedException("دانلود لغو شد")
         val temporary = File(target.parentFile, target.name + ".part")
         temporary.delete()
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
@@ -144,7 +148,9 @@ class OfflinePersianAsr(context: Context) {
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", "Joyride-PersianAssistant/1.0")
         }
+        activeConnection = connection
         try {
+            if (isCancelled(token)) throw InterruptedException("دانلود لغو شد")
             connection.connect()
             check(connection.responseCode in 200..299) {
                 "دریافت مدل ناموفق بود (HTTP ${connection.responseCode})"
@@ -164,6 +170,7 @@ class OfflinePersianAsr(context: Context) {
             if (target.exists()) target.delete()
             check(temporary.renameTo(target)) { "ذخیرهٔ فایل مدل ممکن نشد" }
         } finally {
+            if (activeConnection === connection) activeConnection = null
             connection.disconnect()
             temporary.delete()
         }
