@@ -698,7 +698,13 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             target == PersianCommandUnderstanding.Target.CAMERA -> open(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد.")
             target == PersianCommandUnderstanding.Target.MUSIC -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), "برنامه موسیقی باز شد.")
-            target == PersianCommandUnderstanding.Target.MAPS -> open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=")), "نقشه باز شد.")
+            target == PersianCommandUnderstanding.Target.MAPS -> {
+                val destination = PersianIntentEngine.extractMapDestination(raw)
+                val query = URLEncoder.encode(destination, "UTF-8")
+                val mapUri = if (destination.isBlank()) Uri.parse("geo:0,0?q=")
+                    else Uri.parse("geo:0,0?q=$query")
+                open(Intent(Intent.ACTION_VIEW, mapUri), if (destination.isBlank()) "نقشه باز شد." else "نقشه برای $destination باز شد.")
+            }
             target == PersianCommandUnderstanding.Target.SETTINGS -> openSettings(Settings.ACTION_SETTINGS, "تنظیمات باز شد.")
             else -> reply("این فرمان در فهرست دستورات قابل اجرای فعلی حباب پشتیبانی نمی‌شود؛ لطفاً درخواست را دقیق‌تر بیان کنید.")
         }
