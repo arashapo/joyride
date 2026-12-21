@@ -324,10 +324,15 @@ object PersianCommandUnderstanding {
                 Target.ACCOUNTS, Target.DATA_USAGE
             )
         }
+        val isBrightnessAdjustment =
+            increasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } ||
+                decreasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) }
         val refinedMatches = relevantMatches.filterNot { (target, phrase) ->
             (target == Target.SETTINGS && hasSpecificSettingsTarget) ||
                 (target == Target.VOLUME && phrase == "صدا" &&
-                    relevantMatches.any { it.first == Target.SOUND })
+                    relevantMatches.any { it.first == Target.SOUND }) ||
+                (target == Target.DISPLAY && isBrightnessAdjustment &&
+                    relevantMatches.any { it.first == Target.BRIGHTNESS })
         }
         val matchedTargets = refinedMatches.map { it.first }.distinct()
         if (matchedTargets.size > 1) {
