@@ -304,6 +304,12 @@ class PersianAssistantCoreTest {
         assertEquals("", PersianIntentEngine.extractExplicitMessageBody("به علی پیام بده"))
     }
 
+    @Test fun protectsExplicitCallAndSmsCommandsFromSubordinateText() {
+        assertTrue(PersianCommandUnderstanding.isExplicitMessageCommand("به علی پیام بده: کمکم کن"))
+        assertTrue(PersianCommandUnderstanding.isExplicitPhoneCommand("به علی زنگ بزن ساعت ۷"))
+        assertFalse(PersianCommandUnderstanding.isExplicitPhoneCommand("چطور به علی زنگ بزنم؟"))
+    }
+
     @Test fun recognizesTheCoreHandsFreePhoneCommands() {
         val call = PersianCommandUnderstanding.understand("به علی زنگ بزن")
         assertEquals(PersianCommandUnderstanding.Target.PHONE, call.target)
