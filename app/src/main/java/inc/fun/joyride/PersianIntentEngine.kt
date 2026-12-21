@@ -259,11 +259,16 @@ object PersianIntentEngine {
         val explicitMatch = explicitMarkers.mapNotNull { candidate ->
             raw.indexOf(candidate).takeIf { it >= 0 }?.let { it to candidate }
         }.minByOrNull { it.first }
+        val actionEnd = actionMatch?.let { it.first + it.second.length } ?: -1
         val standaloneText = raw.indexOf("متن").takeIf {
-            it >= 0 && (actionMatch == null || it < actionMatch.first)
+            it >= 0 && (
+                actionMatch == null || it < actionMatch.first ||
+                    (it > actionEnd && raw.substring(actionEnd, it).isBlank())
+                )
         }?.let { it to "متن" }
         val marker = when {
             explicitMatch != null && (actionMatch == null || explicitMatch.first > actionMatch.first) -> explicitMatch.second
+            standaloneText != null && actionMatch != null && standaloneText.first > actionEnd -> standaloneText.second
             actionMatch != null -> actionMatch.second
             explicitMatch != null -> explicitMatch.second
             standaloneText != null -> standaloneText.second
