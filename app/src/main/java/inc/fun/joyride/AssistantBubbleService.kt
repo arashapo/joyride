@@ -2,6 +2,7 @@ package inc.`fun`.joyride
 
 import android.Manifest
 import android.provider.AlarmClock
+import android.provider.ContactsContract
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -595,15 +596,30 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             target == PersianCommandUnderstanding.Target.VOLUME -> openSettings(Settings.Panel.ACTION_VOLUME, "تنظیمات صدا باز شد.")
             target == PersianCommandUnderstanding.Target.PHONE -> {
                 val number = PersianIntentEngine.extractPhoneNumber(command)
-                if (number.isNullOrBlank()) open(Intent(Intent.ACTION_DIAL), "شماره‌گیر باز شد؛ شماره یا مخاطب را انتخاب کنید.")
-                else open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")), "شماره‌گیر باز شد؛ تماس را خودتان تأیید کنید.")
+                val contact = PersianIntentEngine.extractContactName(raw)
+                when {
+                    !number.isNullOrBlank() -> open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")), "شماره‌گیر باز شد؛ تماس را خودتان تأیید کنید.")
+                    !contact.isNullOrBlank() -> openContactAction(contact, isMessage = false)
+                    else -> open(Intent(Intent.ACTION_DIAL), "شماره‌گیر باز شد؛ شماره یا مخاطب را انتخاب کنید.")
+                }
             }
             target == PersianCommandUnderstanding.Target.MESSAGES -> {
                 val number = PersianIntentEngine.extractPhoneNumber(command)
+                val contact = PersianIntentEngine.extractContactName(raw)
                 val body = PersianIntentEngine.extractExplicitMessageBody(raw)
-                val sms = Intent(Intent.ACTION_SENDTO, Uri.parse(if (number.isNullOrBlank()) "smsto:" else "smsto:$number"))
-                if (body.isNotBlank()) sms.putExtra("sms_body", body)
-                open(sms, "صفحه پیامک باز شد؛ پیام را بررسی و خودتان ارسال کنید.")
+                when {
+                    !number.isNullOrBlank() -> {
+                        val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number"))
+                        if (body.isNotBlank()) sms.putExtra("sms_body", body)
+                        open(sms, "صفحه پیامک باز شد؛ متن را بررسی و خودتان ارسال کنید.")
+                    }
+                    !contact.isNullOrBlank() -> openContactAction(contact, isMessage = true, body = body)
+                    else -> {
+                        val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))
+                        if (body.isNotBlank()) sms.putExtra("sms_body", body)
+                        open(sms, "صفحه پیامک باز شد؛ مخاطب و متن را بررسی و خودتان ارسال کنید.")
+                    }
+                }
             }
             target == PersianCommandUnderstanding.Target.CALENDAR -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "تقویم باز شد.")
             target == PersianCommandUnderstanding.Target.CONTACTS -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS), "مخاطبین باز شد.")
@@ -648,6 +664,54 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    /**
+     * Looks up a contact only after the user has granted READ_CONTACTS.
+     * Calls always open the dialer; messages always open the SMS composer.
+     */
+    private fun openContactAction(name: String, isMessage: Boolean, body: String = "") {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            open(
+                Intent(this, AssistantPermissionActivity::class.java),
+                "برای پیدا کردن شماره مخاطب، اجازه مخاطبین لازم است؛ پس از فعال‌سازی دوباره فرمان را بگویید."
+            )
+            return
+        }
+        val numbers = runCatching {
+            val filterUri = Uri.withAppendedPath(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI,
+                Uri.encode(name)
+            )
+            contentResolver.query(
+                filterUri,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                null, null, null
+            )?.use { cursor ->
+                val nameIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                val numberIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                val requested = PersianIntentEngine.canonicalize(name)
+                buildList {
+                    while (cursor.moveToNext()) {
+                        val displayName = PersianIntentEngine.canonicalize(cursor.getString(nameIndex).orEmpty())
+                        val number = PersianIntentEngine.normalizePhoneNumber(cursor.getString(numberIndex).orEmpty())
+                        if (number.isNotBlank() && (displayName == requested || displayName.contains(requested) || requested.contains(displayName))) add(number)
+                    }
+                }.distinct()
+            }.orEmpty()
+        }.getOrElse {
+            reply("خواندن مخاطبین ممکن نشد؛ مجوز مخاطبین را بررسی کنید.")
+            return
+        }
+        when (numbers.size) {
+            0 -> reply("مخاطبی با نام «$name» پیدا نشد؛ نام را بررسی کنید یا مخاطبین را باز کنید.")
+            1 -> {
+                val uri = if (isMessage) Uri.parse("smsto:${numbers.single()}") else Uri.parse("tel:${numbers.single()}")
+                val intent = Intent(if (isMessage) Intent.ACTION_SENDTO else Intent.ACTION_DIAL, uri)
+                if (isMessage && body.isNotBlank()) intent.putExtra("sms_body", body)
+                open(intent, if (isMessage) "پیام برای $name آماده شد؛ متن را بررسی و خودتان ارسال کنید." else "شماره $name در شماره‌گیر آماده شد؛ تماس را خودتان تأیید کنید.")
+            }
+            else -> reply("برای «$name» چند شماره پیدا شد؛ لطفاً از برنامه مخاطبین شماره درست را انتخاب کنید.")
+        }
+    }
     private fun answerDateTimeIfRequested(raw: String): Boolean {
         val text = PersianIntentEngine.canonicalize(raw)
         val asksDate = listOf(
