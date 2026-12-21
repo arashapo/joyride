@@ -1301,7 +1301,10 @@ class PersianAssistantCoreTest {
                 "user" to "سلام",
                 "user" to "به علی زنگ بزن",
                 "user" to "رمز عبور من 123456 است",
-                "assistant" to "شماره ثبت شده برای علی 09123456789 است"
+                "assistant" to "شماره ثبت شده برای علی 09123456789 است",
+                "assistant" to "مخاطبی با نام علی پیدا نشد",
+                "assistant" to "برای علی چند شماره پیدا شد",
+                "assistant" to "این پیامک ارسال شود؟ متن: سلام علی"
             )
         )
         assertEquals(listOf("user" to "سلام"), safe)
