@@ -304,6 +304,13 @@ class PersianAssistantCoreTest {
         assertEquals("", PersianIntentEngine.extractExplicitMessageBody("به علی پیام بده"))
     }
 
+    @Test fun recognizesReadCurrentScreenTextCommand() {
+        val result = PersianCommandUnderstanding.understand("متن رو بخون")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
+        assertEquals(PersianCommandUnderstanding.Target.READ_TEXT, result.target)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(result))
+    }
+
     @Test fun recognizesAppLaunchRequests() {
         assertTrue(PersianIntentEngine.isAppLaunchRequest("باز کن دوربین"))
         assertTrue(PersianIntentEngine.isAppLaunchRequest("دوربین را اجرا کن"))
