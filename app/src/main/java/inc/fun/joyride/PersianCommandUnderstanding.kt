@@ -127,6 +127,18 @@ object PersianCommandUnderstanding {
         return "$page باز شد."
     }
 
+    private fun explicitMessageCommandHead(text: String): String? {
+        val markers = listOf(
+            "پیام بده", "پیامک بده", "پیام بفرست", "پیامک بفرست",
+            "اس ام اس بده", "اس ام اس بفرست"
+        )
+        val match = markers.mapNotNull { marker ->
+            val index = text.indexOf(marker)
+            if (index >= 0) index to (index + marker.length) else null
+        }.minByOrNull { it.first } ?: return null
+        return text.substring(0, match.second)
+    }
+
     private fun actionCore(text: String): String {
         val actionMarkers = enablePhrases + disablePhrases + increasePhrases +
             decreasePhrases + setPhrases + openPhrases
@@ -184,6 +196,20 @@ object PersianCommandUnderstanding {
     fun understand(raw: String): Result {
         val text = PersianIntentEngine.canonicalize(raw)
         if (text.isBlank()) return Result(Kind.UNKNOWN)
+
+        val messageHead = explicitMessageCommandHead(text)
+        if (messageHead != null &&
+            !PersianIntentEngine.isInformationRequest(messageHead) &&
+            !PersianIntentEngine.isExplicitlyNegated(messageHead)
+        ) {
+            return Result(
+                Kind.ACTION,
+                Target.MESSAGES,
+                Operation.UNSPECIFIED,
+                normalizedCommand = text,
+                confidence = 0.96f
+            )
+        }
 
         if (PersianIntentEngine.isInformationRequest(text)) {
             return Result(Kind.QUESTION, normalizedCommand = text, confidence = 0.96f)
