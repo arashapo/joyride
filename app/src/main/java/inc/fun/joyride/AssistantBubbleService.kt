@@ -830,12 +830,16 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             return
         }
 
+        val selectedUri = getSharedPreferences("assistant_music", MODE_PRIVATE)
+            .getString("selected_uri", null)?.let(Uri::parse)
+        if (selectedUri != null && playMusicUri(selectedUri, "آهنگ انتخاب‌شده")) return
+
         if (checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             if (playNewestLocalTrack()) return
         } else {
             open(
                 Intent(this, AssistantPermissionActivity::class.java),
-                "برای پخش خودکار آهنگ‌های ذخیره‌شده، یک‌بار اجازه دسترسی به فایل‌های صوتی را فعال کنید."
+                "برای پخش بدون لمس گوشی، یک‌بار از بخش دسترسی‌ها یک آهنگ انتخاب کنید؛ بعداً با گفتن «آهنگ بزار» پخش می‌شود."
             )
             return
         }
@@ -865,7 +869,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 }
             }
         }.getOrNull() ?: return false
+        return playMusicUri(track.first, track.second)
+    }
 
+    private fun playMusicUri(uri: Uri, title: String): Boolean {
         return runCatching {
             runCatching { localMusicPlayer?.release() }
             val player = MediaPlayer()
@@ -876,14 +883,14 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
             )
-            player.setDataSource(this, track.first)
+            player.setDataSource(this, uri)
             player.setOnPreparedListener { prepared ->
                 if (serviceDestroyed) {
                     prepared.release()
                     return@setOnPreparedListener
                 }
                 prepared.start()
-                reply("در حال پخش ${track.second.ifBlank { "آهنگ ذخیره‌شده" }}.")
+                reply("در حال پخش ${title.ifBlank { "آهنگ انتخاب‌شده" }}.")
             }
             player.setOnCompletionListener { completed ->
                 runCatching { completed.release() }
@@ -894,7 +901,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 runCatching { failed.release() }
                 if (localMusicPlayer === failed) localMusicPlayer = null
                 demoteFromMediaPlayback()
-                reply("پخش این فایل موسیقی ناموفق بود.")
+                reply("پخش این فایل موسیقی ناموفق بود؛ یک آهنگ دیگر انتخاب کنید.")
                 true
             }
             promoteForMediaPlayback()
