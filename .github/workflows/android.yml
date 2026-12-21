@@ -5,6 +5,7 @@ on:
     branches: [ main, "feature/**" ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 concurrency:
   group: android-tests-${{ github.ref }}
@@ -31,8 +32,10 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest
       - name: Build debug APK
+        if: github.event_name == 'workflow_dispatch'
         run: ./gradlew assembleDebug
       - name: Upload debug APK
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: joyride-debug-apk
