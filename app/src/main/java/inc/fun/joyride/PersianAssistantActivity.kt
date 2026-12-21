@@ -66,6 +66,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         conversationMemory = ConversationMemory(this)
         localModel = LocalModelAssistant.acquire(this)
         pendingAutoListen = intent.getBooleanExtra("AUTO_LISTEN", false)
+        continuousConversationEnabled = getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE)
+            .getBoolean("continuous_listening", false)
         if (bubbleMode) buildBubbleUi() else buildUi()
         if (bubbleMode) {
             window.setBackgroundDrawableResource(android.R.color.transparent)
@@ -75,11 +77,9 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
         localModel.loadExisting { message -> if (!isFinishing && !isDestroyed) status.text = message }
         startOrRequestFloatingBubble()
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-        } else if (pendingAutoListen) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
-        } else {
-            status.text = "برای شروع گفتار، دکمه میکروفون را بزنید؛ مجوز فقط هنگام نیاز درخواست می‌شود."
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            if (pendingAutoListen) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
+            else status.text = "برای شروع گفتار، دکمه میکروفون را بزنید؛ مجوز فقط هنگام نیاز درخواست می‌شود."
         }
         if (pendingAutoListen && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             window.decorView.post { startListening() }
@@ -213,7 +213,8 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(status)
         root.addView(listen)
         conversationModeButton = Button(this).apply {
-            text = "گفتگوی صوتی پیوسته (تا وقتی برنامه باز است)"
+            text = if (continuousConversationEnabled) "توقف گفتگوی صوتی پیوسته"
+                else "گفتگوی صوتی پیوسته (تا وقتی برنامه باز است)"
             setOnClickListener {
                 continuousConversationEnabled = !continuousConversationEnabled
                 text = if (continuousConversationEnabled) {
