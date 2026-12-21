@@ -1221,6 +1221,12 @@ class PersianAssistantCoreTest {
         assertEquals(PersianCommandUnderstanding.Target.EMAIL, result.target)
         assertEquals(PersianCommandUnderstanding.Operation.OPEN, result.operation)
         assertTrue(PersianCommandUnderstanding.isCompatibleAction(result))
+
+        val inbox = PersianCommandUnderstanding.understand("ایمیل رو باز کن")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, inbox.kind)
+        assertEquals(PersianCommandUnderstanding.Target.EMAIL, inbox.target)
+        assertEquals(PersianCommandUnderstanding.Operation.OPEN, inbox.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(inbox))
     }
 
 }
