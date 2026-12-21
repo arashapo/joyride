@@ -486,7 +486,7 @@ class PersianAssistantCoreTest {
         ).forEach { assertTrue(it, PersianDateTimeIntent.isDateQuestion(it)) }
         listOf(
             "ساعت چنده؟", "الان ساعت چند", "الان چه ساعتیه",
-            "وقت چنده", "ساعت چند شده"
+            "ساعت الان", "وقت چنده", "ساعت چند شده"
         ).forEach { assertTrue(it, PersianDateTimeIntent.isTimeQuestion(it)) }
         assertFalse(PersianDateTimeIntent.isDateQuestion("برای ساعت هفت آلارم بذار"))
         assertFalse(PersianDateTimeIntent.isTimeQuestion("ساعت گوشی رو تنظیم کن"))
