@@ -1177,6 +1177,24 @@ class PersianAssistantCoreTest {
         assertTrue(ConversationPrivacyPolicy.shouldStore("user", "فردا ساعت ۹ یادم بنداز جلسه دارم"))
     }
 
+    @Test fun recognizesRemainingSettingsAndManagementTargets() {
+        val cases = listOf(
+            "تنظیمات باتری رو باز کن" to PersianCommandUnderstanding.Target.BATTERY,
+            "زبان گوشی رو باز کن" to PersianCommandUnderstanding.Target.LANGUAGE,
+            "تنظیمات تاریخ رو باز کن" to PersianCommandUnderstanding.Target.DATE_TIME,
+            "تنظیمات دسترسی پذیری رو باز کن" to PersianCommandUnderstanding.Target.ACCESSIBILITY,
+            "مدیریت برنامه ها رو باز کن" to PersianCommandUnderstanding.Target.APPS,
+            "تنظیمات حریم خصوصی رو باز کن" to PersianCommandUnderstanding.Target.PRIVACY
+        )
+        cases.forEach { (command, expectedTarget) ->
+            val result = PersianCommandUnderstanding.understand(command)
+            assertEquals(command, PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertEquals(command, expectedTarget, result.target)
+            assertEquals(command, PersianCommandUnderstanding.Operation.OPEN, result.operation)
+            assertTrue(command, PersianCommandUnderstanding.isCompatibleAction(result))
+        }
+    }
+
     @Test fun recognizesExplicitContactNumberLookupRequests() {
         val first = PersianCommandUnderstanding.understand("شماره علی چنده؟")
         assertEquals(PersianCommandUnderstanding.Kind.ACTION, first.kind)
