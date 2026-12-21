@@ -76,7 +76,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             window.setLayout((300 * resources.displayMetrics.density).toInt(), android.view.WindowManager.LayoutParams.WRAP_CONTENT)
             window.attributes = window.attributes.apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = (90 * resources.displayMetrics.density).toInt() }
         }
-        localModel.loadExisting { message -> status.text = message }
+        localModel.loadExisting { message -> if (!isFinishing && !isDestroyed) status.text = message }
         startOrRequestFloatingBubble()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             prepareRecognizer()
@@ -795,6 +795,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                             (if (role == "user") "کاربر: " else "دستیار: ") + message
                         }
                         localModel.interpretCommand(raw, recentContext) { modelResult ->
+                            if (isFinishing || isDestroyed) return@interpretCommand
                             when (modelResult?.kind) {
                                 PersianCommandUnderstanding.Kind.ACTION ->
                                     AlertDialog.Builder(this)
@@ -850,6 +851,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             "\nترجیحات صریحاً ذخیره‌شده کاربر (فقط برای شخصی‌سازی پاسخ):\n" +
                 preferences.joinToString("\n") { "- $it" }
         localModel.ask("پیشینه گفتگو:\n$context$preferenceContext\n\nدرخواست فعلی کاربر: $userText") { answer ->
+            if (isFinishing || isDestroyed) return@ask
             if (answer.isNullOrBlank()) say("مدل آفلاین هنوز بارگذاری نشده است. از دکمه انتخاب مدل، فایل سازگار .litertlm را وارد کنید.")
             else say(answer)
         }
@@ -940,7 +942,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                 say("فایل مدل انتخاب نشد.")
             } else {
                 status.text = "در حال واردکردن و آماده‌سازی مدل آفلاین…"
-                localModel.loadFromUri(modelUri) { message -> say(message) }
+                localModel.loadFromUri(modelUri) { message -> if (!isFinishing && !isDestroyed) say(message) }
             }
             return
         }
