@@ -259,14 +259,20 @@ object PersianCommandUnderstanding {
         if (PersianIntentEngine.isExplicitlyNegated(text)) {
             return Result(Kind.NEGATED, normalizedCommand = text, clarification = "این جمله شامل منع انجام فرمان است.")
         }
-        if (listOf("جستجو کن", "سرچ کن", "گوگل کن", "پیدا کن", "بگرد").any {
-                PersianIntentEngine.containsPhrase(text, it)
-            }
-        ) {
+        val explicitSearchCommand = listOf("جستجو کن", "سرچ کن", "گوگل کن", "پیدا کن", "بگرد").any {
+            PersianIntentEngine.containsPhrase(text, it)
+        }
+        val extractedSearchQuery = PersianIntentEngine.extractSearchQuery(text)
+        if (explicitSearchCommand && extractedSearchQuery.isNotBlank()) {
             return Result(Kind.SEARCH, normalizedCommand = text, confidence = 0.92f)
         }
         if (PersianIntentEngine.isInformationRequest(text)) {
             return Result(Kind.QUESTION, normalizedCommand = text, confidence = 0.96f)
+        }
+        // Natural shorthand such as «جستجو درباره آب و هوا» omits «کن».
+        // Require an actual query so a question like «جستجو چیه؟» stays a question.
+        if (extractedSearchQuery.isNotBlank()) {
+            return Result(Kind.SEARCH, normalizedCommand = text, confidence = 0.90f)
         }
 
         // Ignore subordinate purpose/explanation clauses when selecting the action target.
