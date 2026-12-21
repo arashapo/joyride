@@ -269,6 +269,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun beginListening() {
+        runCatching { tts?.stop() }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             showStatus("ابتدا در صفحه اصلی برنامه، دسترسی میکروفون را فعال کنید.", STATE_IDLE)
             return
@@ -441,13 +442,19 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         }.getOrDefault(false)
 
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) { setBubbleState(STATE_WORKING) }
+            override fun onStart(utteranceId: String?) {
+                if (!listening) setBubbleState(STATE_WORKING)
+            }
             override fun onDone(utteranceId: String?) {
-                setBubbleState(STATE_IDLE, lastReplyMessage.ifBlank { "آماده‌ام؛ برای فرمان بعدی لمس کنید." })
+                if (!listening) {
+                    setBubbleState(STATE_IDLE, lastReplyMessage.ifBlank { "آماده‌ام؛ برای فرمان بعدی لمس کنید." })
+                }
             }
             override fun onError(utteranceId: String?) {
                 speechReady = false
-                showStatus("پخش صدای فارسی آفلاین ناموفق بود؛ پاسخ‌ها روی حباب نمایش داده می‌شوند.", STATE_IDLE)
+                if (!listening) {
+                    showStatus("پخش صدای فارسی آفلاین ناموفق بود؛ پاسخ‌ها روی حباب نمایش داده می‌شوند.", STATE_IDLE)
+                }
             }
         })
 
