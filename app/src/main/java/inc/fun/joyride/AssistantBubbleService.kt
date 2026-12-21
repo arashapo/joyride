@@ -559,7 +559,12 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             return
         }
         if (!explicitMessageCommand && answerDateTimeIfRequested(raw)) return
-        val plan = if (explicitMessageCommand) null else AssistantCommandPlanner.createPlan(raw)
+        val hasSequence = AssistantCommandPlanner.hasExplicitSequence(raw)
+        val plan = if (explicitDirectCommand) null else AssistantCommandPlanner.createPlan(raw)
+        if (hasSequence && plan == null) {
+            reply("این درخواست چندمرحله‌ای است، اما یکی از مراحل نیاز به تأیید یا بررسی جداگانه دارد یا به‌درستی تشخیص داده نشد. لطفاً هر مرحله را جداگانه بگویید؛ هیچ مرحله‌ای اجرا نشد.")
+            return
+        }
         if (plan != null) {
             pendingPlan = plan
             pendingPlanIndex = 0
