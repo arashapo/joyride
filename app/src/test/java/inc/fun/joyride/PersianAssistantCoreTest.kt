@@ -270,6 +270,13 @@ class PersianAssistantCoreTest {
         assertEquals(null, PersianTranscriptSelector.select(listOf(first, second)))
     }
 
+    @Test fun keepsQuestionsAboutSearchAsQuestions() {
+        assertEquals(
+            PersianCommandUnderstanding.Kind.QUESTION,
+            PersianCommandUnderstanding.understand("جستجو چیه؟").kind
+        )
+    }
+
     @Test fun keepsFirstHypothesisForGeneralConversation() {
         assertEquals(
             "امروز چه خبر است؟",
