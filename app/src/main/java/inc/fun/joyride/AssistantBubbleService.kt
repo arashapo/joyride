@@ -615,9 +615,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             val preference = PersianIntentEngine.canonicalize(raw).replaceFirst(rememberPrefix, "").trim().removePrefix("که ")
             if (!memory.isPreferenceMemoryEnabled()) reply("برای ذخیره ترجیحات، ابتدا حافظه ترجیحات را از صفحه اصلی برنامه فعال کنید.")
             else if (preference.isBlank()) reply("چه چیزی را می‌خواهید به خاطر بسپارم؟")
-            else {
-                memory.savePreference(preference)
+            else if (memory.savePreference(preference)) {
                 reply("این ترجیح فقط در حافظه محلی برنامه ذخیره شد.")
+            } else {
+                reply("این مورد ممکن است اطلاعات حساس یا خصوصی باشد؛ برای محافظت از حریم خصوصی آن را ذخیره نکردم.")
             }
             return
         }
