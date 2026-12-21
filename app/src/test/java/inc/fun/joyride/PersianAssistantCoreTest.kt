@@ -310,6 +310,11 @@ class PersianAssistantCoreTest {
         assertFalse(PersianCommandUnderstanding.isExplicitPhoneCommand("چطور به علی زنگ بزنم؟"))
         assertFalse(PersianCommandUnderstanding.isExplicitPhoneCommand("یادت باشه به علی زنگ بزن"))
         assertFalse(PersianCommandUnderstanding.isExplicitMessageCommand("یادت باشه به علی پیام بده"))
+        assertFalse(PersianCommandUnderstanding.isExplicitMessageCommand("به علی زنگ بزن و پیام بده"))
+        assertEquals(
+            PersianCommandUnderstanding.Target.PHONE,
+            PersianCommandUnderstanding.understand("به علی زنگ بزن و پیام بده").target
+        )
     }
 
     @Test fun recognizesTheCoreHandsFreePhoneCommands() {
