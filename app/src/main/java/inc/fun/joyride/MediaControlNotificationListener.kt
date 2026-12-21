@@ -2,7 +2,6 @@ package inc.`fun`.joyride
 
 import android.app.Notification
 import android.service.notification.NotificationListenerService
-import android.service.notification.StatusBarNotification
 
 /**
  * Opt-in listener for media controls and user-requested reading of active notifications.
