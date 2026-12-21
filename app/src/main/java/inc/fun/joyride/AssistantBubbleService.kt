@@ -737,7 +737,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     override fun onTaskRemoved(rootIntent: Intent?) { super.onTaskRemoved(rootIntent) }
 
     override fun onDestroy() {
+        // Release the microphone foreground-service type before tearing down recognition.
         listening = false
+        demoteFromMicrophone()
         runCatching { recognizer?.cancel(); recognizer?.destroy() }
         recognizer = null
         runCatching { tts?.stop(); tts?.shutdown() }
