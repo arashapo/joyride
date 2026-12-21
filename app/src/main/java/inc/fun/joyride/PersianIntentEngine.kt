@@ -83,8 +83,8 @@ object PersianIntentEngine {
 
     fun containsPhrase(input: String, phrase: String): Boolean {
         fun comparable(value: String): String = canonicalize(value)
-            .replace(Regex("""[،؛:,.!?؟…()\\[\\]{}«»"']"""), " ")
-            .replace(Regex("""\\s+"""), " ")
+            .replace(Regex("""[،؛:,.!?؟…()\[\]{}«»"']"""), " ")
+            .replace(Regex("""\s+"""), " ")
             .trim()
         val text = " " + comparable(input) + " "
         val target = " " + comparable(phrase) + " "
