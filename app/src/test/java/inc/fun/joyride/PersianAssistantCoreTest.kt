@@ -1167,4 +1167,13 @@ class PersianAssistantCoreTest {
     }
 
 
+    @Test fun conversationMemoryExcludesDirectCommunicationDetails() {
+        assertFalse(ConversationPrivacyPolicy.shouldStore("user", "به علی زنگ بزن"))
+        assertFalse(ConversationPrivacyPolicy.shouldStore("user", "به علی پیام بده: شماره حساب من ..."))
+        assertFalse(ConversationPrivacyPolicy.shouldStore("assistant", "این پیامک ارسال شود؟ متن: سلام علی"))
+        assertFalse(ConversationPrivacyPolicy.shouldStore("assistant", "درخواست تماس با علی ثبت شد"))
+        assertTrue(ConversationPrivacyPolicy.shouldStore("user", "تفاوت وای فای و بلوتوث چیه؟"))
+        assertTrue(ConversationPrivacyPolicy.shouldStore("user", "فردا ساعت ۹ یادم بنداز جلسه دارم"))
+    }
+
 }
