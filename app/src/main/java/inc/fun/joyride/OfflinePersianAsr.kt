@@ -90,13 +90,28 @@ class OfflinePersianAsr(context: Context) {
     }
 
     fun close() {
+        if (closed) return
         closed = true
         cancelled = true
         sessionToken++
+        // Interrupt a blocking AudioRecord.read(); the worker releases the
+        // recorder in its finally block and owns the native recognizer handle.
         runCatching { audioRecord?.stop() }
-        worker.shutdownNow()
-        runCatching { recognizer?.release() }
-        recognizer = null
+        // Queue native cleanup behind the active recognition task. Releasing
+        // Sherpa while decode() is running can race JNI and crash the process.
+        runCatching {
+            worker.execute {
+                runCatching { recognizer?.release() }
+                recognizer = null
+            }
+            worker.shutdown()
+        }.onFailure {
+            // The executor is already unavailable, so no worker can still own
+            // an active recognition task.
+            worker.shutdownNow()
+            runCatching { recognizer?.release() }
+            recognizer = null
+        }
     }
 
     private fun ensureModel(onStatus: (String) -> Unit, token: Int): Pair<File, File> {
