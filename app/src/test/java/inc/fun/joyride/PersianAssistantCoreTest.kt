@@ -1307,4 +1307,18 @@ class PersianAssistantCoreTest {
         assertEquals(listOf("user" to "سلام"), safe)
     }
 
+
+    @Test fun filtersLegacySensitiveSavedPreferences() {
+        assertEquals(
+            listOf("ترجیح می‌دهم پاسخ‌ها کوتاه باشند"),
+            ConversationPrivacyPolicy.filterSafePreferences(
+                listOf(
+                    "ترجیح می‌دهم پاسخ‌ها کوتاه باشند",
+                    "رمز عبور من 123456 است",
+                    "شماره کارت 1234567890123456"
+                )
+            )
+        )
+    }
+
 }
