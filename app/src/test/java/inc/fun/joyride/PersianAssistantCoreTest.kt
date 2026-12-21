@@ -1294,4 +1294,17 @@ class PersianAssistantCoreTest {
         )
     }
 
+
+    @Test fun filtersLegacySensitiveConversationTurnsBeforeModelContext() {
+        val safe = ConversationPrivacyPolicy.filterSafeTurns(
+            listOf(
+                "user" to "سلام",
+                "user" to "به علی زنگ بزن",
+                "user" to "رمز عبور من 123456 است",
+                "assistant" to "شماره ثبت شده برای علی 09123456789 است"
+            )
+        )
+        assertEquals(listOf("user" to "سلام"), safe)
+    }
+
 }
