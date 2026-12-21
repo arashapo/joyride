@@ -17,6 +17,14 @@ import org.json.JSONObject
  * Stores reminders locally and uses inexact allow-while-idle alarms.
  * No exact-alarm privilege, network access, or remote service is required.
  */
+data class ScheduledReminder(val id: Int, val title: String, val triggerAtMillis: Long)
+
+sealed class ReminderCancelResult {
+    data class Cancelled(val reminder: ScheduledReminder) : ReminderCancelResult()
+    object NotFound : ReminderCancelResult()
+    object Ambiguous : ReminderCancelResult()
+}
+
 object ReminderScheduler {
     const val ACTION_FIRE = "inc.fun.joyride.action.FIRE_REMINDER"
     private const val PREFS = "assistant_reminders"
@@ -74,6 +82,53 @@ object ReminderScheduler {
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY, remaining.toString()).apply()
+    }
+
+    fun list(context: Context): List<ScheduledReminder> {
+        val items = read(context)
+        return (0 until items.length()).mapNotNull { index ->
+            val item = items.optJSONObject(index) ?: return@mapNotNull null
+            val id = item.optInt("id")
+            val title = item.optString("title").trim()
+            val at = item.optLong("at")
+            if (id <= 0 || title.isBlank() || at <= 0L) null
+            else ScheduledReminder(id, title, at)
+        }.sortedBy { it.triggerAtMillis }
+    }
+
+    fun cancelByTitle(context: Context, query: String): ReminderCancelResult {
+        val normalizedQuery = PersianIntentEngine.canonicalize(query).trim()
+        if (normalizedQuery.isBlank()) return ReminderCancelResult.NotFound
+        val matches = list(context).filter {
+            PersianIntentEngine.canonicalize(it.title).contains(normalizedQuery)
+        }
+        if (matches.isEmpty()) return ReminderCancelResult.NotFound
+        if (matches.size > 1) return ReminderCancelResult.Ambiguous
+        val reminder = matches.single()
+        cancelAlarm(context, reminder)
+        complete(context, reminder.id)
+        return ReminderCancelResult.Cancelled(reminder)
+    }
+
+    fun cancelAll(context: Context): Int {
+        val reminders = list(context)
+        reminders.forEach { cancelAlarm(context, it) }
+        write(context, JSONArray())
+        return reminders.size
+    }
+
+    private fun cancelAlarm(context: Context, reminder: ScheduledReminder) {
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            action = ACTION_FIRE
+            putExtra("reminder_id", reminder.id)
+            putExtra("reminder_title", reminder.title)
+        }
+        val pending = PendingIntent.getBroadcast(
+            context, reminder.id, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        context.getSystemService(AlarmManager::class.java).cancel(pending)
+        pending.cancel()
     }
 
     fun complete(context: Context, id: Int) {
