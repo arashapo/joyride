@@ -479,6 +479,19 @@ class PersianAssistantCoreTest {
         assertEquals(null, PersianIntentEngine.extractContactName("تماس بگیر"))
     }
 
+    @Test fun recognizesFormalAndColloquialPersianDateTimeQuestions() {
+        listOf(
+            "امروز چندمه؟", "امروز تاریخ چنده", "تاریخ امروز چیه",
+            "امروز چه روزیه", "امروز چندشنبه است"
+        ).forEach { assertTrue(it, PersianDateTimeIntent.isDateQuestion(it)) }
+        listOf(
+            "ساعت چنده؟", "الان ساعت چند", "الان چه ساعتیه",
+            "وقت چنده", "ساعت چند شده"
+        ).forEach { assertTrue(it, PersianDateTimeIntent.isTimeQuestion(it)) }
+        assertFalse(PersianDateTimeIntent.isDateQuestion("برای ساعت هفت آلارم بذار"))
+        assertFalse(PersianDateTimeIntent.isTimeQuestion("ساعت گوشی رو تنظیم کن"))
+    }
+
     @Test fun parsesSpokenPersianAlarmTimes() {
         assertEquals(7 to 0, PersianCommandParameters.parseAlarmTime("برای ساعت هفت صبح آلارم بذار"))
         assertEquals(19 to 30, PersianCommandParameters.parseAlarmTime("آلارم ساعت ۱۹:۳۰ تنظیم کن"))
