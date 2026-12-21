@@ -7,7 +7,7 @@ package inc.`fun`.joyride
  */
 object PersianCommandUnderstanding {
     enum class Kind { ACTION, QUESTION, SEARCH, APP_LAUNCH, NEGATED, AMBIGUOUS, UNKNOWN }
-    enum class Operation { ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, ASK, UNSPECIFIED }
+    enum class Operation { ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, PLAY, ASK, UNSPECIFIED }
 
     enum class Target(val canonical: String, val phrases: List<String>) {
         WIFI("وای فای", listOf("وای فای", "وایفای", "wifi", "wi fi", "وایرلس", "اینترنت بی سیم", "شبکه بی سیم", "شبکه اینترنت بی سیم", "دیتای وای فای")),
@@ -93,6 +93,7 @@ object PersianCommandUnderstanding {
             Target.MESSAGES, Target.CALENDAR, Target.CONTACTS, Target.FILES -> result.operation in setOf(
                 Operation.OPEN, Operation.UNSPECIFIED
             )
+            Target.MUSIC -> result.operation in setOf(Operation.OPEN, Operation.PLAY, Operation.UNSPECIFIED)
             Target.TIMER -> result.operation in setOf(
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
             )
@@ -234,6 +235,9 @@ object PersianCommandUnderstanding {
             Result(Kind.APP_LAUNCH, normalizedCommand = text, confidence = 0.90f)
         } else Result(Kind.UNKNOWN, normalizedCommand = text)
         val operation = when {
+            target == Target.MUSIC && listOf("پخش کن", "پخش", "بذار", "بزار", "راه بنداز").any {
+                PersianIntentEngine.containsPhrase(commandText, it)
+            } -> Operation.PLAY
             enablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.ENABLE
             disablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DISABLE
             increasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.INCREASE
