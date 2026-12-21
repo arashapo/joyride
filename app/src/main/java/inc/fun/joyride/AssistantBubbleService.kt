@@ -76,6 +76,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private var pendingConfirmationText: String = ""
     private var pendingSmsDestination: String? = null
     private var pendingSmsBody: String = ""
+    private var pendingDtmfDigits: String? = null
     private var pendingPlan: List<String> = emptyList()
     private var pendingPlanIndex = 0
     private var planAwaitingStart = false
@@ -680,10 +681,14 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             target == PersianCommandUnderstanding.Target.PHONE -> {
                 val number = PersianIntentEngine.extractPhoneNumber(command)
                 val contact = PersianIntentEngine.extractContactName(raw)
+                pendingDtmfDigits = PersianIntentEngine.extractPostCallDtmf(raw)
                 when {
                     !number.isNullOrBlank() -> placeCall(number)
                     !contact.isNullOrBlank() -> placeCallToContact(contact)
-                    else -> reply("نام مخاطب یا شماره تلفن را بگویید تا تماس برقرار کنم.")
+                    else -> {
+                        pendingDtmfDigits = null
+                        reply("نام مخاطب یا شماره تلفن را بگویید تا تماس برقرار کنم.")
+                    }
                 }
             }
             target == PersianCommandUnderstanding.Target.MESSAGES -> {
@@ -1051,8 +1056,56 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         val placed = runCatching {
             getSystemService(TelecomManager::class.java).placeCall(callUri, android.os.Bundle())
         }.isSuccess
-        if (placed) reply("در حال برقراری تماس…")
-        else open(Intent(Intent.ACTION_CALL, callUri), "در حال برقراری تماس…")
+        if (placed) {
+            reply("در حال برقراری تماس…")
+            startPendingDtmf()
+        } else {
+            val fallbackStarted = runCatching {
+                startActivity(Intent(Intent.ACTION_CALL, callUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.isSuccess
+            if (fallbackStarted) {
+                reply("در حال برقراری تماس…")
+                startPendingDtmf()
+            } else {
+                pendingDtmfDigits = null
+                reply("برقراری تماس ممکن نشد.")
+            }
+        }
+    }
+
+    private fun startPendingDtmf() {
+        val digits = pendingDtmfDigits ?: return
+        pendingDtmfDigits = null
+        if (!ScreenTextAccessibilityService.requestDtmf(digits)) {
+            reply("تماس برقرار شد؛ برای وارد کردن اعداد $digits، صفحه‌کلید تماس را باز کنید و اعداد را دستی بزنید. برای کنترل خودکار، Accessibility باید فعال باشد.")
+            return
+        }
+        showStatus("تماس برقرار شد؛ منتظر صفحه‌کلید تماس برای واردکردن اعداد هستم…", STATE_WORKING)
+        awaitDtmfResult(digits)
+    }
+
+    private fun awaitDtmfResult(digits: String, attempt: Int = 0) {
+        if (serviceDestroyed) return
+        when (ScreenTextAccessibilityService.consumeDtmfResult()) {
+            true -> {
+                reply("اعداد در صفحه‌کلید تماس وارد شدند.")
+                return
+            }
+            false -> {
+                ScreenTextAccessibilityService.cancelDtmf()
+                reply("واردکردن خودکار اعداد انجام نشد؛ لطفاً آن‌ها را دستی وارد کنید.")
+                return
+            }
+            null -> Unit
+        }
+        if (attempt >= 40) {
+            ScreenTextAccessibilityService.cancelDtmf()
+            reply("صفحه‌کلید تماس قابل‌شناسایی نبود؛ لطفاً اعداد $digits را پس از اتصال تماس دستی وارد کنید.")
+            return
+        }
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            awaitDtmfResult(digits, attempt + 1)
+        }, 500)
     }
 
     private fun placeCallToContact(name: String) {
