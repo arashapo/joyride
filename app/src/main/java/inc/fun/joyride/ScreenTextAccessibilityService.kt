@@ -18,6 +18,8 @@ class ScreenTextAccessibilityService : AccessibilityService() {
         @Volatile private var toggleResult: Boolean? = null
         @Volatile private var clickAttempted = false
 
+        fun isConnected(): Boolean = activeService != null
+
         fun readVisibleText(): String? = activeService?.extractVisibleText()
 
         fun requestToggle(aliases: List<String>, enable: Boolean): Boolean {
