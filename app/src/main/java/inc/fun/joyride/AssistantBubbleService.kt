@@ -81,13 +81,16 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
     private val pendingConfirmationTimeout = Runnable {
         val hadPendingInteraction = pendingConfirmation != null ||
-            pendingSmsDestination != null || pendingPlan.isNotEmpty()
+            pendingSmsDestination != null || pendingExternalMessagePackage != null || pendingPlan.isNotEmpty()
         pendingConfirmation = null
         pendingConfirmationText = ""
         pendingCallConfirmation = false
         pendingDtmfDigits = null
         pendingSmsDestination = null
         pendingSmsBody = ""
+        pendingExternalMessagePackage = null
+        pendingExternalMessageBody = ""
+        pendingExternalMessageLabel = ""
         pendingPlan = emptyList()
         pendingPlanIndex = 0
         planAwaitingStart = false
@@ -101,6 +104,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private var pendingCallConfirmation = false
     private var pendingSmsDestination: String? = null
     private var pendingSmsBody: String = ""
+    private var pendingExternalMessagePackage: String? = null
+    private var pendingExternalMessageBody: String = ""
+    private var pendingExternalMessageLabel: String = ""
     private var pendingDtmfDigits: String? = null
     private var pendingPlan: List<String> = emptyList()
     private var pendingPlanIndex = 0
@@ -313,7 +319,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         continuousListenHandler.removeCallbacks(continuousListenRunnable)
         commandGeneration++
         val hadPendingInteraction = pendingConfirmation != null ||
-            pendingSmsDestination != null || pendingPlan.isNotEmpty()
+            pendingSmsDestination != null || pendingExternalMessagePackage != null || pendingPlan.isNotEmpty()
         continuousListenHandler.removeCallbacks(pendingConfirmationTimeout)
         pendingConfirmation = null
         pendingConfirmationText = ""
@@ -321,6 +327,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         pendingDtmfDigits = null
         pendingSmsDestination = null
         pendingSmsBody = ""
+        pendingExternalMessagePackage = null
+        pendingExternalMessageBody = ""
+        pendingExternalMessageLabel = ""
         pendingPlan = emptyList()
         pendingPlanIndex = 0
         planAwaitingStart = false
@@ -450,10 +459,20 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             pendingConfirmation = null
             val original = pendingConfirmationText
             val callConfirmed = pendingCallConfirmation
+            val externalPackage = pendingExternalMessagePackage
+            val externalBody = pendingExternalMessageBody
+            val externalLabel = pendingExternalMessageLabel
             pendingConfirmationText = ""
             pendingCallConfirmation = false
+            pendingExternalMessagePackage = null
+            pendingExternalMessageBody = ""
+            pendingExternalMessageLabel = ""
             if (PersianIntentEngine.matchesAny(answer, "بله", "آره", "درسته", "تأیید", "تایید", "انجام بده")) {
-                executeCommand(original, pending, confirmedDirectCall = callConfirmed)
+                if (externalPackage != null) {
+                    openExternalMessageDraft(externalPackage, externalBody, externalLabel)
+                } else {
+                    executeCommand(original, pending, confirmedDirectCall = callConfirmed)
+                }
             } else if (PersianIntentEngine.matchesAny(answer, "نه", "خیر", "لغو", "انصراف")) {
                 pendingDtmfDigits = null
                 reply("عملیات لغو شد و هیچ تغییری اعمال نکردم.")
@@ -494,7 +513,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
 
     private fun refreshPendingInteractionTimeout() {
         continuousListenHandler.removeCallbacks(pendingConfirmationTimeout)
-        if (pendingConfirmation != null || pendingSmsDestination != null || pendingPlan.isNotEmpty()) {
+        if (pendingConfirmation != null || pendingSmsDestination != null ||
+            pendingExternalMessagePackage != null || pendingPlan.isNotEmpty()
+        ) {
             continuousListenHandler.postDelayed(pendingConfirmationTimeout, 60_000L)
         }
     }
@@ -791,14 +812,19 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 }
             }
             target == PersianCommandUnderstanding.Target.MESSAGES -> {
-                val body = PersianIntentEngine.extractExplicitMessageBody(raw)
-                val recipientText = if (body.isNotBlank()) raw.substringBeforeLast(body).trim() else raw
-                val number = PersianIntentEngine.extractPhoneNumber(recipientText)
-                val contact = PersianIntentEngine.extractContactName(recipientText)
-                when {
-                    !number.isNullOrBlank() -> prepareSms(number, body)
-                    !contact.isNullOrBlank() -> prepareSmsToContact(contact, body)
-                    else -> reply("نام مخاطب یا شماره را برای پیامک مشخص کنید.")
+                val externalTarget = externalMessageTarget(raw)
+                if (externalTarget != null) {
+                    prepareExternalMessage(raw, externalTarget.first, externalTarget.second)
+                } else {
+                    val body = PersianIntentEngine.extractExplicitMessageBody(raw)
+                    val recipientText = if (body.isNotBlank()) raw.substringBeforeLast(body).trim() else raw
+                    val number = PersianIntentEngine.extractPhoneNumber(recipientText)
+                    val contact = PersianIntentEngine.extractContactName(recipientText)
+                    when {
+                        !number.isNullOrBlank() -> prepareSms(number, body)
+                        !contact.isNullOrBlank() -> prepareSmsToContact(contact, body)
+                        else -> reply("نام مخاطب یا شماره را برای پیامک مشخص کنید.")
+                    }
                 }
             }
             target == PersianCommandUnderstanding.Target.EMAIL -> {
@@ -1475,6 +1501,49 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun externalMessageTarget(raw: String): Pair<String, String>? {
+        val text = PersianIntentEngine.canonicalize(raw)
+        return when {
+            PersianIntentEngine.matchesAny(text, "واتساپ", "واتس اپ", "whatsapp") ->
+                "com.whatsapp" to "واتساپ"
+            PersianIntentEngine.matchesAny(text, "تلگرام", "telegram") ->
+                "org.telegram.messenger" to "تلگرام"
+            else -> null
+        }
+    }
+
+    private fun prepareExternalMessage(raw: String, packageName: String, label: String) {
+        val body = PersianIntentEngine.extractExplicitMessageBody(raw).trim()
+        if (body.isBlank()) {
+            replyTransient("متن پیام را هم مشخص کنید؛ مثلاً «در $label پیام بده متن سلام».")
+            return
+        }
+        pendingExternalMessagePackage = packageName
+        pendingExternalMessageBody = body
+        pendingExternalMessageLabel = label
+        pendingConfirmation = PersianCommandUnderstanding.understand(raw)
+        pendingConfirmationText = raw
+        pendingCallConfirmation = false
+        refreshPendingInteractionTimeout()
+        replyTransient("متن پیام در $label آمادهٔ بازشدن است. آیا صفحهٔ نوشتن پیام را باز کنم؟ برای تأیید بگویید بله؛ برای لغو بگویید نه.")
+    }
+
+    private fun openExternalMessageDraft(packageName: String, body: String, label: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, body)
+            setPackage(packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { startActivity(intent) }
+            .onSuccess {
+                replyTransient("صفحهٔ اشتراک‌گذاری $label باز شد؛ گیرنده را انتخاب کنید و ارسال نهایی را در خود برنامه انجام دهید.")
+            }
+            .onFailure {
+                replyTransient("$label روی گوشی نصب نیست یا امکان بازکردن آن وجود ندارد.")
+            }
+    }
+
     private fun prepareSmsToContact(name: String, body: String) {
         val numbers = findContactNumbers(name) ?: return
         when (numbers.size) {
@@ -1643,6 +1712,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         continuousListenHandler.removeCallbacks(pendingConfirmationTimeout)
         pendingConfirmation = null
         pendingConfirmationText = ""
+        pendingExternalMessagePackage = null
+        pendingExternalMessageBody = ""
+        pendingExternalMessageLabel = ""
         continuousListenHandler.removeCallbacks(continuousListenRunnable)
         listening = false
         ScreenTextAccessibilityService.cancelToggle()
