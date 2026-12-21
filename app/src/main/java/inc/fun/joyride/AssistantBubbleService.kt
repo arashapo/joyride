@@ -808,7 +808,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "تقویم باز شد.")
                 }
             }
-            target == PersianCommandUnderstanding.Target.REMINDER -> createCalendarEvent(command)
+            target == PersianCommandUnderstanding.Target.REMINDER -> createReminder(command)
             target == PersianCommandUnderstanding.Target.CONTACTS -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS), "مخاطبین باز شد.")
             target == PersianCommandUnderstanding.Target.FILES -> open(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, "انتخاب‌گر فایل باز شد.")
             target == PersianCommandUnderstanding.Target.TIMER -> {
@@ -1026,6 +1026,58 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         else {
             setBubbleState(STATE_IDLE, message)
             scheduleContinuousListening()
+        }
+    }
+
+    private fun createReminder(command: String) {
+        val details = PersianCommandParameters.parseCalendarEvent(command)
+        if (details == null || details.dayOffset == null || details.time == null) {
+            reply("برای یادآوری، موضوع و روز و ساعت را مشخص کنید؛ مثلاً «فردا ساعت ۹ صبح یادم بنداز با علی تماس بگیر».")
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            open(
+                Intent(this, AssistantPermissionActivity::class.java),
+                "برای نمایش یادآوری در زمان مقرر، مجوز اعلان‌ها را فعال کنید و سپس فرمان یادآوری را تکرار کنید."
+            )
+            return
+        }
+        val (spokenHour, minute) = details.time
+        val hasDayPeriod = PersianIntentEngine.matchesAny(command, "صبح", "شب", "عصر", "ظهر")
+        if (spokenHour in 1..12 && !hasDayPeriod) {
+            reply("برای زمان یادآوری، صبح یا عصر بودن ساعت را هم مشخص کنید؛ مثلاً ساعت ۳ عصر.")
+            return
+        }
+        val hour = when {
+            spokenHour == 12 && PersianIntentEngine.matchesAny(command, "شب", "صبح") -> 0
+            spokenHour in 1..11 && PersianIntentEngine.matchesAny(command, "شب", "عصر") -> spokenHour + 12
+            else -> spokenHour
+        }
+        val trigger = java.util.Calendar.getInstance().apply {
+            add(java.util.Calendar.DAY_OF_YEAR, details.dayOffset)
+            set(java.util.Calendar.HOUR_OF_DAY, hour)
+            set(java.util.Calendar.MINUTE, minute)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        if (trigger <= System.currentTimeMillis()) {
+            reply("این زمان گذشته است؛ لطفاً یک روز و ساعت در آینده برای یادآوری بگویید.")
+            return
+        }
+        runCatching {
+            ReminderScheduler.schedule(this, details.title, trigger)
+        }.onSuccess {
+            val day = when (details.dayOffset) {
+                0 -> "امروز"
+                1 -> "فردا"
+                2 -> "پس‌فردا"
+                else -> "روز انتخاب‌شده"
+            }
+            reply("یادآوری «${details.title}» برای $day ساعت ${"%02d:%02d".format(hour, minute)} ثبت شد. اعلان در زمان مقرر نمایش داده می‌شود.")
+        }.onFailure {
+            reply("ثبت یادآوری ممکن نشد؛ تنظیمات اعلان‌ها و باتری گوشی را بررسی کنید.")
         }
     }
 
