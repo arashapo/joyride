@@ -481,9 +481,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 }
             }
             override fun onError(utteranceId: String?) {
+                // stop() is also used to interrupt speech when the user taps the bubble.
+                // Keep the selected offline voice usable after an interrupted utterance.
                 if (!listening) {
-                    speechReady = false
-                    showStatus("پخش صدای فارسی آفلاین ناموفق بود؛ پاسخ‌ها روی حباب نمایش داده می‌شوند.", STATE_IDLE)
+                    showStatus("پخش این پاسخ صوتی ناموفق بود؛ متن پاسخ روی حباب نمایش داده می‌شود.", STATE_IDLE)
                 }
             }
         })
