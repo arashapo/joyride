@@ -142,7 +142,7 @@ object PersianIntentEngine {
     fun extractPostCallDtmf(input: String): String? {
         val text = PersianTextNormalizer.normalize(input).replace('\u200c', ' ')
         val pattern = Regex(
-            """(?:بعد\s*(?:از\s*تماس|ش)?|سپس)\s*(?:عدد(?:ها)?|کد)?\s*([0-9*#][0-9*#\s،,؛-]{0,30})\s*(?:را|رو)?\s*(?:وارد\s*کن|بزن|شماره\s*گیری\s*کن)"""
+            """(?:بعد\s*(?:از\s*تماس|ش)?|سپس)\s*(?:اعداد|عددها?|کد)?\s*([0-9*#][0-9*#\s،,؛-]{0,30})\s*(?:را|رو)?\s*(?:وارد\s*کن|بزن|شماره\s*گیری\s*کن)"""
         )
         val rawDigits = pattern.find(text)?.groupValues?.getOrNull(1) ?: return null
         val digits = rawDigits.filter { it in '0'..'9' || it == '*' || it == '#' }
