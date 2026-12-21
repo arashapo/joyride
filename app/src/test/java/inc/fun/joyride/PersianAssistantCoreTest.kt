@@ -1260,14 +1260,6 @@ class PersianAssistantCoreTest {
                 hasPendingInteraction = true
             )
         )
-        assertFalse(
-            AssistantSessionPolicy.shouldFinishStandaloneSession(
-                hasVisibleBubble = false,
-                continuousListening = false,
-                serviceDestroyed = false,
-                hasPendingInteraction = false
-            ).not()
-        )
         assertTrue(
             AssistantSessionPolicy.shouldFinishStandaloneSession(
                 hasVisibleBubble = false,
