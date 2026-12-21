@@ -511,12 +511,14 @@ class PersianAssistantCoreTest {
 
     @Test fun recognizesFormalAndColloquialPersianDateTimeQuestions() {
         listOf(
-            "امروز چندمه؟", "امروز تاریخ چنده", "تاریخ امروز چیه",
-            "امروز چه روزیه", "امروز چندشنبه است"
+            "امروز چندمه؟", "چندمه امروز؟", "امروز چندم ماهه",
+            "امروز تاریخ چنده", "تاریخ امروز چیه", "تاریخ شمسی امروز",
+            "امروز چه تاریخی داریم", "امروز چه روزیه", "امروز چندشنبه است"
         ).forEach { assertTrue(it, PersianDateTimeIntent.isDateQuestion(it)) }
         listOf(
-            "ساعت چنده؟", "الان ساعت چند", "الان چه ساعتیه",
-            "ساعت الان", "وقت چنده", "ساعت چند شده"
+            "ساعت چنده؟", "الان ساعت چند", "الان ساعت چند هست",
+            "الان چه ساعتیه", "ساعت الان", "وقت چنده",
+            "چه ساعتی شده", "ساعت فعلی", "ساعت رو بگو"
         ).forEach { assertTrue(it, PersianDateTimeIntent.isTimeQuestion(it)) }
         assertFalse(PersianDateTimeIntent.isDateQuestion("برای ساعت هفت آلارم بذار"))
         assertFalse(PersianDateTimeIntent.isTimeQuestion("ساعت گوشی رو تنظیم کن"))
