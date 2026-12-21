@@ -938,6 +938,14 @@ class PersianAssistantCoreTest {
         assertEquals(null, PersianCommandParameters.parseAlarmTime("برای بعداً آلارم بذار"))
     }
 
+    @Test fun detectsExplicitMultiStepSequencesEvenWhenThePlanIsRejected() {
+        assertTrue(AssistantCommandPlanner.hasExplicitSequence("وای فای رو روشن کن و بعد کار نامشخصی انجام بده"))
+        assertTrue(AssistantCommandPlanner.hasExplicitSequence("باز کن دوربین و سپس به علی زنگ بزن"))
+        assertTrue(AssistantCommandPlanner.hasExplicitSequence("باز کن دوربین بعد از اون تقویم رو باز کن"))
+        assertTrue(!AssistantCommandPlanner.hasExplicitSequence("بعد از تماس با علی صحبت کن"))
+        assertTrue(!AssistantCommandPlanner.hasExplicitSequence("وای فای رو روشن کن"))
+    }
+
     @Test fun plansOnlyExplicitlySequencedSupportedPersianActions() {
         val plan = AssistantCommandPlanner.createPlan(
             "وای فای رو روشن کن و بعد بلوتوث رو روشن کن"
