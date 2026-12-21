@@ -67,7 +67,7 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             TextToSpeech(this, this)
         }
         conversationMemory = ConversationMemory(this)
-        localModel = LocalModelAssistant(this)
+        localModel = LocalModelAssistant.acquire(this)
         pendingAutoListen = intent.getBooleanExtra("AUTO_LISTEN", false)
         if (bubbleMode) buildBubbleUi() else buildUi()
         if (bubbleMode) {
