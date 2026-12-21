@@ -322,8 +322,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 override fun onBeginningOfSpeech() { setBubbleState(STATE_LISTENING) }
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() { listening = false; setBubbleState(STATE_WORKING, "در حال بررسی فرمان…") }
+                override fun onEndOfSpeech() { setBubbleState(STATE_WORKING, "در حال بررسی فرمان…") }
                 override fun onError(error: Int) {
+                    if (!listening) return
                     listening = false
                     demoteFromMicrophone()
                     val message = when (error) {
