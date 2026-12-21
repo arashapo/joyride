@@ -1154,4 +1154,17 @@ class PersianAssistantCoreTest {
     }
 
 
+    @Test fun directCallsRequireAnExplicitConfirmationPolicy() {
+        listOf("به علی زنگ بزن", "با شماره ۱۲۳۴۵۶۷۸۹ تماس بگیر").forEach { command ->
+            val result = PersianCommandUnderstanding.understand(command)
+            assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertEquals(PersianCommandUnderstanding.Target.PHONE, result.target)
+            assertTrue(PersianCommandUnderstanding.requiresExplicitConfirmation(result))
+        }
+
+        val settings = PersianCommandUnderstanding.understand("بلوتوث رو روشن کن")
+        assertFalse(PersianCommandUnderstanding.requiresExplicitConfirmation(settings))
+    }
+
+
 }
