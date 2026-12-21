@@ -26,23 +26,34 @@ class LocalModelAssistant(private val context: Context) {
     private val maxModelBytes = 500_000_000L
 
     fun loadExisting(onState: (String) -> Unit) {
-        worker.execute {
-            val modelFile = File(context.filesDir, "assistant-model.litertlm")
-            val temporaryFile = File(context.filesDir, "assistant-model.litertlm.tmp")
-            val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
-            if (!LocalModelFileRecovery.recover(modelFile, temporaryFile, backupFile)) {
-                main.post { onState("بازیابی مدل قبلی از فایل پشتیبان ممکن نشد؛ فایل پشتیبان حذف نشده است.") }
-                return@execute
+        if (closed) return
+        worker.execute { loadExistingOnWorker(onState) }
+    }
+
+    /** Must be called on the single model worker. Allows the bubble to load lazily. */
+    private fun loadExistingOnWorker(onState: ((String) -> Unit)? = null) {
+        if (engine != null) return
+        val modelFile = File(context.filesDir, "assistant-model.litertlm")
+        val temporaryFile = File(context.filesDir, "assistant-model.litertlm.tmp")
+        val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
+        if (!LocalModelFileRecovery.recover(modelFile, temporaryFile, backupFile)) {
+            onState?.let { callback ->
+                main.post { callback("بازیابی مدل قبلی از فایل پشتیبان ممکن نشد؛ فایل پشتیبان حذف نشده است.") }
             }
-            if (!modelFile.isFile || modelFile.length() == 0L) {
-                main.post { onState("برای فعال‌کردن هوش مصنوعی محلی، فایل مدل را انتخاب کنید.") }
-            } else if (modelFile.length() > maxModelBytes) {
+            return
+        }
+        if (!modelFile.isFile || modelFile.length() == 0L) {
+            onState?.let { callback ->
+                main.post { callback("برای فعال‌کردن هوش مصنوعی محلی، فایل مدل را انتخاب کنید.") }
+            }
+        } else if (modelFile.length() > maxModelBytes) {
+            onState?.let { callback ->
                 main.post {
-                    onState("مدل ذخیره‌شده بیش از سقف ۵۰۰ مگابایت است؛ برای استفاده، یک مدل سازگار کوچک‌تر وارد کنید. فایل قبلی حذف نشده است.")
+                    callback("مدل ذخیره‌شده بیش از سقف ۵۰۰ مگابایت است؛ برای استفاده، یک مدل سازگار کوچک‌تر وارد کنید. فایل قبلی حذف نشده است.")
                 }
-            } else {
-                initializeModel(modelFile, onState)
             }
+        } else {
+            initializeModel(modelFile, onState)
         }
     }
 
@@ -78,7 +89,7 @@ class LocalModelAssistant(private val context: Context) {
                 }
                 installCandidateModel(temporaryFile, modelFile, onState)
             } catch (error: Exception) {
-                main.post { onState("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
+                onState?.let { callback -> main.post { callback("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") } }
             }
         }
     }
@@ -116,7 +127,7 @@ class LocalModelAssistant(private val context: Context) {
         }
     }
 
-    private fun initializeModel(modelFile: File, onState: (String) -> Unit) {
+    private fun initializeModel(modelFile: File, onState: ((String) -> Unit)?) {
         try {
             val candidate = createCandidate(modelFile)
             val oldConversation = conversation
@@ -125,7 +136,7 @@ class LocalModelAssistant(private val context: Context) {
             conversation = candidate.conversation
             runCatching { oldConversation?.close() }
             runCatching { oldEngine?.close() }
-            main.post { onState("مدل هوش مصنوعی آفلاین آماده است.") }
+            onState?.let { callback -> main.post { callback("مدل هوش مصنوعی آفلاین آماده است.") } }
         } catch (error: Exception) {
             main.post { onState("بارگذاری مدل انجام نشد: ${error.message ?: "خطای ناشناخته"}") }
         }
@@ -180,7 +191,9 @@ class LocalModelAssistant(private val context: Context) {
         recentContext: String = "",
         onResult: (PersianCommandUnderstanding.Result?) -> Unit
     ) {
+        if (closed) { onResult(null); return }
         worker.execute {
+            if (engine == null) loadExistingOnWorker()
             val parsed = runCatching {
                 val activeEngine = engine ?: return@runCatching null
                 val classifier = activeEngine.createConversation(
@@ -261,7 +274,9 @@ class LocalModelAssistant(private val context: Context) {
     }
 
     fun ask(prompt: String, onReply: (String?) -> Unit) {
+        if (closed) { onReply(null); return }
         worker.execute {
+            if (engine == null) loadExistingOnWorker()
             val answer = runCatching {
                 conversation?.sendMessage(prompt)?.toString()
             }.getOrNull()
