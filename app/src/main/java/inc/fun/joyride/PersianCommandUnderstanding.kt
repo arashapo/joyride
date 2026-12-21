@@ -131,15 +131,22 @@ object PersianCommandUnderstanding {
         val text = PersianIntentEngine.canonicalize(input)
         val head = explicitMessageCommandHead(text) ?: return false
         return !PersianIntentEngine.isInformationRequest(head) &&
-            !PersianIntentEngine.isExplicitlyNegated(head)
+            !PersianIntentEngine.isExplicitlyNegated(head) &&
+            !hasReminderPrefix(head)
     }
 
     fun isExplicitPhoneCommand(input: String): Boolean {
         val text = PersianIntentEngine.canonicalize(input)
         val head = explicitPhoneCommandHead(text) ?: return false
         return !PersianIntentEngine.isInformationRequest(head) &&
-            !PersianIntentEngine.isExplicitlyNegated(head)
+            !PersianIntentEngine.isExplicitlyNegated(head) &&
+            !hasReminderPrefix(head)
     }
+
+    private fun hasReminderPrefix(text: String): Boolean =
+        listOf("یادت باشه", "یادم بنداز", "یادآوری کن", "یادم باشه").any {
+            PersianIntentEngine.containsPhrase(text, it)
+        }
 
     private fun explicitPhoneCommandHead(text: String): String? {
         val markers = listOf("زنگ بزن", "تماس بگیر", "تماس برقرار کن", "شماره بگیر")
