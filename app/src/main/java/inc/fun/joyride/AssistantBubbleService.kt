@@ -654,7 +654,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             target == PersianCommandUnderstanding.Target.LANGUAGE -> openSettings(Settings.ACTION_LOCALE_SETTINGS, "تنظیمات زبان باز شد.")
             target == PersianCommandUnderstanding.Target.DATE_TIME -> openSettings(Settings.ACTION_DATE_SETTINGS, "تنظیمات تاریخ و ساعت باز شد.")
-            target == PersianCommandUnderstanding.Target.ACCESSIBILITY -> openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS, "تنظیمات دسترسی‌پذیری باز شد.")
+            target == PersianCommandUnderstanding.Target.ACCESSIBILITY -> open(
+                Intent(this, AssistantPermissionActivity::class.java),
+                "راهنمای داخل برنامه برای فعال‌سازی Accessibility باز شد."
+            )
             target == PersianCommandUnderstanding.Target.APPS -> openSettings(Settings.ACTION_APPLICATION_SETTINGS, "فهرست برنامه‌ها باز شد.")
             target == PersianCommandUnderstanding.Target.PRIVACY -> openSettings(Settings.ACTION_PRIVACY_SETTINGS, "تنظیمات حریم خصوصی باز شد.")
             target == PersianCommandUnderstanding.Target.SPEAKERPHONE -> {
