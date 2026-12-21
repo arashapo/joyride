@@ -21,6 +21,7 @@ import android.media.AudioAttributes
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.telephony.SmsManager
+import android.telecom.TelecomManager
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
@@ -948,7 +949,12 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             )
             return
         }
-        open(Intent(Intent.ACTION_CALL, Uri.parse("tel:$number")), "در حال برقراری تماس…")
+        val callUri = Uri.parse("tel:$number")
+        val placed = runCatching {
+            getSystemService(TelecomManager::class.java).placeCall(callUri, android.os.Bundle())
+        }.isSuccess
+        if (placed) reply("در حال برقراری تماس…")
+        else open(Intent(Intent.ACTION_CALL, callUri), "در حال برقراری تماس…")
     }
 
     private fun placeCallToContact(name: String) {
