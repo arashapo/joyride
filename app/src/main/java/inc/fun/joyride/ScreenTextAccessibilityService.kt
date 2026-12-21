@@ -49,6 +49,10 @@ class ScreenTextAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val request = pendingToggle ?: return
         val root = rootInActiveWindow ?: return
+        val activePackage = root.packageName?.toString().orEmpty()
+        if (!activePackage.contains("settings", ignoreCase = true) &&
+            !activePackage.contains("systemui", ignoreCase = true)
+        ) return
         val switch = findMatchingSwitch(root, request.aliases) ?: return
         if (switch.isChecked == request.enable) {
             toggleResult = true
