@@ -20,8 +20,12 @@ object PersianTranscriptSelector {
                 PersianCommandUnderstanding.Kind.QUESTION -> "QUESTION"
                 PersianCommandUnderstanding.Kind.NEGATED -> "NEGATED"
                 PersianCommandUnderstanding.Kind.AMBIGUOUS -> "AMBIGUOUS"
-                PersianCommandUnderstanding.Kind.SEARCH -> "SEARCH"
-                PersianCommandUnderstanding.Kind.APP_LAUNCH -> "APP_LAUNCH"
+                PersianCommandUnderstanding.Kind.SEARCH -> {
+                    val query = PersianIntentEngine.extractSearchQuery(candidate)
+                    "SEARCH:${query.ifBlank { PersianIntentEngine.canonicalize(candidate) }}"
+                }
+                PersianCommandUnderstanding.Kind.APP_LAUNCH ->
+                    "APP_LAUNCH:${PersianIntentEngine.canonicalize(candidate)}"
                 else -> "UNKNOWN"
             }
             val score = when (parsed.kind) {
