@@ -57,6 +57,9 @@ object ConversationPrivacyPolicy {
     /** Filters legacy history too, not just new turns written after this policy was added. */
     fun filterSafeTurns(turns: List<Pair<String, String>>): List<Pair<String, String>> =
         turns.filter { (role, text) -> shouldStore(role, text) }
+
+    fun filterSafePreferences(values: List<String>): List<String> =
+        values.filter { it.isNotBlank() && shouldStore("user", it) }
 }
 
 /** Small, bounded, on-device conversation history. No network access. */
@@ -88,11 +91,14 @@ class ConversationMemory(context: Context) {
     @Synchronized
     fun savedPreferences(): List<String> {
         val items = readPreferences()
-        return (0 until items.length()).mapNotNull { index ->
-            items.optString(index).takeIf { value ->
-                value.isNotBlank() && ConversationPrivacyPolicy.shouldStore("user", value)
-            }
+        val raw = (0 until items.length()).map { items.optString(it) }
+        val safe = ConversationPrivacyPolicy.filterSafePreferences(raw)
+        if (safe.size != items.length()) {
+            val sanitized = JSONArray()
+            safe.forEach(sanitized::put)
+            prefs.edit().putString(preferencesKey, sanitized.toString()).apply()
         }
+        return safe
     }
 
     @Synchronized
