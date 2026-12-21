@@ -235,7 +235,7 @@ class PersianAssistantCoreTest {
 
     
 
-    @Test fun rejectsConflictingSearchSpeechHypotheses() {
+    @Test fun extractsSearchQueriesWithoutChangingIntentClassification() {
         val first = "جستجو درباره آب و هوا"
         val second = "جستجو درباره قیمت دلار"
         assertEquals(PersianCommandUnderstanding.Kind.SEARCH, PersianCommandUnderstanding.understand(first).kind)
