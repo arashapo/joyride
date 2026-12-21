@@ -974,6 +974,14 @@ class PersianAssistantCoreTest {
             List(20) { "دوربین رو باز کن" }.joinToString(" و بعد ")
         )
         assertEquals(20, twentySteps?.size)
+
+        val reminderPlan = AssistantCommandPlanner.createPlan(
+            "دوربین رو باز کن و بعدش فردا ساعت ۹ صبح یادم بنداز با علی تماس بگیر"
+        )
+        assertEquals(
+            listOf("دوربین رو باز کن", "فردا ساعت ۹ صبح یادم بنداز با علی تماس بگیر"),
+            reminderPlan
+        )
     }
 
     @Test fun rejectsUnsafeAmbiguousAndOverlongMultiStepPlans() {
