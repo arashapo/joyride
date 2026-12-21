@@ -1324,4 +1324,26 @@ class PersianAssistantCoreTest {
         )
     }
 
+
+    @Test fun distinguishesDisallowedEnabledStateFromNegatedAction() {
+        listOf(
+            "نمیخوام بلوتوث روشن بشه",
+            "نمیخوام وای فای فعال بشه",
+            "نمی‌خوام هات اسپات وصل بشه",
+            "نمیخوام موقعیت مکانی روشن باشه"
+        ).forEach { phrase ->
+            val result = PersianCommandUnderstanding.understand(phrase)
+            assertEquals(phrase, PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertEquals(phrase, PersianCommandUnderstanding.Operation.DISABLE, result.operation)
+        }
+        listOf(
+            "بلوتوث رو روشن نکن",
+            "وای فای رو فعال نکن",
+            "هات اسپات رو وصل نکن"
+        ).forEach { phrase ->
+            assertEquals(phrase, PersianCommandUnderstanding.Kind.NEGATED,
+                PersianCommandUnderstanding.understand(phrase).kind)
+        }
+    }
+
 }
