@@ -649,6 +649,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     }
                 }
             }
+            target == PersianCommandUnderstanding.Target.READ_TEXT -> readVisibleScreenText()
             target == PersianCommandUnderstanding.Target.CAMERA -> open(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد.")
             target == PersianCommandUnderstanding.Target.MUSIC -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), "برنامه موسیقی باز شد.")
             target == PersianCommandUnderstanding.Target.MAPS -> {
@@ -660,6 +661,26 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             target == PersianCommandUnderstanding.Target.SETTINGS -> openSettings(Settings.ACTION_SETTINGS, "تنظیمات باز شد.")
             else -> reply("این فرمان در فهرست دستورات قابل اجرای فعلی حباب پشتیبانی نمی‌شود؛ لطفاً درخواست را دقیق‌تر بیان کنید.")
+        }
+    }
+
+    private fun readVisibleScreenText() {
+        val text = ScreenTextAccessibilityService.readVisibleText()
+        if (text.isNullOrBlank()) {
+            reply("متنی از صفحه دریافت نشد؛ دسترسی خواندن صفحه را فعال کنید و دوباره تلاش کنید.")
+            return
+        }
+        val spoken = text.take(3500)
+        lastReplyMessage = if (spoken.length < text.length) {
+            "متن صفحه طولانی بود؛ بخش ابتدایی آن خوانده شد."
+        } else {
+            "خواندن متن صفحه تمام شد."
+        }
+        showStatus("در حال خواندن متن صفحه…", STATE_WORKING)
+        if (speechReady) {
+            tts?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "screen_text_read")
+        } else {
+            reply("صدای فارسی آماده نیست. متن صفحه: $spoken")
         }
     }
 
