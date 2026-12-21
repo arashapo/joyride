@@ -47,6 +47,9 @@ class OfflinePersianAsr(context: Context) {
         val token = ++sessionToken
         cancelled = false
         worker.execute {
+            // A queued recognition request may outlive a stop/close call.
+            // Do not begin a model download or touch native resources for it.
+            if (isCancelled(token)) return@execute
             try {
                 val files = ensureModel(onStatus, token)
                 if (isCancelled(token)) return@execute
