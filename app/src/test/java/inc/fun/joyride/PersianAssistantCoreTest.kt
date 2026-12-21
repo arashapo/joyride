@@ -253,6 +253,20 @@ class PersianAssistantCoreTest {
         )
     }
 
+    @Test fun rejectsConflictingAppLaunchSpeechHypotheses() {
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(listOf("تلگرام رو باز کن", "واتساپ رو باز کن"))
+        )
+    }
+
+    @Test fun rejectsConflictingSearchSpeechHypotheses() {
+        assertEquals(
+            null,
+            PersianTranscriptSelector.select(listOf("جستجو درباره آب و هوا", "جستجو درباره قیمت دلار"))
+        )
+    }
+
     @Test fun keepsFirstHypothesisForGeneralConversation() {
         assertEquals(
             "امروز چه خبر است؟",
