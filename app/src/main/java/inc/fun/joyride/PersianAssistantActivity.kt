@@ -443,24 +443,6 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun openSettings(action: String, message: String) {
-        if (android.os.Build.VERSION.SDK_INT >= 29) {
-            startActivity(Intent(action))
-            say(message)
-        } else {
-            startActivity(Intent(Settings.ACTION_SETTINGS))
-            say("تنظیمات باز شد")
-        }
-    }
-
-    private fun launch(intent: Intent, message: String) {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (intent.resolveActivity(packageManager) != null) {
-            startActivity(intent)
-            say(message)
-        } else say("برنامه مناسب روی گوشی پیدا نشد.")
-    }
-
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 41) {
