@@ -155,8 +155,8 @@ object PersianIntentEngine {
     fun extractContactName(input: String): String? {
         val text = canonicalize(input)
         val patterns = listOf(
-            Regex("""(?:به|برای|با)\s+(.+?)\s+(?:زنگ\s+بزن(?:ی)?|تماس\s+بگیر(?:ی)?|پیام\s+بده|پیامک\s+بده|پیام\s+بفرست|پیامک\s+بفرست)(?:\s|$)"""),
-            Regex("""(?:زنگ\s+بزن(?:ی)?|تماس\s+بگیر(?:ی)?|پیام\s+بده|پیامک\s+بده)\s+به\s+(.+)$""")
+            Regex("""(?:به|برای|با)\s+(.+?)\s+(?:زنگ\s+بزن(?:ی)?|تماس\s+بگیر(?:ی)?|پیام\s+بده|پیامک\s+بده|پیام\s+بفرست|پیامک\s+بفرست|اس\s+ام\s+اس\s+(?:بده|بفرست))(?:\s|$)"""),
+            Regex("""(?:زنگ\s+بزن(?:ی)?|تماس\s+بگیر(?:ی)?|پیام\s+بده|پیامک\s+بده|پیام\s+بفرست|پیامک\s+بفرست|اس\s+ام\s+اس\s+(?:بده|بفرست))\s+به\s+(.+)$""")
         )
         val name = patterns.firstNotNullOfOrNull { pattern ->
             pattern.find(text)?.groupValues?.getOrNull(1)?.trim()
@@ -175,7 +175,7 @@ object PersianIntentEngine {
     fun extractExplicitMessageBody(input: String): String {
         // Preserve the user's exact message text; do not canonicalize the body.
         val raw = input.trim()
-        val actionMarkers = listOf("پیامک بده", "پیام بده")
+        val actionMarkers = listOf("پیامک بده", "پیام بده", "پیام بفرست", "پیامک بفرست", "اس ام اس بده", "اس ام اس بفرست")
         val actionMatch = actionMarkers.mapNotNull { candidate ->
             raw.indexOf(candidate).takeIf { it >= 0 }?.let { it to candidate }
         }.minByOrNull { it.first }
