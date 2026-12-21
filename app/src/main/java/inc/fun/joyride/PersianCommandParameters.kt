@@ -53,8 +53,15 @@ object PersianCommandParameters {
     fun parseTimerSeconds(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
         if (text.isBlank()) return null
-        val numberPattern = "(\\d+|نیم|صفر|یک|اول|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|بیست|سی|چهل|پنجاه|شصت)"
-        val durationPattern = Regex(numberPattern + "\\s*(ساعت|دقیقه|ثانیه)")
+        val unitWords = listOf("یک", "اول", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه")
+            .joinToString("|") { Regex.escape(it) }
+        val tensWords = listOf("بیست", "سی", "چهل", "پنجاه", "شصت")
+            .joinToString("|") { Regex.escape(it) }
+        val compoundNumber = "(?:$tensWords)\\s+و\\s+(?:$unitWords)"
+        val simpleNumbers = numbers.keys.sortedByDescending { it.length }
+            .joinToString("|") { Regex.escape(it) }
+        val numberPattern = "(\\\\d+|نیم|$compoundNumber|$simpleNumbers)"
+        val durationPattern = Regex(numberPattern + "\\\\s*(ساعت|دقیقه|ثانیه)")
         var total = 0L
         var found = false
         durationPattern.findAll(text).forEach { match ->
