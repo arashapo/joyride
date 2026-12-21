@@ -7,7 +7,7 @@ package inc.`fun`.joyride
  */
 object PersianCommandUnderstanding {
     enum class Kind { ACTION, QUESTION, SEARCH, APP_LAUNCH, NEGATED, AMBIGUOUS, UNKNOWN }
-    enum class Operation { ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, PLAY, PAUSE, NEXT, PREVIOUS, ASK, UNSPECIFIED }
+    enum class Operation { ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, PLAY, PAUSE, NEXT, PREVIOUS, READ, ASK, UNSPECIFIED }
 
     enum class Target(val canonical: String, val phrases: List<String>) {
         WIFI("وای فای", listOf("وای فای", "وایفای", "wifi", "wi fi", "وایرلس", "اینترنت بی سیم", "شبکه بی سیم", "شبکه اینترنت بی سیم", "دیتای وای فای")),
@@ -79,6 +79,7 @@ object PersianCommandUnderstanding {
         "صداشو کم کن", "آروم تر کن", "آروم‌تر کن", "آروم کن", "کاهش بده", "تا آخر کم کن",
         "یه مقدار کمترش کن", "کمی پایین‌تر بیارش", "بذار روی کمترین حالت", "کمترش کن لطفا")
     private val setPhrases = listOf("تنظیم کن", "تنظیمش کن", "بذار", "قرار بده", "ثبت کن")
+    private val readPhrases = listOf("بخون", "بخوان", "برام بخون", "برام بخوان", "اعلان ها رو بخون", "اعلان ها را بخوان")
     private val openPhrases = listOf("باز کن", "بازش کن", "باز کنی", "بازش کنی", "اجرا کن", "نشون بده", "برو به",
         "واردش شو", "برو داخلش", "برنامه رو بیار بالا", "صفحه اش رو باز کن")
 
@@ -113,8 +114,11 @@ object PersianCommandUnderstanding {
             Target.BATTERY, Target.HOTSPOT -> result.operation in setOf(
                 Operation.ENABLE, Operation.DISABLE, Operation.OPEN, Operation.UNSPECIFIED
             )
+            Target.NOTIFICATIONS -> result.operation in setOf(
+                Operation.OPEN, Operation.READ, Operation.UNSPECIFIED
+            )
             Target.LANGUAGE, Target.DATE_TIME, Target.ACCESSIBILITY,
-            Target.APPS, Target.PRIVACY, Target.SETTINGS, Target.NOTIFICATIONS,
+            Target.APPS, Target.PRIVACY, Target.SETTINGS,
             Target.DISPLAY, Target.SOUND, Target.STORAGE, Target.SECURITY,
             Target.ACCOUNTS, Target.DATA_USAGE -> result.operation in setOf(
                 Operation.OPEN, Operation.UNSPECIFIED
@@ -187,7 +191,7 @@ object PersianCommandUnderstanding {
 
     private fun actionCore(text: String): String {
         val actionMarkers = enablePhrases + disablePhrases + increasePhrases +
-            decreasePhrases + setPhrases + openPhrases
+            decreasePhrases + setPhrases + readPhrases + openPhrases
         val actionRanges = actionMarkers.flatMap { marker ->
             val ranges = mutableListOf<Pair<Int, Int>>()
             var from = 0
@@ -367,6 +371,9 @@ object PersianCommandUnderstanding {
             target == Target.REMINDER && listOf("یادم بنداز", "یادآوری کن", "یادم باشه", "یادت باشه", "یادآورم کن", "یادآور شو").any {
                 PersianIntentEngine.containsPhrase(commandText, it)
             } -> Operation.SET
+            target == Target.NOTIFICATIONS && readPhrases.any {
+                PersianIntentEngine.containsPhrase(commandText, it)
+            } -> Operation.READ
             enablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.ENABLE
             disablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DISABLE
             increasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.INCREASE
