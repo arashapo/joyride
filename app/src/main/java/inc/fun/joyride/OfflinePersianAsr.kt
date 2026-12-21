@@ -27,6 +27,7 @@ class OfflinePersianAsr(context: Context) {
     companion object {
         private const val SAMPLE_RATE = 16_000
         private const val MAX_SECONDS = 30
+        private const val MIN_MODEL_BYTES = 110_000_000L
         private const val MODEL_REPO =
             "https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.0-sherpa-onnx/resolve/main/"
     }
@@ -124,7 +125,7 @@ class OfflinePersianAsr(context: Context) {
         val dir = File(appContext.filesDir, "persian_asr_rizeh_pizeh").apply { mkdirs() }
         val model = File(dir, "model.onnx")
         val tokens = File(dir, "tokens.txt")
-        if (model.length() < 100_000_000L) {
+        if (model.length() < MIN_MODEL_BYTES) {
             postStatus(onStatus, "دریافت یک‌بارهٔ مدل فارسی (حدود ۱۱۷ مگابایت)…", token)
             download("${MODEL_REPO}model.onnx", model, token)
         }
@@ -132,7 +133,7 @@ class OfflinePersianAsr(context: Context) {
             postStatus(onStatus, "دریافت واژگان مدل فارسی…", token)
             download("${MODEL_REPO}tokens.txt", tokens, token)
         }
-        check(model.length() >= 100_000_000L && tokens.length() >= 1_000L) {
+        check(model.length() >= MIN_MODEL_BYTES && tokens.length() >= 1_000L) {
             "فایل‌های مدل فارسی ناقص هستند"
         }
         return model to tokens
