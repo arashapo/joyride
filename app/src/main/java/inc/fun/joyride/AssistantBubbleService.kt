@@ -62,6 +62,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private lateinit var localModel: LocalModelAssistant
     private var bubbleState = STATE_IDLE
     private var listening = false
+    private var recognitionGeneration = 0
     private var serviceDestroyed = false
     private var speechReady = false
     private var pendingConfirmation: PersianCommandUnderstanding.Result? = null
@@ -266,7 +267,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
 
     private fun stopListening(message: String = "شنیدن متوقف شد.") {
         listening = false
-        runCatching { recognizer?.cancel() }
+        recognitionGeneration++
+        val activeRecognizer = recognizer
+        recognizer = null
+        runCatching { activeRecognizer?.cancel(); activeRecognizer?.destroy() }
         demoteFromMicrophone()
         showStatus(message, STATE_IDLE)
     }
@@ -288,15 +292,19 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             showStatus("تشخیص گفتار آفلاین روی این نسخه اندروید در دسترس نیست.", STATE_IDLE)
             return
         }
-        if (recognizer == null) {
-            try {
-                createRecognizer()
-            } catch (error: Exception) {
-                listening = false
-                demoteFromMicrophone()
-                showStatus("ساخت موتور گفتار آفلاین ممکن نشد: ${error.message ?: "خطای نامشخص"}", STATE_IDLE)
-                return
-            }
+        // Give every listening session a fresh recognizer and generation token.
+        // Late callbacks from a cancelled session can never complete a newer command.
+        val previousRecognizer = recognizer
+        recognizer = null
+        runCatching { previousRecognizer?.cancel(); previousRecognizer?.destroy() }
+        val sessionId = ++recognitionGeneration
+        try {
+            createRecognizer(sessionId)
+        } catch (error: Exception) {
+            listening = false
+            demoteFromMicrophone()
+            showStatus("ساخت موتور گفتار آفلاین ممکن نشد: ${error.message ?: "خطای نامشخص"}", STATE_IDLE)
+            return
         }
         val speech = recognizer ?: run {
             demoteFromMicrophone()
@@ -319,25 +327,26 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun createRecognizer() {
+    private fun createRecognizer(sessionId: Int) {
         recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this).apply {
             setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
-                    if (serviceDestroyed) return
+                    if (serviceDestroyed || sessionId != recognitionGeneration) return
                     listening = true
                     setBubbleState(STATE_LISTENING)
                 }
                 override fun onBeginningOfSpeech() {
-                    if (!serviceDestroyed) setBubbleState(STATE_LISTENING)
+                    if (!serviceDestroyed && sessionId == recognitionGeneration) setBubbleState(STATE_LISTENING)
                 }
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {
-                    if (!serviceDestroyed) setBubbleState(STATE_WORKING, "در حال بررسی فرمان…")
+                    if (!serviceDestroyed && sessionId == recognitionGeneration) setBubbleState(STATE_WORKING, "در حال بررسی فرمان…")
                 }
                 override fun onError(error: Int) {
-                    if (serviceDestroyed || !listening) return
+                    if (serviceDestroyed || sessionId != recognitionGeneration || !listening) return
                     listening = false
+                    recognitionGeneration++
                     demoteFromMicrophone()
                     val message = when (error) {
                         SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "بسته زبان فارسی آفلاین نصب نیست."
@@ -351,8 +360,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     showStatus(message, STATE_IDLE)
                 }
                 override fun onResults(results: Bundle?) {
-                    if (serviceDestroyed) return
+                    if (serviceDestroyed || sessionId != recognitionGeneration || !listening) return
                     listening = false
+                    recognitionGeneration++
                     demoteFromMicrophone()
                     val hypotheses = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                     val phrase = PersianTranscriptSelector.select(hypotheses)
