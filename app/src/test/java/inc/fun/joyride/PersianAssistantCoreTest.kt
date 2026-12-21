@@ -1141,4 +1141,17 @@ class PersianAssistantCoreTest {
     }
 
 
+    @Test fun recognizesOnDemandNotificationReadingSeparatelyFromSettings() {
+        val read = PersianCommandUnderstanding.understand("اعلان های گوشی رو بخون")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, read.kind)
+        assertEquals(PersianCommandUnderstanding.Target.NOTIFICATIONS, read.target)
+        assertEquals(PersianCommandUnderstanding.Operation.READ, read.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(read))
+
+        val settings = PersianCommandUnderstanding.understand("اعلان های گوشی رو باز کن")
+        assertEquals(PersianCommandUnderstanding.Target.NOTIFICATIONS, settings.target)
+        assertEquals(PersianCommandUnderstanding.Operation.OPEN, settings.operation)
+    }
+
+
 }
