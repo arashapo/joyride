@@ -512,6 +512,10 @@ class PersianAssistantCoreTest {
     }
 
     @Test fun extractsOnlyExplicitPersianMapDestinations() {
+        assertEquals(
+            PersianCommandUnderstanding.Target.MAPS,
+            PersianCommandUnderstanding.understand("مسیر به تهران").target
+        )
         assertEquals("تهران", PersianIntentEngine.extractMapDestination("مسیر به تهران رو نشون بده"))
         assertEquals("فرودگاه", PersianIntentEngine.extractMapDestination("مسیر از خانه تا فرودگاه"))
         assertEquals("شیراز", PersianIntentEngine.extractMapDestination("نقشه شیراز رو باز کن"))
