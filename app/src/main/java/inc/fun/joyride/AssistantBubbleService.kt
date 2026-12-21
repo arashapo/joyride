@@ -693,7 +693,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     while (cursor.moveToNext()) {
                         val displayName = PersianIntentEngine.canonicalize(cursor.getString(nameIndex).orEmpty())
                         val number = PersianIntentEngine.normalizePhoneNumber(cursor.getString(numberIndex).orEmpty())
-                        if (number.isNotBlank() && (displayName == requested || displayName.contains(requested) || requested.contains(displayName))) add(number)
+                        if (displayName.isNotBlank() && number.isNotBlank() &&
+                            (displayName == requested || displayName.contains(requested) || requested.contains(displayName))
+                        ) add(number)
                     }
                 }.distinct()
             }.orEmpty()
