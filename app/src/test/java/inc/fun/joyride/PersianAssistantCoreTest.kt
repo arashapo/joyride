@@ -167,7 +167,11 @@ class PersianAssistantCoreTest {
     }
 
     @Test fun extractsOnlyExplicitPostCallDtmfDigits() {
-        assertEquals("125", PersianIntentEngine.extractPostCallDtmf("با ۱۲۵ تماس بگیر و بعد از تماس اعداد ۱، ۲، ۵ را بزن"))
+        val spokenCall = "با ۱۲۵ تماس بگیر و بعد از تماس اعداد ۱، ۲، ۵ را بزن"
+        val callIntent = PersianCommandUnderstanding.understand(spokenCall)
+        assertEquals(PersianCommandUnderstanding.Target.PHONE, callIntent.target)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(callIntent))
+        assertEquals("125", PersianIntentEngine.extractPostCallDtmf(spokenCall))
         assertEquals("42", PersianIntentEngine.extractPostCallDtmf("زنگ بزن به ۱۲۵، سپس کد ۴۲ را وارد کن"))
         assertEquals(null, PersianIntentEngine.extractPostCallDtmf("با شماره ۱۲۵ تماس بگیر"))
         assertEquals(null, PersianIntentEngine.extractPostCallDtmf("بعد از تماس با علی صحبت کن"))
