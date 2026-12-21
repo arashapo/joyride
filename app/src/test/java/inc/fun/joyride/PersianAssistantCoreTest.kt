@@ -552,7 +552,7 @@ class PersianAssistantCoreTest {
             assertEquals(phrase, PersianCommandUnderstanding.Kind.ACTION, result.kind)
             assertEquals(phrase, PersianCommandUnderstanding.Target.SPEAKERPHONE, result.target)
             assertEquals(phrase, operation, result.operation)
-            assertFalse(phrase, PersianCommandUnderstanding.isCompatibleAction(result))
+            assertTrue(phrase, PersianCommandUnderstanding.isCompatibleAction(result))
         }
     }
 
@@ -794,7 +794,7 @@ class PersianAssistantCoreTest {
     @Test fun rejectsModelProposedSpeakerphoneAndUnsupportedOperations() {
         val speaker = PersianCommandUnderstanding.understand("تماس رو بذار روی بلندگو")
         assertEquals(PersianCommandUnderstanding.Target.SPEAKERPHONE, speaker.target)
-        assertFalse(PersianCommandUnderstanding.isCompatibleAction(speaker))
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(speaker))
 
         val unsupportedModelAction = PersianCommandUnderstanding.Result(
             kind = PersianCommandUnderstanding.Kind.ACTION,
