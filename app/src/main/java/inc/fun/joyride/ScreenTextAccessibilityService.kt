@@ -276,11 +276,13 @@ class ScreenTextAccessibilityService : AccessibilityService() {
 
     private fun extractVisibleText(): String {
         val roots = windows.mapNotNull { it.root }
+        // Read only the foreground app. Falling back to an arbitrary window can
+        // return stale content from a background browser or another app.
         val root = roots.firstOrNull {
             it.packageName?.toString() != packageName && it.isFocused
-        } ?: roots.firstOrNull {
+        } ?: rootInActiveWindow?.takeIf {
             it.packageName?.toString() != packageName
-        } ?: rootInActiveWindow ?: return ""
+        } ?: return ""
         val collected = linkedSetOf<String>()
         collectText(root, collected)
         return collected.joinToString(separator = ". ").take(3500)
