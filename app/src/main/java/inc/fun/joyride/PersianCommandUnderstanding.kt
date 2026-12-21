@@ -127,6 +127,20 @@ object PersianCommandUnderstanding {
         return "$page باز شد."
     }
 
+    fun isExplicitMessageCommand(input: String): Boolean {
+        val text = PersianIntentEngine.canonicalize(input)
+        val head = explicitMessageCommandHead(text) ?: return false
+        return !PersianIntentEngine.isInformationRequest(head) &&
+            !PersianIntentEngine.isExplicitlyNegated(head)
+    }
+
+    fun isExplicitPhoneCommand(input: String): Boolean {
+        val text = PersianIntentEngine.canonicalize(input)
+        val head = explicitPhoneCommandHead(text) ?: return false
+        return !PersianIntentEngine.isInformationRequest(head) &&
+            !PersianIntentEngine.isExplicitlyNegated(head)
+    }
+
     private fun explicitPhoneCommandHead(text: String): String? {
         val markers = listOf("زنگ بزن", "تماس بگیر", "تماس برقرار کن", "شماره بگیر")
         val match = markers.mapNotNull { marker ->
