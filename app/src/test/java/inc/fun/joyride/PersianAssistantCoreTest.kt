@@ -488,6 +488,10 @@ class PersianAssistantCoreTest {
             PersianCommandUnderstanding.Target.MESSAGES,
             PersianCommandUnderstanding.understand("به علی پیام بفرست ممنون").target
         )
+        assertEquals(
+            PersianCommandUnderstanding.Target.MESSAGES,
+            PersianCommandUnderstanding.understand("به علی پیام بفرستم سلام").target
+        )
         assertEquals("علی", PersianIntentEngine.extractContactName("به علی پیام بفرست ممنون"))
         assertEquals("علی", PersianIntentEngine.extractContactName("به علی پیامک بفرست ممنون"))
         assertEquals("ممنون", PersianIntentEngine.extractExplicitMessageBody("به علی پیام بفرست ممنون"))
