@@ -819,7 +819,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             target == PersianCommandUnderstanding.Target.READ_TEXT -> readVisibleScreenText()
             target == PersianCommandUnderstanding.Target.CAMERA -> open(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد.")
-            target == PersianCommandUnderstanding.Target.MUSIC -> startMusicPlayback()
+            target == PersianCommandUnderstanding.Target.MUSIC -> controlMusic(operation)
             target == PersianCommandUnderstanding.Target.MAPS -> {
                 val destination = PersianIntentEngine.extractMapDestination(raw)
                 val query = URLEncoder.encode(destination, "UTF-8")
@@ -963,6 +963,46 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         } else if (Build.VERSION.SDK_INT >= 29) {
             runCatching { startForeground(NOTIFICATION_ID, lastNotification) }
         }
+    }
+
+    private fun controlMusic(operation: PersianCommandUnderstanding.Operation) {
+        if (operation == PersianCommandUnderstanding.Operation.PLAY ||
+            operation == PersianCommandUnderstanding.Operation.OPEN ||
+            operation == PersianCommandUnderstanding.Operation.UNSPECIFIED
+        ) {
+            startMusicPlayback()
+            return
+        }
+        val controller = runCatching {
+            val manager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
+            manager.getActiveSessions(ComponentName(this, MediaControlNotificationListener::class.java))
+                .firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+                ?: manager.getActiveSessions(ComponentName(this, MediaControlNotificationListener::class.java)).firstOrNull()
+        }.getOrNull()
+        if (controller == null) {
+            reply("برنامه‌ای در حال پخش موسیقی نیست یا دسترسی اعلان‌ها فعال نشده است.")
+            return
+        }
+        val controls = controller.transportControls
+        val action: () -> Unit = when (operation) {
+            PersianCommandUnderstanding.Operation.PAUSE -> ({ controls.pause() })
+            PersianCommandUnderstanding.Operation.NEXT -> ({ controls.skipToNext() })
+            PersianCommandUnderstanding.Operation.PREVIOUS -> ({ controls.skipToPrevious() })
+            else -> {
+                reply("این فرمان کنترل موسیقی پشتیبانی نمی‌شود.")
+                return
+            }
+        }
+        runCatching { action() }
+            .onSuccess {
+                val message = when (operation) {
+                    PersianCommandUnderstanding.Operation.PAUSE -> "درخواست توقف پخش به برنامه موسیقی ارسال شد."
+                    PersianCommandUnderstanding.Operation.NEXT -> "درخواست رفتن به آهنگ بعدی ارسال شد."
+                    else -> "درخواست رفتن به آهنگ قبلی ارسال شد."
+                }
+                reply(message)
+            }
+            .onFailure { reply("برنامه موسیقی این فرمان را نپذیرفت.") }
     }
 
     private fun startMusicPlayback() {
