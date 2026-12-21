@@ -42,10 +42,12 @@ class OfflinePersianAsr(context: Context) {
     @Volatile private var closed = false
     private var recognizer: OfflineRecognizer? = null
 
+    @Synchronized
     fun start(
         onStatus: (String) -> Unit,
         onResult: (String?, String?) -> Unit
     ) {
+        if (closed) return
         val token = ++sessionToken
         cancelled = false
         worker.execute {
@@ -95,6 +97,7 @@ class OfflinePersianAsr(context: Context) {
         runCatching { activeConnection?.disconnect() }
     }
 
+    @Synchronized
     fun close() {
         if (closed) return
         closed = true
