@@ -94,3 +94,25 @@ object PersianCommandParameters {
         return total.takeIf { it in 1L..86_400L }?.toInt()
     }
 }
+
+/** Recognizes common formal and colloquial Persian questions about today's date and current time. */
+object PersianDateTimeIntent {
+    private val dateQuestions = listOf(
+        "امروز چندمه", "امروز چندم", "تاریخ امروز", "امروز چه تاریخیه",
+        "امروز تاریخ چنده", "امروز تاریخ چندمه", "تاریخ امروز چیه",
+        "امروز چه روزیه", "امروز چه روزی", "امروز چند شنبه", "امروز چندشنبه",
+        "امروز روز چنده", "امروز چه روزی از هفته است", "امروز چه روزی هست"
+    )
+    private val timeQuestions = listOf(
+        "ساعت چنده", "ساعت چند است", "ساعت چند شده", "ساعت الان چنده",
+        "الان ساعت چنده", "الان چه ساعتیه", "الان ساعت چند", "الان چند است",
+        "وقت چنده", "زمان الان چیه", "ساعت به چنده"
+    )
+
+    fun isDateQuestion(input: String): Boolean =
+        dateQuestions.any { PersianIntentEngine.containsPhrase(input, it) }
+
+    fun isTimeQuestion(input: String): Boolean =
+        timeQuestions.any { PersianIntentEngine.containsPhrase(input, it) }
+}
+
