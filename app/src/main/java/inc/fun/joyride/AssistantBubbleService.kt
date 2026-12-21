@@ -810,7 +810,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 }
             }
             target == PersianCommandUnderstanding.Target.REMINDER -> createReminder(command)
-            target == PersianCommandUnderstanding.Target.CONTACTS -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS), "مخاطبین باز شد.")
+            target == PersianCommandUnderstanding.Target.CONTACTS -> {
+                if (operation == PersianCommandUnderstanding.Operation.READ) readContactNumber(raw)
+                else open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS), "مخاطبین باز شد.")
+            }
             target == PersianCommandUnderstanding.Target.FILES -> open(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, "انتخاب‌گر فایل باز شد.")
             target == PersianCommandUnderstanding.Target.TIMER -> {
                 val seconds = PersianCommandParameters.parseTimerSeconds(command)
@@ -1353,6 +1356,21 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         }.getOrElse {
             reply("خواندن مخاطبین ممکن نشد؛ مجوز مخاطبین را بررسی کنید.")
             null
+        }
+    }
+
+    /** Reads a phone number only for an explicitly named contact lookup request. */
+    private fun readContactNumber(raw: String) {
+        val name = PersianIntentEngine.extractContactLookupName(raw)
+        if (name.isNullOrBlank()) {
+            replyTransient("نام مخاطب را مشخص کنید؛ مثلاً «شماره علی چنده؟».")
+            return
+        }
+        val numbers = findContactNumbers(name) ?: return
+        when (numbers.size) {
+            0 -> replyTransient("مخاطبی با نام «$name» پیدا نشد.")
+            1 -> replyTransient("شماره ثبت‌شده برای «$name» این است: ${numbers.single()}")
+            else -> replyTransient("برای «$name» چند شماره ثبت شده است؛ برای حفظ دقت، شماره اصلی را در مخاطبین مشخص کنید.")
         }
     }
 
