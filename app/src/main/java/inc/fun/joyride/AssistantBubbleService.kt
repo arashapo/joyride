@@ -822,7 +822,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private fun readVisibleScreenText() {
         val text = ScreenTextAccessibilityService.readVisibleText()
         if (text.isNullOrBlank()) {
-            reply("متنی از صفحه دریافت نشد؛ دسترسی خواندن صفحه را فعال کنید و دوباره تلاش کنید.")
+            open(
+                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                "برای خواندن متن صفحه، دسترسی خواندن صفحه را یک‌بار فعال کنید و سپس فرمان را تکرار کنید."
+            )
             return
         }
         val spoken = text.take(3500)
