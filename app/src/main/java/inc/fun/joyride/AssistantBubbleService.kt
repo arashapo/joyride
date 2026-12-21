@@ -622,7 +622,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             target == PersianCommandUnderstanding.Target.MUSIC -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), "برنامه موسیقی باز شد.")
             target == PersianCommandUnderstanding.Target.MAPS -> open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=")), "نقشه باز شد.")
             target == PersianCommandUnderstanding.Target.SETTINGS -> openSettings(Settings.ACTION_SETTINGS, "تنظیمات باز شد.")
-            else -> reply("فرمان را شنیدم، اما هنوز اجرای این نوع درخواست از روی گوی به سرویس منتقل نشده است.")
+            else -> reply("این فرمان در فهرست دستورات قابل اجرای فعلی حباب پشتیبانی نمی‌شود؛ لطفاً درخواست را دقیق‌تر بیان کنید.")
         }
     }
 
