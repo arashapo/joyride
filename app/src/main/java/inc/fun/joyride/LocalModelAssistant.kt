@@ -44,7 +44,10 @@ class LocalModelAssistant private constructor(private val context: Context) {
 
     /** Must be called on the single model worker. Allows the bubble to load lazily. */
     private fun loadExistingOnWorker(onState: ((String) -> Unit)? = null) {
-        if (engine != null) return
+        if (engine != null) {
+            onState?.let { callback -> main.post { callback("مدل هوش مصنوعی آفلاین آماده است.") } }
+            return
+        }
         val modelFile = File(context.filesDir, "assistant-model.litertlm")
         val temporaryFile = File(context.filesDir, "assistant-model.litertlm.tmp")
         val backupFile = File(context.filesDir, "assistant-model.litertlm.bak")
