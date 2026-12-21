@@ -219,7 +219,7 @@ class LocalModelAssistant private constructor(private val context: Context) {
                                 "همیشه دستورها و تحلیل داخلی را فارسی در نظر بگیر، اما خروجی را فقط به شکل یک شیء JSON بده. " +
                                 "هیچ فرمانی را اجرا نکن و هیچ کار تازه‌ای پیشنهاد یا اختراع نکن. " +
                                 "مقادیر مجاز kind: ACTION, QUESTION, AMBIGUOUS, NEGATED, UNKNOWN. " +
-                                "مقادیر مجاز target: WIFI, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, BRIGHTNESS, CAMERA, MUSIC, READ_TEXT, MAPS, ALARM, PHONE, MESSAGES, CALENDAR, CONTACTS, FILES, TIMER, SETTINGS. " +
+                                "مقادیر مجاز target: WIFI, BLUETOOTH, AIRPLANE, LOCATION, BATTERY, HOTSPOT, LANGUAGE, DATE_TIME, ACCESSIBILITY, APPS, PRIVACY, VOLUME, SPEAKERPHONE, BRIGHTNESS, CAMERA, MUSIC, READ_TEXT, MAPS, ALARM, PHONE, MESSAGES, CALENDAR, CONTACTS, FILES, TIMER, SETTINGS. " +
                                 "مقادیر مجاز operation: ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, PLAY, ASK, UNSPECIFIED. " +
                                 "برای ACTION فقط یک هدف و یک عملیات مجاز انتخاب کن؛ اگر چند هدف وجود دارد AMBIGUOUS بده. " +
                                 "APPS فقط به معنی بازکردن مدیریت برنامه‌های نصب‌شده است؛ برای اجرای برنامه‌ای با نام مشخص از APPS استفاده نکن. " +
@@ -227,6 +227,10 @@ class LocalModelAssistant private constructor(private val context: Context) {
                                 "اگر جمله انجام کاری را منع یا نفی می‌کند NEGATED بده. اگر مطمئن نیستی یا هدف پشتیبانی نمی‌شود UNKNOWN بده. " +
                                 "هیچ فرمان دلخواه، نام بسته برنامه، نشانی اینترنتی یا کد تولید نکن. " +
                                 "معنای کل جمله را بفهم، نه صرفاً وجود یک واژه را. " +
+                                "نمونه‌ها: «به علی زنگ بزن» یعنی ACTION/PHONE/UNSPECIFIED؛ «به علی پیام بده» یعنی ACTION/MESSAGES/UNSPECIFIED؛ " +
+                                "«آهنگ بذار» یعنی ACTION/MUSIC/PLAY؛ «متن صفحه رو بخون» یعنی ACTION/READ_TEXT/OPEN؛ " +
+                                "«بلندگو رو روشن کن» یعنی ACTION/SPEAKERPHONE/ENABLE و «بلندگو رو خاموش کن» یعنی ACTION/SPEAKERPHONE/DISABLE؛ " +
+                                "«وای فای رو خاموش نکن» یعنی NEGATED. این نمونه‌ها فقط الگو هستند و باید کل جمله بررسی شود. " +
                                 "«صدای گوشی را نمی‌شنوم» فرمان افزایش صدا نیست. " +
                                 "«میشه اینترنت رو برام قطع کنی؟» فقط وقتی ACTION و DISABLE است که درخواست روشن باشد. " +
                                 "«نمی‌خوام بلوتوث روشن بشه» حتماً NEGATED است. " +
