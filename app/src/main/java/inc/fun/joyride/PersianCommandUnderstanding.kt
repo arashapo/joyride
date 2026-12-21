@@ -32,6 +32,7 @@ object PersianCommandUnderstanding {
         PHONE("تلفن", listOf("تلفن", "تماس", "شماره گیر", "شماره گیری", "تماس تلفنی", "شماره بگیر", "شماره رو بگیر", "شماره گیری کن", "تماس برقرار کن", "زنگ بزن", "زنگ بزنم", "زنگ بزنید", "زنگ بزن به", "تماس بگیر", "تماس بگیرم", "تماس بگیرید", "بهش زنگ بزن")),
         MESSAGES("پیامک", listOf("پیامک", "اس ام اس", "sms", "پیام ها", "پیام بده", "پیام بدهم", "پیام بدهید", "پیامک بده", "پیامک بدهم", "پیام بفرست", "پیام بفرستم", "پیام بفرستید", "پیامک بفرست", "پیامک بفرستم", "اس ام اس بده", "اس ام اس بفرست", "متن پیام")),
         CALENDAR("تقویم", listOf("تقویم", "رویداد", "قرار ملاقات", "جلسه")),
+        REMINDER("یادآوری", listOf("یادم بنداز", "یادآوری کن", "یادم باشه", "یادت باشه", "یادآورم کن", "یادآور شو")),
         CONTACTS("مخاطبین", listOf("مخاطبین", "مخاطب", "دفترچه تلفن")),
         FILES("فایل ها", listOf("فایل ها", "فایل های من", "مدیریت فایل", "فایل من")),
         TIMER("تایمر", listOf("تایمر", "زمان سنج", "شمارش معکوس")),
@@ -103,7 +104,7 @@ object PersianCommandUnderstanding {
             Target.MESSAGES, Target.CONTACTS, Target.FILES -> result.operation in setOf(
                 Operation.OPEN, Operation.UNSPECIFIED
             )
-            Target.CALENDAR -> result.operation in setOf(Operation.OPEN, Operation.SET, Operation.UNSPECIFIED)
+            Target.CALENDAR, Target.REMINDER -> result.operation in setOf(Operation.OPEN, Operation.SET, Operation.UNSPECIFIED)
             Target.MUSIC -> result.operation in setOf(Operation.OPEN, Operation.PLAY, Operation.PAUSE, Operation.NEXT, Operation.PREVIOUS, Operation.UNSPECIFIED)
             Target.TIMER -> result.operation in setOf(
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
@@ -359,6 +360,9 @@ object PersianCommandUnderstanding {
             target == Target.MUSIC && listOf("پخش کن", "پخش", "بذار", "بزار", "راه بنداز", "ادامه پخش", "ادامه بده").any {
                 PersianIntentEngine.containsPhrase(commandText, it)
             } -> Operation.PLAY
+            target == Target.REMINDER && listOf("یادم بنداز", "یادآوری کن", "یادم باشه", "یادت باشه", "یادآورم کن", "یادآور شو").any {
+                PersianIntentEngine.containsPhrase(commandText, it)
+            } -> Operation.SET
             enablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.ENABLE
             disablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.DISABLE
             increasePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.INCREASE
