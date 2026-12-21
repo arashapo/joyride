@@ -50,7 +50,7 @@ The local language model answers general questions and uses recent local convers
 Recent conversation history is stored only in the app's private local preferences and is limited to 16 turns. The assistant screen includes a **پاک کردن حافظه گفتگو** action with a confirmation step. Clearing it removes the conversation history and any pending multi-step plan; it does not remove the separately imported local language model.
 
 
-The floating shortcut is enabled by default on first launch and requires Android overlay permission. The service checks the saved preference before restarting, so a disabled shortcut is not automatically revived by Android service restart behavior.
+The floating shortcut is enabled by default on first launch and requires Android overlay permission. The service checks the saved preference before restarting, so a disabled shortcut is not automatically revived by Android service restart behavior. When enabled and overlay permission is still granted, a boot receiver requests restoration of the bubble after device startup and app replacement; microphone access is not started by the receiver and still requires an explicit bubble tap. Android force-stop, OEM battery policies, and revoked overlay permission can prevent automatic restoration.
 
 ## Persian language understanding
 
@@ -79,6 +79,6 @@ The floating bubble is enabled by default on first launch. The app requests the 
 - SMS opens the system messaging composer. Text is prefilled only when the user explicitly marks it (for example, `متن پیام: ...`); the user reviews and sends it.
 - The optional LiteRT-LM classifier is still user-supplied and runs locally. Its classification now preserves the original spoken phrase so phone numbers and other command details are not discarded. Model output is routed through the same allowlisted handlers and confirmation flow as deterministic commands.
 - Continuous on-device speech recognition retries after temporary no-match and timeout errors. If an offline Persian TTS voice is unavailable, the app does not silently switch to a network voice.
-- The floating bubble stores its position and clamps it to the current screen bounds when recreated. Drag behavior and restoration still require physical-device testing across rotations, display sizes, and OEM power-management settings.
+- The floating bubble stores its position and clamps it to the current screen bounds when recreated. Drag behavior, reboot restoration, and persistence across display sizes and OEM power-management settings still require physical-device testing.
 
 Android restricts direct changes to some system toggles. For those controls, the assistant opens the relevant system settings panel rather than bypassing Android permissions or security restrictions. The app cannot directly enable/disable every protected setting. No physical-device test has yet verified the listed flows, contact-picker behavior, offline Persian recognition/TTS availability, overlay persistence, or model quality.
