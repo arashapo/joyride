@@ -1223,4 +1223,31 @@ class PersianAssistantCoreTest {
         assertTrue(PersianCommandUnderstanding.isCompatibleAction(inbox))
     }
 
+
+
+    @Test fun distinguishesRequestedOffStateFromProhibitedAction() {
+        val spokenOff = PersianCommandUnderstanding.understand("بلوتوث روشن نباشه")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, spokenOff.kind)
+        assertEquals(PersianCommandUnderstanding.Target.BLUETOOTH, spokenOff.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, spokenOff.operation)
+
+        val preferenceOff = PersianCommandUnderstanding.understand("نمیخوام وای فای روشن باشه")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, preferenceOff.kind)
+        assertEquals(PersianCommandUnderstanding.Target.WIFI, preferenceOff.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, preferenceOff.operation)
+
+        val keepOff = PersianCommandUnderstanding.understand("هات اسپات خاموش باشه")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, keepOff.kind)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, keepOff.operation)
+
+        assertEquals(
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.understand("بلوتوث رو روشن نکن").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.NEGATED,
+            PersianCommandUnderstanding.understand("نمیخوام بلوتوث رو روشن کنی").kind
+        )
+    }
+
 }
