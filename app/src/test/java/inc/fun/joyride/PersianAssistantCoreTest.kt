@@ -317,6 +317,17 @@ class PersianAssistantCoreTest {
         )
     }
 
+    @Test fun recognizesSpeakerphoneEnableAndDisableCommands() {
+        val enable = PersianCommandUnderstanding.understand("بلندگو را روشن کن")
+        val disable = PersianCommandUnderstanding.understand("بلندگو را خاموش کن")
+        assertEquals(PersianCommandUnderstanding.Target.SPEAKERPHONE, enable.target)
+        assertEquals(PersianCommandUnderstanding.Operation.ENABLE, enable.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(enable))
+        assertEquals(PersianCommandUnderstanding.Target.SPEAKERPHONE, disable.target)
+        assertEquals(PersianCommandUnderstanding.Operation.DISABLE, disable.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(disable))
+    }
+
     @Test fun recognizesTheCoreHandsFreePhoneCommands() {
         val call = PersianCommandUnderstanding.understand("به علی زنگ بزن")
         assertEquals(PersianCommandUnderstanding.Target.PHONE, call.target)
