@@ -312,9 +312,12 @@ object PersianCommandUnderstanding {
         }
         val hasSpeakerRouting = listOf("بلندگو", "اسپیکر", "speakerphone")
             .any { PersianIntentEngine.containsPhrase(commandText, it) }
-        val relevantMatches = if (hasSpeakerRouting) {
-            matches.filter { it.first != Target.PHONE && it.first != Target.VOLUME }
-        } else matches
+        val hasReminderCommand = matches.any { it.first == Target.REMINDER }
+        val relevantMatches = when {
+            hasSpeakerRouting -> matches.filter { it.first != Target.PHONE && it.first != Target.VOLUME }
+            hasReminderCommand -> matches.filter { it.first != Target.PHONE && it.first != Target.MESSAGES }
+            else -> matches
+        }
         // Generic category words must not compete with a more specific settings target:
         // "تنظیمات بلوتوث" means the Bluetooth panel, not two separate targets.
         val hasSpecificSettingsTarget = relevantMatches.any {
