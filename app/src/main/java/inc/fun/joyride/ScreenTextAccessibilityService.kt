@@ -221,7 +221,10 @@ class ScreenTextAccessibilityService : AccessibilityService() {
         return null
     }
 
-    override fun onInterrupt() = Unit
+    override fun onInterrupt() {
+        cancelToggle()
+        cancelDtmf()
+    }
 
     override fun onDestroy() {
         if (activeService === this) activeService = null
