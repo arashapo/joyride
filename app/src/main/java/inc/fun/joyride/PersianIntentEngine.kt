@@ -172,7 +172,8 @@ object PersianIntentEngine {
         ).forEach { suffix ->
             if (destination.endsWith(suffix)) destination = destination.removeSuffix(suffix).trim()
         }
-        return destination.removeSuffix(" رو").removeSuffix(" را").trim()
+        destination = destination.removeSuffix(" رو").removeSuffix(" را").trim()
+        return destination.takeUnless { it == "رو" || it == "را" }.orEmpty()
     }
 
     /** Extracts an explicitly named contact from common Persian call/SMS phrasing. */
