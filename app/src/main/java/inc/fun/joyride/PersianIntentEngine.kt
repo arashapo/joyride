@@ -167,7 +167,10 @@ object PersianIntentEngine {
         } ?: return null
         val cleaned = name
             .removePrefix("آقای ").removePrefix("اقای ")
-            .removePrefix("خانم ").removePrefix("جناب ")
+            .removePrefix("خانم ").removePrefix("جناب ").removePrefix("دکتر ")
+            .removeSuffix(" یه").removeSuffix(" یک")
+            .removeSuffix(" جان").removeSuffix(" عزیز")
+            .removeSuffix(" لطفا").removeSuffix(" لطفاً")
             .trim()
         return cleaned.takeIf {
             it.isNotBlank() && it.length <= 80 && it.any(Char::isLetter) &&
