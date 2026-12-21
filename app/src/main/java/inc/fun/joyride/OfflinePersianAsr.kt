@@ -93,7 +93,7 @@ class OfflinePersianAsr(context: Context) {
         cancelled = true
         sessionToken++
         // Stop the blocking read; the worker owns final release in its finally block.
-        runCatching { audioRecord?.stop() }
+        audioRecord?.let { recorder -> synchronized(recorder) { runCatching { recorder.stop() } } }
         runCatching { activeConnection?.disconnect() }
     }
 
@@ -105,7 +105,7 @@ class OfflinePersianAsr(context: Context) {
         sessionToken++
         // Interrupt a blocking AudioRecord.read(); the worker releases the
         // recorder in its finally block and owns the native recognizer handle.
-        runCatching { audioRecord?.stop() }
+        audioRecord?.let { recorder -> synchronized(recorder) { runCatching { recorder.stop() } } }
         runCatching { activeConnection?.disconnect() }
         // Queue native cleanup behind the active recognition task. Releasing
         // Sherpa while decode() is running can race JNI and crash the process.
@@ -223,7 +223,10 @@ class OfflinePersianAsr(context: Context) {
         val silenceLimit = SAMPLE_RATE * 11 / 10
         val startLimit = SAMPLE_RATE * 6
         try {
-            recorder.startRecording()
+            synchronized(recorder) {
+                if (isCancelled(token)) return FloatArray(0)
+                recorder.startRecording()
+            }
             while (!isCancelled(token) && count < capacity) {
                 val read = recorder.read(buffer, 0, buffer.size)
                 if (read < 0) throw IllegalStateException("خواندن صدای میکروفون ناموفق بود: $read")
