@@ -885,7 +885,29 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "تقویم باز شد.")
                 }
             }
-            target == PersianCommandUnderstanding.Target.REMINDER -> createReminder(command)
+            target == PersianCommandUnderstanding.Target.REMINDER -> {
+                val request = ReminderCommandParser.parse(command)
+                when (request.action) {
+                    ReminderCommandParser.Action.LIST -> listReminders()
+                    ReminderCommandParser.Action.CANCEL_ALL -> {
+                        val count = ReminderScheduler.cancelAll(this)
+                        replyTransient(if (count == 0) "یادآوری فعالی وجود ندارد." else "$count یادآوری لغو شد.")
+                    }
+                    ReminderCommandParser.Action.CANCEL_MATCHING -> {
+                        when (val result = ReminderScheduler.cancelByTitle(this, request.titleQuery)) {
+                            is ReminderCancelResult.Cancelled ->
+                                replyTransient("یادآوری «${result.reminder.title}» لغو شد.")
+                            ReminderCancelResult.NotFound ->
+                                replyTransient("یادآوری مطابق «${request.titleQuery}» پیدا نشد.")
+                            ReminderCancelResult.Ambiguous ->
+                                replyTransient("چند یادآوری با این عنوان پیدا شد؛ عنوان دقیق‌تری بگویید.")
+                        }
+                    }
+                    ReminderCommandParser.Action.CANCEL_NEEDS_TITLE ->
+                        replyTransient("عنوان یادآوری را مشخص کنید؛ یا بگویید «همه یادآوری‌ها را لغو کن».")
+                    ReminderCommandParser.Action.NONE -> createReminder(command)
+                }
+            }
             target == PersianCommandUnderstanding.Target.CONTACTS -> {
                 if (operation == PersianCommandUnderstanding.Operation.READ) readContactNumber(raw)
                 else open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS), "مخاطبین باز شد.")
@@ -1176,6 +1198,24 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         }.onFailure {
             reply("ثبت یادآوری ممکن نشد؛ تنظیمات اعلان‌ها و باتری گوشی را بررسی کنید.")
         }
+    }
+
+    private fun listReminders() {
+        val reminders = ReminderScheduler.list(this)
+        if (reminders.isEmpty()) {
+            replyTransient("یادآوری فعالی ثبت نشده است.")
+            return
+        }
+        val dateFormat = android.icu.text.DateFormat.getDateTimeInstance(
+            android.icu.text.DateFormat.MEDIUM,
+            android.icu.text.DateFormat.SHORT,
+            Locale.forLanguageTag("fa-IR-u-ca-persian")
+        )
+        val summary = reminders.take(10).joinToString("؛ ") { reminder ->
+            "«${reminder.title}» در ${dateFormat.format(Date(reminder.triggerAtMillis))}"
+        }
+        val suffix = if (reminders.size > 10) "؛ و ${reminders.size - 10} مورد دیگر" else ""
+        replyTransient("یادآوری‌های ثبت‌شده: $summary$suffix")
     }
 
     private fun createCalendarEvent(command: String) {
