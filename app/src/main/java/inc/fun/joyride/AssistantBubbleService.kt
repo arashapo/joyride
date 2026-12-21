@@ -87,7 +87,6 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         } else {
             TextToSpeech(this, this)
         }
-        localModel.loadExisting { message -> if (message.startsWith("بارگذاری مدل انجام نشد")) showStatus(message, STATE_IDLE) }
     }
 
     private fun createNotificationChannel() {
