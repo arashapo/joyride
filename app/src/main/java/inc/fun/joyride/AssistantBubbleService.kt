@@ -15,12 +15,8 @@ import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import android.os.IBinder
 import android.provider.Settings
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
@@ -56,7 +52,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private var bubble: TextView? = null
     private var statusView: TextView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
-    private var recognizer: SpeechRecognizer? = null
+    private var offlineAsr: OfflinePersianAsr? = null
     private var tts: TextToSpeech? = null
     private lateinit var memory: ConversationMemory
     private lateinit var localModel: LocalModelAssistant
@@ -267,9 +263,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private fun stopListening(message: String = "شنیدن متوقف شد.") {
         listening = false
         recognitionGeneration++
-        val activeRecognizer = recognizer
-        recognizer = null
-        runCatching { activeRecognizer?.cancel(); activeRecognizer?.destroy() }
+        runCatching { offlineAsr?.stop() }
         demoteFromMicrophone()
         showStatus(message, STATE_IDLE)
     }
@@ -289,140 +283,68 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             showStatus("اندروید اجازه فعال‌کردن میکروفون در پس‌زمینه را نداد؛ برنامه را یک‌بار باز و مجوزها را بررسی کنید.", STATE_IDLE)
             return
         }
-        if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            demoteFromMicrophone()
-            showStatus("تشخیص گفتار آفلاین روی این نسخه اندروید در دسترس نیست.", STATE_IDLE)
-            return
-        }
-        // Give every listening session a fresh recognizer and generation token.
-        // Late callbacks from a cancelled session can never complete a newer command.
-        val previousRecognizer = recognizer
-        recognizer = null
-        runCatching { previousRecognizer?.cancel(); previousRecognizer?.destroy() }
+
+        // Use the bundled Sherpa runtime instead of Android SpeechRecognizer.
+        // This avoids platform service disconnects (error 11) and Android's
+        // missing Persian offline-language-pack limitation.
         val sessionId = ++recognitionGeneration
-        try {
-            createRecognizer(sessionId)
-        } catch (error: Exception) {
-            listening = false
-            demoteFromMicrophone()
-            showStatus("ساخت موتور گفتار آفلاین ممکن نشد: ${error.message ?: "خطای نامشخص"}", STATE_IDLE)
-            return
-        }
-        val speech = recognizer ?: run {
-            demoteFromMicrophone()
-            showStatus("موتور تشخیص گفتار آماده نشد.", STATE_IDLE)
-            return
-        }
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-        }
         listening = true
-        setBubbleState(STATE_LISTENING)
-        try { speech.startListening(intent) }
-        catch (error: Exception) {
-            listening = false
-            recognitionGeneration++
-            runCatching { speech.cancel(); speech.destroy() }
-            if (recognizer === speech) recognizer = null
-            demoteFromMicrophone()
-            showStatus("شروع شنیدن ممکن نشد: ${error.message ?: "خطای نامشخص"}", STATE_IDLE)
-        }
+        setBubbleState(STATE_WORKING, "موتور تشخیص فارسی آماده می‌شود…")
+        val engine = offlineAsr ?: OfflinePersianAsr(this).also { offlineAsr = it }
+        engine.start(
+            onStatus = { message ->
+                if (!serviceDestroyed && sessionId == recognitionGeneration && listening) {
+                    val state = if (message.contains("دریافت") || message.contains("تبدیل")) STATE_WORKING else STATE_LISTENING
+                    showStatus(message, state)
+                }
+            },
+            onResult = { phrase, error ->
+                if (serviceDestroyed || sessionId != recognitionGeneration || !listening) return@start
+                listening = false
+                recognitionGeneration++
+                demoteFromMicrophone()
+                if (error != null) {
+                    showStatus(error, STATE_IDLE)
+                } else if (phrase.isNullOrBlank()) {
+                    showStatus("فرمان واضح نبود؛ لطفاً دوباره بگویید.", STATE_IDLE)
+                } else {
+                    handleRecognizedPhrase(phrase)
+                }
+            }
+        )
     }
 
-    private fun createRecognizer(sessionId: Int) {
-        recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this).apply {
-            setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) {
-                    if (serviceDestroyed || sessionId != recognitionGeneration) return
-                    listening = true
-                    setBubbleState(STATE_LISTENING)
-                }
-                override fun onBeginningOfSpeech() {
-                    if (!serviceDestroyed && sessionId == recognitionGeneration) setBubbleState(STATE_LISTENING)
-                }
-                override fun onRmsChanged(rmsdB: Float) {}
-                override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {
-                    if (!serviceDestroyed && sessionId == recognitionGeneration) setBubbleState(STATE_WORKING, "در حال بررسی فرمان…")
-                }
-                override fun onError(error: Int) {
-                    if (serviceDestroyed || sessionId != recognitionGeneration || !listening) return
-                    listening = false
-                    recognitionGeneration++
-                    demoteFromMicrophone()
-                    // Android error 11 is ERROR_SERVER_DISCONNECTED. The platform recognizer
-                    // instance is no longer usable; release it so the next tap creates a fresh one.
-                    val failedRecognizer = recognizer
-                    recognizer = null
-                    runCatching { failedRecognizer?.destroy() }
-                    val message = when (error) {
-                        SpeechRecognizer.ERROR_SERVER_DISCONNECTED ->
-                            "ارتباط سرویس تشخیص گفتار قطع شد (کد ۱۱). موتور آزاد شد؛ دوباره گوی را لمس کنید."
-                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
-                            "بسته زبان فارسی برای موتور آفلاین اندروید نصب نیست."
-                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
-                            "موتور آفلاین فعلی فارسی را پشتیبانی نمی‌کند؛ Tiny Ava فقط صدای خروجی است، نه تشخیص گفتار."
-                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
-                            "مجوز میکروفون داده نشده است."
-                        SpeechRecognizer.ERROR_NO_MATCH ->
-                            "گفتار واضح تشخیص داده نشد؛ دوباره لمس کنید."
-                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                            "صدایی دریافت نشد؛ دوباره لمس کنید."
-                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
-                            "موتور گفتار مشغول است؛ چند لحظه بعد دوباره تلاش کنید."
-                        else -> "خطای تشخیص گفتار (کد $error)."
-                    }
-                    showStatus(message, STATE_IDLE)
-                }
-                override fun onResults(results: Bundle?) {
-                    if (serviceDestroyed || sessionId != recognitionGeneration || !listening) return
-                    listening = false
-                    recognitionGeneration++
-                    demoteFromMicrophone()
-                    val hypotheses = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                    val phrase = PersianTranscriptSelector.select(hypotheses)
-                    if (phrase.isNullOrBlank()) {
-                        showStatus("فرمان واضح نبود؛ لطفاً دوباره بگویید.", STATE_IDLE)
-                    } else {
-                        memory.add("user", phrase)
-                        showStatus(phrase, STATE_WORKING)
-                        if (pendingPlan.isNotEmpty()) {
-                            val answer = PersianIntentEngine.canonicalize(phrase)
-                            if (PersianIntentEngine.matchesAny(answer, "بله", "آره", "تأیید", "تایید", "ادامه بده", "مرحله بعد", "بعدی", "شروع کن")) {
-                                planAwaitingStart = false
-                                executePlannedStep()
-                            } else if (PersianIntentEngine.matchesAny(answer, "نه", "خیر", "لغو", "انصراف", "متوقف کن")) {
-                                clearPendingPlan()
-                                reply("ادامه مراحل لغو شد.")
-                            } else {
-                                reply("برای شروع یا ادامه مراحل، بگویید ادامه بده؛ برای لغو بگویید نه.")
-                            }
-                            return
-                        }
-                        val pending = pendingConfirmation
-                        if (pending != null) {
-                            val answer = PersianIntentEngine.canonicalize(phrase)
-                            pendingConfirmation = null
-                            val original = pendingConfirmationText
-                            pendingConfirmationText = ""
-                            if (PersianIntentEngine.matchesAny(answer, "بله", "آره", "درسته", "تأیید", "تایید", "انجام بده")) {
-                                executeCommand(original, pending)
-                            } else if (PersianIntentEngine.matchesAny(answer, "نه", "خیر", "لغو", "انصراف")) {
-                                reply("عملیات لغو شد و هیچ تغییری اعمال نکردم.")
-                            } else {
-                                reply("پاسخ تأیید روشن نبود؛ عملیات لغو شد.")
-                            }
-                        } else {
-                            executeCommand(phrase)
-                        }
-                    }
-                }
-                override fun onPartialResults(partialResults: Bundle?) {}
-                override fun onEvent(eventType: Int, params: Bundle?) {}
-            })
+    private fun handleRecognizedPhrase(phrase: String) {
+        memory.add("user", phrase)
+        showStatus(phrase, STATE_WORKING)
+        if (pendingPlan.isNotEmpty()) {
+            val answer = PersianIntentEngine.canonicalize(phrase)
+            if (PersianIntentEngine.matchesAny(answer, "بله", "آره", "تأیید", "تایید", "ادامه بده", "مرحله بعد", "بعدی", "شروع کن")) {
+                planAwaitingStart = false
+                executePlannedStep()
+            } else if (PersianIntentEngine.matchesAny(answer, "نه", "خیر", "لغو", "انصراف", "متوقف کن")) {
+                clearPendingPlan()
+                reply("ادامه مراحل لغو شد.")
+            } else {
+                reply("برای شروع یا ادامه مراحل، بگویید ادامه بده؛ برای لغو بگویید نه.")
+            }
+            return
+        }
+        val pending = pendingConfirmation
+        if (pending != null) {
+            val answer = PersianIntentEngine.canonicalize(phrase)
+            pendingConfirmation = null
+            val original = pendingConfirmationText
+            pendingConfirmationText = ""
+            if (PersianIntentEngine.matchesAny(answer, "بله", "آره", "درسته", "تأیید", "تایید", "انجام بده")) {
+                executeCommand(original, pending)
+            } else if (PersianIntentEngine.matchesAny(answer, "نه", "خیر", "لغو", "انصراف")) {
+                reply("عملیات لغو شد و هیچ تغییری اعمال نکردم.")
+            } else {
+                reply("پاسخ تأیید روشن نبود؛ عملیات لغو شد.")
+            }
+        } else {
+            executeCommand(phrase)
         }
     }
 
@@ -858,8 +780,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         // Ignore asynchronous recognizer/model/TTS callbacks after service teardown begins.
         serviceDestroyed = true
         listening = false
-        runCatching { recognizer?.cancel(); recognizer?.destroy() }
-        recognizer = null
+        runCatching { offlineAsr?.close() }
+        offlineAsr = null
         runCatching { tts?.stop(); tts?.shutdown() }
         tts = null
         runCatching { localModel.close() }
