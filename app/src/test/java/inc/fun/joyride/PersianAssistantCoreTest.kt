@@ -166,6 +166,13 @@ class PersianAssistantCoreTest {
         )
     }
 
+    @Test fun extractsOnlyExplicitPostCallDtmfDigits() {
+        assertEquals("125", PersianIntentEngine.extractPostCallDtmf("با ۱۲۵ تماس بگیر و بعد از تماس اعداد ۱، ۲، ۵ را بزن"))
+        assertEquals("42", PersianIntentEngine.extractPostCallDtmf("زنگ بزن به ۱۲۵، سپس کد ۴۲ را وارد کن"))
+        assertEquals(null, PersianIntentEngine.extractPostCallDtmf("با شماره ۱۲۵ تماس بگیر"))
+        assertEquals(null, PersianIntentEngine.extractPostCallDtmf("بعد از تماس با علی صحبت کن"))
+    }
+
     @Test fun normalizesArabicLettersAndDigits() {
         assertEquals("کیفیت 123", PersianTextNormalizer.normalize("كیفيت ۱۲۳"))
     }
