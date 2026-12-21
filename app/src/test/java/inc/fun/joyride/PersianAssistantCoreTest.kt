@@ -308,6 +308,14 @@ class PersianAssistantCoreTest {
         val call = PersianCommandUnderstanding.understand("به علی زنگ بزن")
         assertEquals(PersianCommandUnderstanding.Target.PHONE, call.target)
         assertEquals(PersianCommandUnderstanding.Kind.ACTION, call.kind)
+        assertEquals(
+            PersianCommandUnderstanding.Kind.ACTION,
+            PersianCommandUnderstanding.understand("به علی زنگ بزن ببین جواب میده؟").kind
+        )
+        assertEquals(
+            PersianCommandUnderstanding.Kind.QUESTION,
+            PersianCommandUnderstanding.understand("چطور به علی زنگ بزنم؟").kind
+        )
 
         val sms = PersianCommandUnderstanding.understand("به علی پیام بده: سلام حالت چطوره؟")
         assertEquals(PersianCommandUnderstanding.Target.MESSAGES, sms.target)
