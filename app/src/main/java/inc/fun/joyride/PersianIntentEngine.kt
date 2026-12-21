@@ -188,7 +188,14 @@ object PersianIntentEngine {
     fun extractExplicitMessageBody(input: String): String {
         // Preserve the user's exact message text; do not canonicalize the body.
         val raw = input.trim()
-        val actionMarkers = listOf("پیامک بده", "پیام بده", "پیام بفرست", "پیامک بفرست", "اس ام اس بده", "اس ام اس بفرست")
+        val actionMarkers = listOf(
+            "اس ام اس بفرستید", "اس ام اس بفرستم", "اس ام اس بفرست",
+            "اس ام اس بدهید", "اس ام اس بدهم", "اس ام اس بده",
+            "پیامک بفرستید", "پیامک بفرستم", "پیامک بفرست",
+            "پیامک بدهید", "پیامک بدهم", "پیامک بده",
+            "پیام بفرستید", "پیام بفرستم", "پیام بفرست",
+            "پیام بدهید", "پیام بدهم", "پیام بده"
+        )
         val actionMatch = actionMarkers.mapNotNull { candidate ->
             raw.indexOf(candidate).takeIf { it >= 0 }?.let { it to candidate }
         }.minByOrNull { it.first }
