@@ -77,6 +77,13 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private val continuousListenRunnable = Runnable {
         if (!serviceDestroyed && !listening && isContinuousListeningEnabled()) beginListening()
     }
+    private val pendingConfirmationTimeout = Runnable {
+        if (pendingConfirmation != null) {
+            pendingConfirmation = null
+            pendingConfirmationText = ""
+            reply("مهلت تأیید فرمان تمام شد؛ برای اجرای آن دوباره درخواست بدهید.")
+        }
+    }
     private var pendingConfirmation: PersianCommandUnderstanding.Result? = null
     private var pendingConfirmationText: String = ""
     private var pendingSmsDestination: String? = null
@@ -292,6 +299,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private fun stopListening(message: String = "شنیدن متوقف شد.") {
         continuousListenHandler.removeCallbacks(continuousListenRunnable)
         commandGeneration++
+        continuousListenHandler.removeCallbacks(pendingConfirmationTimeout)
         pendingConfirmation = null
         pendingConfirmationText = ""
         listening = false
@@ -409,6 +417,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         val pending = pendingConfirmation
         if (pending != null) {
             val answer = PersianIntentEngine.canonicalize(phrase)
+            continuousListenHandler.removeCallbacks(pendingConfirmationTimeout)
             pendingConfirmation = null
             val original = pendingConfirmationText
             pendingConfirmationText = ""
@@ -577,6 +586,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     PersianCommandUnderstanding.Kind.ACTION -> {
                         pendingConfirmation = modelResult
                         pendingConfirmationText = raw
+                        continuousListenHandler.removeCallbacks(pendingConfirmationTimeout)
+                        continuousListenHandler.postDelayed(pendingConfirmationTimeout, 60_000L)
                         val target = modelResult.target?.canonical ?: "فرمان"
                         reply("برداشت من «$target» است. برای تأیید، گوی را دوباره لمس کنید و بگویید بله؛ برای لغو بگویید نه.")
                     }
@@ -1300,6 +1311,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         // Ignore asynchronous recognizer/model/TTS callbacks after service teardown begins.
         serviceDestroyed = true
         commandGeneration++
+        continuousListenHandler.removeCallbacks(pendingConfirmationTimeout)
         pendingConfirmation = null
         pendingConfirmationText = ""
         continuousListenHandler.removeCallbacks(continuousListenRunnable)
