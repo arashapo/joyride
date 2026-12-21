@@ -5,7 +5,7 @@ package inc.`fun`.joyride
  * commands that map to existing allowlisted handlers; each step needs a tap.
  */
 object AssistantCommandPlanner {
-    private val separators = Regex("""\s+(?:و\s+بعد(?:ش)?|و\s+سپس|بعد\s+از\s+(?:اون|آن)|بعد(?:ش)?|سپس)\s+""")
+    private val separators = Regex("""\s+(?:و\s+بعد(?:ش)?(?!\s+از\s+تماس)|و\s+سپس|بعد\s+از\s+(?:اون|آن)|بعد(?:ش)?(?!\s+از\s+تماس)|سپس)\s+""")
 
     fun hasExplicitSequence(raw: String): Boolean = separators.containsMatchIn(raw)
 
