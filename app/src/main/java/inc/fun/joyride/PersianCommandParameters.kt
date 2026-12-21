@@ -84,19 +84,19 @@ object PersianCommandParameters {
             .joinToString("|") { Regex.escape(it) }
         val spokenNumber = "(?:(?:بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود)\\s+و\\s+(?:یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه)|$numberWords)"
         text = text.replace(
-            Regex("""ساعت\\s*(?:\\d{1,2}(?::\\d{1,2})?|$spokenNumber)(?:\\s+(?:صبح|شب|عصر|ظهر))?"""),
+            Regex("""ساعت\s*(?:\d{1,2}(?::\d{1,2})?|$spokenNumber)(?:\s+(?:صبح|شب|عصر|ظهر))?"""),
             " "
         )
-        text = text.replace(Regex("""(?<![\\p{L}])(?:پس\\s+فردا|فردا|امروز)(?![\\p{L}])"""), " ")
+        text = text.replace(Regex("""(?<![\p{L}])(?:پس\s+فردا|فردا|امروز)(?![\p{L}])"""), " ")
         listOf(
             "لطفا", "لطفاً", "در تقویم", "توی تقویم", "تو تقویم",
             "رویداد", "قرار ملاقات", "ثبت کن", "اضافه کن", "ایجاد کن",
             "بذار", "بگذار", "تنظیم کن", "برای", "رو", "را"
         ).forEach { phrase ->
-            text = text.replace(Regex("""(?<![\\p{L}])""" + Regex.escape(phrase) + """(?![\\p{L}])"""), " ")
+            text = text.replace(Regex("""(?<![\p{L}])""" + Regex.escape(phrase) + """(?![\p{L}])"""), " ")
         }
         val title = text.replace(Regex("""[،,;؛.!؟?]+"""), " ")
-            .replace(Regex("""\\s+"""), " ").trim()
+            .replace(Regex("""\s+"""), " ").trim()
         if (title.isBlank() || title.length > 100) return null
         return CalendarEventDetails(title, dayOffset, time)
     }
