@@ -697,6 +697,14 @@ class PersianAssistantCoreTest {
 
 
 
+    @Test fun parsesPersianAlarmTimesWithoutGuessingInvalidValues() {
+        assertEquals(7 to 30, PersianCommandParameters.parseAlarmTime("آلارم ساعت ۷:۳۰ صبح"))
+        assertEquals(19 to 15, PersianCommandParameters.parseAlarmTime("ساعت ۱۹:۱۵"))
+        assertEquals(12 to 0, PersianCommandParameters.parseAlarmTime("ساعت دوازده"))
+        assertEquals(null, PersianCommandParameters.parseAlarmTime("آلارم ساعت ۲۵:۷۰"))
+        assertEquals(null, PersianCommandParameters.parseAlarmTime("برای بعداً آلارم بذار"))
+    }
+
     @Test fun plansOnlyExplicitlySequencedSupportedPersianActions() {
         val plan = AssistantCommandPlanner.createPlan(
             "وای فای رو روشن کن و بعد بلوتوث رو روشن کن"
