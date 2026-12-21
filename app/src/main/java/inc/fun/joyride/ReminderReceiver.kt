@@ -86,7 +86,7 @@ object ReminderScheduler {
         write(context, remaining)
     }
 
-    /** Retries only overdue notifications; future alarms are left untouched. */
+    /** Retries pending alarms and overdue notifications without dropping failures. */
     fun retryDueReminders(context: Context) {
         val current = read(context)
         val remaining = JSONArray()
@@ -97,8 +97,13 @@ object ReminderScheduler {
             val title = item.optString("title")
             val at = item.optLong("at")
             if (id <= 0 || title.isBlank()) continue
-            if (at <= now && postNotification(context, id, title)) continue
-            remaining.put(item)
+            if (at > now) {
+                // Re-register future alarms in case a previous AlarmManager call failed.
+                runCatching { schedulePending(context, id, title, at) }
+                remaining.put(item)
+            } else if (!postNotification(context, id, title)) {
+                remaining.put(item)
+            }
         }
         write(context, remaining)
     }
