@@ -488,15 +488,17 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
         })
 
-        if (!speechReady) {
-            showStatus("صدای فارسی آفلاین پیدا نشد. برای شنیدن پاسخ‌ها، موتور tiny-ava و صدای فارسی آفلاین را نصب کنید.", STATE_IDLE)
-        } else {
-            val label = when (voice?.name) {
-                "fa-IR-parisa-local" -> "پریسا"
-                "fa-IR-mana-local" -> "مانا"
-                else -> "صدای فارسی آفلاین"
+        if (!listening) {
+            if (!speechReady) {
+                showStatus("صدای فارسی آفلاین پیدا نشد. برای شنیدن پاسخ‌ها، موتور tiny-ava و صدای فارسی آفلاین را نصب کنید.", STATE_IDLE)
+            } else {
+                val label = when (voice?.name) {
+                    "fa-IR-parisa-local" -> "پریسا"
+                    "fa-IR-mana-local" -> "مانا"
+                    else -> "صدای فارسی آفلاین"
+                }
+                showStatus("$label فعال شد.", STATE_IDLE)
             }
-            showStatus("$label فعال شد.", STATE_IDLE)
         }
     }
 
