@@ -86,7 +86,8 @@ object PersianCommandUnderstanding {
         val target = result.target ?: return false
         return when (target) {
             Target.VOLUME -> result.operation in setOf(
-                Operation.INCREASE, Operation.DECREASE, Operation.OPEN, Operation.UNSPECIFIED
+                Operation.INCREASE, Operation.DECREASE, Operation.SET,
+                Operation.OPEN, Operation.UNSPECIFIED
             )
             // Speaker routing is attempted only inside a recognized in-call UI window.
             Target.SPEAKERPHONE -> result.operation in setOf(
