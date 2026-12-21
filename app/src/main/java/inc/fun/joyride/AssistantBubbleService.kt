@@ -682,8 +682,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         }.onSuccess {
             reply(if (delta > 0) "روشنایی صفحه افزایش یافت." else "روشنایی صفحه کاهش یافت.")
         }.onFailure {
-            reply("تغییر روشنایی ممکن نشد؛ تنظیمات نمایشگر را باز می‌کنم.")
-            openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تنظیمات نمایشگر باز شد.")
+            openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تغییر مستقیم روشنایی ممکن نشد؛ تنظیمات نمایشگر باز شد.")
         }
     }
 
