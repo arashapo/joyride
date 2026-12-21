@@ -772,8 +772,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private fun toggleSpeakerphone(enable: Boolean) {
         if (!ScreenTextAccessibilityService.isConnected()) {
             open(
-                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
-                "برای کنترل بلندگوی تماس، دسترسی دستیار را یک‌بار در تنظیمات دسترسی‌پذیری فعال کنید."
+                Intent(this, AssistantPermissionActivity::class.java),
+                "برای کنترل بلندگوی تماس و واردکردن اعداد صفحه‌کلید، از بخش Accessibility سرویس Joyride را فعال کنید."
             )
             return
         }
@@ -826,9 +826,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
 
     private fun toggleSetting(action: String, aliases: List<String>, enable: Boolean, label: String) {
         if (!ScreenTextAccessibilityService.requestToggle(aliases, enable)) {
-            openSettings(
-                action,
-                "صفحه تنظیمات $label باز شد؛ برای تغییر صوتی خودکار، یک‌بار دسترسی خواندن صفحه را در دسترسی‌های دستیار فعال کنید."
+            open(
+                Intent(this, AssistantPermissionActivity::class.java),
+                "برای تغییر خودکار $label، سرویس Accessibility را از صفحه دسترسی‌های Joyride فعال کنید؛ سپس فرمان را تکرار کنید."
             )
             return
         }
@@ -1111,9 +1111,15 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private fun placeCallToContact(name: String) {
         val numbers = findContactNumbers(name) ?: return
         when (numbers.size) {
-            0 -> reply("مخاطبی با نام «$name» پیدا نشد.")
+            0 -> {
+                pendingDtmfDigits = null
+                reply("مخاطبی با نام «$name» پیدا نشد.")
+            }
             1 -> placeCall(numbers.single())
-            else -> reply("برای «$name» چند شماره پیدا شد؛ ابتدا شماره اصلی را در مخاطبین مشخص کنید.")
+            else -> {
+                pendingDtmfDigits = null
+                reply("برای «$name» چند شماره پیدا شد؛ ابتدا شماره اصلی را در مخاطبین مشخص کنید.")
+            }
         }
     }
 
