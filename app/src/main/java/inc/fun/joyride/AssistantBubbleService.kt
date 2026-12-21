@@ -353,13 +353,26 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     listening = false
                     recognitionGeneration++
                     demoteFromMicrophone()
+                    // Android error 11 is ERROR_SERVER_DISCONNECTED. The platform recognizer
+                    // instance is no longer usable; release it so the next tap creates a fresh one.
+                    val failedRecognizer = recognizer
+                    recognizer = null
+                    runCatching { failedRecognizer?.destroy() }
                     val message = when (error) {
-                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "بسته زبان فارسی آفلاین نصب نیست."
-                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "تشخیص گفتار آفلاین از فارسی پشتیبانی نمی‌کند."
-                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "مجوز میکروفون داده نشده است."
-                        SpeechRecognizer.ERROR_NO_MATCH -> "گفتار واضح تشخیص داده نشد؛ دوباره لمس کنید."
-                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "صدایی دریافت نشد؛ دوباره لمس کنید."
-                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "موتور گفتار مشغول است؛ دوباره تلاش کنید."
+                        SpeechRecognizer.ERROR_SERVER_DISCONNECTED ->
+                            "ارتباط سرویس تشخیص گفتار قطع شد (کد ۱۱). موتور آزاد شد؛ دوباره گوی را لمس کنید."
+                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+                            "بسته زبان فارسی برای موتور آفلاین اندروید نصب نیست."
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
+                            "موتور آفلاین فعلی فارسی را پشتیبانی نمی‌کند؛ Tiny Ava فقط صدای خروجی است، نه تشخیص گفتار."
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                            "مجوز میکروفون داده نشده است."
+                        SpeechRecognizer.ERROR_NO_MATCH ->
+                            "گفتار واضح تشخیص داده نشد؛ دوباره لمس کنید."
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                            "صدایی دریافت نشد؛ دوباره لمس کنید."
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
+                            "موتور گفتار مشغول است؛ چند لحظه بعد دوباره تلاش کنید."
                         else -> "خطای تشخیص گفتار (کد $error)."
                     }
                     showStatus(message, STATE_IDLE)
