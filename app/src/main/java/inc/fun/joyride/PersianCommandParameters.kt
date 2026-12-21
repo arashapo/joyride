@@ -56,7 +56,7 @@ object PersianCommandParameters {
         if (text.isBlank()) return null
         val unitWords = listOf("یک", "اول", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه")
             .joinToString("|") { Regex.escape(it) }
-        val tensWords = listOf("بیست", "سی", "چهل", "پنجاه", "شصت")
+        val tensWords = listOf("بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود")
             .joinToString("|") { Regex.escape(it) }
         val compoundNumber = "(?:$tensWords)\\s+و\\s+(?:$unitWords)"
         val simpleNumbers = numbers.keys.sortedByDescending { it.length }
