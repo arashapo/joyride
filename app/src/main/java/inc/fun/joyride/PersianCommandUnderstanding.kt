@@ -130,6 +130,8 @@ object PersianCommandUnderstanding {
     fun isExplicitMessageCommand(input: String): Boolean {
         val text = PersianIntentEngine.canonicalize(input)
         val head = explicitMessageCommandHead(text) ?: return false
+        val phoneHead = explicitPhoneCommandHead(text)
+        if (phoneHead != null && phoneHead.length < head.length) return false
         return !PersianIntentEngine.isInformationRequest(head) &&
             !PersianIntentEngine.isExplicitlyNegated(head) &&
             !hasReminderPrefix(head)
@@ -228,10 +230,7 @@ object PersianCommandUnderstanding {
         if (text.isBlank()) return Result(Kind.UNKNOWN)
 
         val messageHead = explicitMessageCommandHead(text)
-        if (messageHead != null &&
-            !PersianIntentEngine.isInformationRequest(messageHead) &&
-            !PersianIntentEngine.isExplicitlyNegated(messageHead)
-        ) {
+        if (messageHead != null && isExplicitMessageCommand(text)) {
             return Result(
                 Kind.ACTION,
                 Target.MESSAGES,
