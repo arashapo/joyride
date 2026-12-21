@@ -34,7 +34,7 @@ object PersianCommandUnderstanding {
         EMAIL("ایمیل", listOf("ایمیل", "ایمیل بزن", "ایمیل بفرست", "نامه الکترونیکی", "ایمیل جدید")),
         CALENDAR("تقویم", listOf("تقویم", "رویداد", "قرار ملاقات", "جلسه")),
         REMINDER("یادآوری", listOf("یادم بنداز", "یادآوری کن", "یادم باشه", "یادت باشه", "یادآورم کن", "یادآور شو")),
-        CONTACTS("مخاطبین", listOf("مخاطبین", "مخاطب", "دفترچه تلفن", "شماره تلفن", "شماره تماس", "شماره", "اطلاعات مخاطب", "اطلاعات تماس")),
+        CONTACTS("مخاطبین", listOf("مخاطبین", "مخاطب", "دفترچه تلفن", "شماره تلفن", "شماره تماس", "اطلاعات مخاطب", "اطلاعات تماس")),
         FILES("فایل ها", listOf("فایل ها", "فایل های من", "مدیریت فایل", "فایل من")),
         TIMER("تایمر", listOf("تایمر", "زمان سنج", "شمارش معکوس")),
         SETTINGS("تنظیمات", listOf("تنظیمات", "ستینگ", "settings")),
@@ -298,6 +298,16 @@ object PersianCommandUnderstanding {
         val extractedSearchQuery = PersianIntentEngine.extractSearchQuery(text)
         if (explicitSearchCommand && extractedSearchQuery.isNotBlank()) {
             return Result(Kind.SEARCH, normalizedCommand = text, confidence = 0.92f)
+        }
+        // An explicit contact-number question is an actionable lookup, not a general question.
+        if (PersianIntentEngine.extractContactLookupName(text) != null) {
+            return Result(
+                Kind.ACTION,
+                Target.CONTACTS,
+                Operation.READ,
+                normalizedCommand = text,
+                confidence = 0.96f
+            )
         }
         if (PersianIntentEngine.isInformationRequest(text)) {
             return Result(Kind.QUESTION, normalizedCommand = text, confidence = 0.96f)
