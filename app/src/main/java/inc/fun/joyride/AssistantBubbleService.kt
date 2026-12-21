@@ -1136,7 +1136,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun placeCallToContact(name: String) {
-        val numbers = findContactNumbers(name) ?: return
+        val numbers = findContactNumbers(name) ?: run {
+            pendingDtmfDigits = null
+            return
+        }
         when (numbers.size) {
             0 -> {
                 pendingDtmfDigits = null
