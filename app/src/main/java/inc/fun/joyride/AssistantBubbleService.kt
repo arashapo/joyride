@@ -419,25 +419,47 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onInit(status: Int) {
-        if (status != TextToSpeech.SUCCESS) return
         val engine = tts ?: return
-        engine.setLanguage(Locale("fa", "IR"))
-        val voice = engine.voices.orEmpty().firstOrNull { it.name == "fa-IR-parisa-local" }
-            ?: engine.voices.orEmpty().firstOrNull { it.name == "fa-IR-mana-local" }
-            ?: engine.voices.orEmpty().firstOrNull {
-                it.locale.language == "fa" && !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS)
+        if (status != TextToSpeech.SUCCESS) {
+            speechReady = false
+            showStatus("موتور صدای آفلاین آماده نشد؛ فرمان‌ها را همچنان به‌صورت نوشتاری نمایش می‌دهم.", STATE_IDLE)
+            return
+        }
+
+        val voices = runCatching { engine.voices.orEmpty() }.getOrDefault(emptyList())
+        val voice = voices.firstOrNull { it.name == "fa-IR-parisa-local" }
+            ?: voices.firstOrNull { it.name == "fa-IR-mana-local" }
+            ?: voices.firstOrNull {
+                it.locale.language == "fa" &&
+                    !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS)
             }
-        if (voice != null) engine.voice = voice
-        speechReady = voice != null
+        speechReady = voice != null && runCatching {
+            engine.voice = voice
+            engine.setSpeechRate(0.92f)
+            true
+        }.getOrDefault(false)
+
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) { setBubbleState(STATE_WORKING) }
             override fun onDone(utteranceId: String?) {
                 setBubbleState(STATE_IDLE, lastReplyMessage.ifBlank { "آماده‌ام؛ برای فرمان بعدی لمس کنید." })
             }
             override fun onError(utteranceId: String?) {
-                setBubbleState(STATE_IDLE, lastReplyMessage.ifBlank { "پخش صدا انجام نشد." })
+                speechReady = false
+                showStatus("پخش صدای فارسی آفلاین ناموفق بود؛ پاسخ‌ها روی حباب نمایش داده می‌شوند.", STATE_IDLE)
             }
         })
+
+        if (!speechReady) {
+            showStatus("صدای فارسی آفلاین پیدا نشد. برای شنیدن پاسخ‌ها، موتور tiny-ava و صدای فارسی آفلاین را نصب کنید.", STATE_IDLE)
+        } else {
+            val label = when (voice?.name) {
+                "fa-IR-parisa-local" -> "پریسا"
+                "fa-IR-mana-local" -> "مانا"
+                else -> "صدای فارسی آفلاین"
+            }
+            showStatus("$label فعال شد.", STATE_IDLE)
+        }
     }
 
     private fun executeCommand(
