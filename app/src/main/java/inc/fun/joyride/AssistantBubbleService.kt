@@ -312,6 +312,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private fun beginListening() {
         continuousListenHandler.removeCallbacks(continuousListenRunnable)
         if (serviceDestroyed || listening) return
+        // A fresh user listening session supersedes any classifier request
+        // still pending from an earlier utterance.
+        commandGeneration++
         runCatching { tts?.stop() }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             open(
