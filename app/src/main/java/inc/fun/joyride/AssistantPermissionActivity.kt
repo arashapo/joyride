@@ -3,7 +3,6 @@ package inc.`fun`.joyride
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
-import android.provider.OpenableColumns
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -150,7 +149,9 @@ class AssistantPermissionActivity : Activity() {
     private fun refreshStatus() {
         val mic = if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
         val contacts = if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
-        val audioFiles = if (checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
+        val selectedMusic = getSharedPreferences("assistant_music", MODE_PRIVATE)
+            .getString("selected_uri", null)?.let { "آهنگ انتخاب شده" } ?: "هنوز انتخاب نشده"
+        val audioFiles = if (checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED) "دسترسی کامل فعال" else "انتخاب یک فایل کافی است"
         val calls = if (checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
         val sms = if (checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
         val overlay = if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) "فعال" else "نیازمند اجازه"
