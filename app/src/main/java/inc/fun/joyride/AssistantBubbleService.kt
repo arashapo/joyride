@@ -555,6 +555,16 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             target == PersianCommandUnderstanding.Target.ACCESSIBILITY -> openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS, "تنظیمات دسترسی‌پذیری باز شد.")
             target == PersianCommandUnderstanding.Target.APPS -> openSettings(Settings.ACTION_APPLICATION_SETTINGS, "فهرست برنامه‌ها باز شد.")
             target == PersianCommandUnderstanding.Target.PRIVACY -> openSettings(Settings.ACTION_PRIVACY_SETTINGS, "تنظیمات حریم خصوصی باز شد.")
+            target == PersianCommandUnderstanding.Target.SPEAKERPHONE -> {
+                reply("برای تغییر بلندگوی تماس، در صفحه تماس دکمه بلندگو را بزنید؛ اندروید اجازه تغییر مطمئن این گزینه را از حباب نمی‌دهد.")
+            }
+            target == PersianCommandUnderstanding.Target.BRIGHTNESS &&
+                operation == PersianCommandUnderstanding.Operation.INCREASE -> adjustBrightness(32)
+            target == PersianCommandUnderstanding.Target.BRIGHTNESS &&
+                operation == PersianCommandUnderstanding.Operation.DECREASE -> adjustBrightness(-32)
+            target == PersianCommandUnderstanding.Target.BRIGHTNESS -> openSettings(
+                Settings.ACTION_DISPLAY_SETTINGS, "تنظیمات روشنایی باز شد."
+            )
             target == PersianCommandUnderstanding.Target.VOLUME && operation == PersianCommandUnderstanding.Operation.INCREASE -> {
                 audio().adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); reply("صدای رسانه افزایش یافت.")
             }
@@ -565,7 +575,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             target == PersianCommandUnderstanding.Target.BRIGHTNESS -> openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تنظیمات روشنایی باز شد.")
             target == PersianCommandUnderstanding.Target.PHONE -> {
                 val number = PersianIntentEngine.extractPhoneNumber(command)
-                if (number.isNullOrBlank()) open(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), "انتخاب مخاطب برای تماس.")
+                if (number.isNullOrBlank()) open(Intent(Intent.ACTION_DIAL), "شماره‌گیر باز شد؛ شماره یا مخاطب را انتخاب کنید.")
                 else open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")), "شماره‌گیر باز شد؛ تماس را خودتان تأیید کنید.")
             }
             target == PersianCommandUnderstanding.Target.MESSAGES -> {
@@ -584,9 +594,31 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 else open(Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, seconds).putExtra(AlarmClock.EXTRA_SKIP_UI, false), "صفحه تایمر باز شد؛ زمان را تأیید کنید.")
             }
             target == PersianCommandUnderstanding.Target.ALARM -> {
-                val time = PersianCommandParameters.parseAlarmTime(command)
-                if (time == null) reply("زمان آلارم را واضح بگویید؛ مثلاً ساعت ۷:۳۰ صبح.")
-                else open(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, time.first).putExtra(AlarmClock.EXTRA_MINUTES, time.second).putExtra(AlarmClock.EXTRA_SKIP_UI, false), "صفحه آلارم باز شد؛ زمان را تأیید کنید.")
+                if (operation != PersianCommandUnderstanding.Operation.SET) {
+                    open(Intent(AlarmClock.ACTION_SHOW_ALARMS), "فهرست آلارم‌ها باز شد.")
+                } else {
+                    val time = PersianCommandParameters.parseAlarmTime(command)
+                    val hasDayPeriod = PersianIntentEngine.matchesAny(command, "صبح", "شب", "عصر", "ظهر")
+                    if (time == null) {
+                        reply("زمان آلارم را واضح بگویید؛ مثلاً ساعت ۷:۳۰ صبح.")
+                    } else if (time.first in 1..12 && !hasDayPeriod) {
+                        reply("منظورتان ساعت ${time.first} صبح است یا شب؟")
+                    } else {
+                        val hour = when {
+                            time.first == 12 && (PersianIntentEngine.matchesAny(command, "شب") ||
+                                PersianIntentEngine.matchesAny(command, "صبح")) -> 0
+                            time.first in 1..11 && PersianIntentEngine.matchesAny(command, "شب", "عصر") -> time.first + 12
+                            else -> time.first
+                        }
+                        open(
+                            Intent(AlarmClock.ACTION_SET_ALARM)
+                                .putExtra(AlarmClock.EXTRA_HOUR, hour)
+                                .putExtra(AlarmClock.EXTRA_MINUTES, time.second)
+                                .putExtra(AlarmClock.EXTRA_SKIP_UI, false),
+                            "صفحه تنظیم آلارم باز شد؛ زمان را تأیید کنید."
+                        )
+                    }
+                }
             }
             target == PersianCommandUnderstanding.Target.CAMERA -> open(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد.")
             target == PersianCommandUnderstanding.Target.MUSIC -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), "برنامه موسیقی باز شد.")
@@ -634,6 +666,24 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             "\nترجیحات صریحاً ذخیره‌شده کاربر:\n" + preferences.joinToString("\n") { "- $it" }
         localModel.ask("به فارسی کوتاه پاسخ بده. گفتگو:\n$context$preferenceContext\nپرسش: $raw") { answer ->
             reply(answer ?: "برای پاسخ هوشمند، ابتدا مدل آفلاین را از صفحه اصلی برنامه وارد کنید.")
+        }
+    }
+
+    private fun adjustBrightness(delta: Int) {
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.System.canWrite(this)) {
+            open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")),
+                "برای تغییر مستقیم روشنایی، مجوز «تغییر تنظیمات سیستم» را فعال کنید.")
+            return
+        }
+        runCatching {
+            val current = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
+            val updated = (current + delta).coerceIn(10, 255)
+            Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, updated)
+        }.onSuccess {
+            reply(if (delta > 0) "روشنایی صفحه افزایش یافت." else "روشنایی صفحه کاهش یافت.")
+        }.onFailure {
+            reply("تغییر روشنایی ممکن نشد؛ تنظیمات نمایشگر را باز می‌کنم.")
+            openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تنظیمات نمایشگر باز شد.")
         }
     }
 
