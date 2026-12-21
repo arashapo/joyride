@@ -24,12 +24,16 @@ object ReminderScheduler {
     private const val CHANNEL = "joyride_reminders"
 
     fun schedule(context: Context, title: String, triggerAtMillis: Long): Int {
-        val id = (System.currentTimeMillis() and 0x7fffffff).toInt().coerceAtLeast(1)
+        require(title.isNotBlank() && triggerAtMillis > System.currentTimeMillis())
         val items = read(context)
+        val usedIds = (0 until items.length()).mapNotNull { items.optJSONObject(it)?.optInt("id") }.toSet()
+        var id = (System.currentTimeMillis() and 0x7fffffff).toInt().coerceAtLeast(1)
+        while (id in usedIds) id = if (id == Int.MAX_VALUE) 1 else id + 1
+        // Register the alarm first so a failed registration never leaves a phantom saved reminder.
+        schedulePending(context, id, title, triggerAtMillis)
         items.put(JSONObject().put("id", id).put("title", title).put("at", triggerAtMillis))
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY, items.toString()).apply()
-        schedulePending(context, id, title, triggerAtMillis)
         return id
     }
 
