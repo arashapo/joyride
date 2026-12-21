@@ -17,6 +17,16 @@ object AssistantCommandPlanner {
 
     private fun isSupportedStep(raw: String): Boolean {
         val q = PersianIntentEngine.canonicalize(raw)
+        // Calls and SMS have their own recipient/confirmation state machines.
+        // Nesting them inside a plan would let a generic plan "yes" bypass or
+        // consume the separate confirmation, so require those actions standalone.
+        val understood = PersianCommandUnderstanding.understand(raw)
+        if (understood.kind == PersianCommandUnderstanding.Kind.ACTION &&
+            understood.target in setOf(
+                PersianCommandUnderstanding.Target.PHONE,
+                PersianCommandUnderstanding.Target.MESSAGES
+            )
+        ) return false
         val isExplicitAction = PersianIntentEngine.isAppLaunchRequest(q) ||
             (PersianCommandUnderstanding.understand(raw).let { result ->
                 result.kind == PersianCommandUnderstanding.Kind.SEARCH ||
