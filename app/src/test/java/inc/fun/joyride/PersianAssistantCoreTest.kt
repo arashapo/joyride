@@ -1116,4 +1116,19 @@ class PersianAssistantCoreTest {
     }
 
 
+    @Test fun recognizesAndParsesPersianReminders() {
+        val command = "فردا ساعت ۹ صبح یادم بنداز با علی تماس بگیر"
+        val understood = PersianCommandUnderstanding.understand(command)
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, understood.kind)
+        assertEquals(PersianCommandUnderstanding.Target.REMINDER, understood.target)
+        assertEquals(PersianCommandUnderstanding.Operation.SET, understood.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(understood))
+
+        val details = PersianCommandParameters.parseCalendarEvent(command)
+        assertEquals("با علی تماس بگیر", details?.title)
+        assertEquals(1, details?.dayOffset)
+        assertEquals(9 to 0, details?.time)
+    }
+
+
 }
