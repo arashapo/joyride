@@ -352,7 +352,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun handleRecognizedPhrase(phrase: String) {
-        val phraseGeneration = ++commandGeneration
+        commandGeneration++
         val normalized = PersianIntentEngine.canonicalize(phrase)
         if (PersianIntentEngine.matchesAny(normalized,
                 "شنیدن پیوسته رو خاموش کن",
@@ -526,6 +526,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         raw: String,
         interpreted: PersianCommandUnderstanding.Result? = null
     ) {
+        val commandGenerationForInterpretation = commandGeneration
         val explicitMessageCommand = PersianCommandUnderstanding.isExplicitMessageCommand(raw)
         val explicitPhoneCommand = PersianCommandUnderstanding.isExplicitPhoneCommand(raw)
         val explicitDirectCommand = explicitMessageCommand || explicitPhoneCommand
@@ -571,7 +572,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             val context = memory.recent().takeLast(8).joinToString("\n") { "${it.first}: ${it.second}" }
             showStatus("در حال بررسی معنای جمله…", STATE_WORKING)
             localModel.interpretCommand(raw, context) { modelResult ->
-                if (serviceDestroyed || phraseGeneration != commandGeneration) return@interpretCommand
+                if (serviceDestroyed || commandGenerationForInterpretation != commandGeneration) return@interpretCommand
                 when (modelResult?.kind) {
                     PersianCommandUnderstanding.Kind.ACTION -> {
                         pendingConfirmation = modelResult
