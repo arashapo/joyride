@@ -62,6 +62,45 @@ object PersianCommandParameters {
         return hour to minute
     }
 
+    data class CalendarEventDetails(
+        val title: String,
+        val dayOffset: Int?,
+        val time: Pair<Int, Int>?
+    )
+
+    /** Extracts a short event title and only explicit relative date/time details. */
+    fun parseCalendarEvent(input: String): CalendarEventDetails? {
+        var text = PersianTextNormalizer.normalize(input)
+        if (text.isBlank()) return null
+        val dayOffset = when {
+            PersianIntentEngine.containsPhrase(text, "پس فردا") -> 2
+            PersianIntentEngine.containsPhrase(text, "فردا") -> 1
+            PersianIntentEngine.containsPhrase(text, "امروز") -> 0
+            else -> null
+        }
+        val hasClockWord = PersianIntentEngine.containsPhrase(text, "ساعت")
+        val time = if (hasClockWord) parseAlarmTime(text) else null
+        val numberWords = numbers.keys.sortedByDescending { it.length }
+            .joinToString("|") { Regex.escape(it) }
+        val spokenNumber = "(?:(?:بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود)\\s+و\\s+(?:یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه)|$numberWords)"
+        text = text.replace(
+            Regex("""ساعت\\s*(?:\\d{1,2}(?::\\d{1,2})?|$spokenNumber)(?:\\s+(?:صبح|شب|عصر|ظهر))?"""),
+            " "
+        )
+        text = text.replace(Regex("""(?<![\\p{L}])(?:پس\\s+فردا|فردا|امروز)(?![\\p{L}])"""), " ")
+        listOf(
+            "لطفا", "لطفاً", "در تقویم", "توی تقویم", "تو تقویم",
+            "رویداد", "قرار ملاقات", "ثبت کن", "اضافه کن", "ایجاد کن",
+            "بذار", "بگذار", "تنظیم کن", "برای", "رو", "را"
+        ).forEach { phrase ->
+            text = text.replace(Regex("""(?<![\\p{L}])""" + Regex.escape(phrase) + """(?![\\p{L}])"""), " ")
+        }
+        val title = text.replace(Regex("""[،,;؛.!؟?]+"""), " ")
+            .replace(Regex("""\\s+"""), " ").trim()
+        if (title.isBlank() || title.length > 100) return null
+        return CalendarEventDetails(title, dayOffset, time)
+    }
+
     fun parseTimerSeconds(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
         if (text.isBlank()) return null
