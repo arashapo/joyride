@@ -801,6 +801,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     else -> reply("نام مخاطب یا شماره را برای پیامک مشخص کنید.")
                 }
             }
+            target == PersianCommandUnderstanding.Target.EMAIL -> openEmailDraft(raw)
             target == PersianCommandUnderstanding.Target.CALENDAR -> {
                 if (operation == PersianCommandUnderstanding.Operation.SET) {
                     createCalendarEvent(command)
@@ -1029,6 +1030,23 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun openEmailDraft(command: String) {
+        val address = Regex("""[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}""", RegexOption.IGNORE_CASE)
+            .find(command)?.value
+        if (address.isNullOrBlank()) {
+            reply("برای نوشتن ایمیل، نشانی گیرنده را هم بگویید؛ مثلاً «به ali@example.com ایمیل بزن».")
+            return
+        }
+        val subject = Regex("""موضوع\s+(.+?)(?=\s+متن\s+|$)""")
+            .find(command)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        val body = Regex("""متن\s+(.+)$""")
+            .find(command)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${Uri.encode(address)}")).apply {
+            if (subject.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, subject)
+            if (body.isNotBlank()) putExtra(Intent.EXTRA_TEXT, body)
+        }
+        open(intent, "پیش‌نویس ایمیل باز شد؛ گیرنده و متن را بررسی کنید و ارسال نهایی را خودتان انجام دهید.")
+    }
     private fun createReminder(command: String) {
         val details = PersianCommandParameters.parseCalendarEvent(command)
         if (details == null || details.dayOffset == null || details.time == null) {
