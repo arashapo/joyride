@@ -609,7 +609,10 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
                     openSettings(Settings.ACTION_DATE_SETTINGS, "تنظیمات تاریخ و ساعت باز شد")
                 understanding.target == PersianCommandUnderstanding.Target.ACCESSIBILITY ||
                     PersianIntentEngine.matchesAny(command, "دسترسی پذیری") || PersianIntentEngine.matchesAny(command, "دسترسی‌پذیری") ->
-                    openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS, "تنظیمات دسترسی‌پذیری باز شد")
+                    launch(
+                        Intent(this, AssistantPermissionActivity::class.java),
+                        "برای فعال‌سازی Accessibility، راهنمای داخل برنامه را باز کردم؛ سرویس Joyride را از همان بخش روشن کنید."
+                    )
                 understanding.target == PersianCommandUnderstanding.Target.APPS ||
                     PersianIntentEngine.matchesAny(command, "برنامه های نصب") || PersianIntentEngine.matchesAny(command, "مدیریت برنامه") ->
                     openSettings(Settings.ACTION_APPLICATION_SETTINGS, "فهرست برنامه‌ها باز شد")
