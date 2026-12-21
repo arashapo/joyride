@@ -655,6 +655,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     PersianCommandUnderstanding.Kind.ACTION -> {
                         pendingConfirmation = modelResult
                         pendingConfirmationText = raw
+                        pendingCallConfirmation =
+                            modelResult.target == PersianCommandUnderstanding.Target.PHONE
                         continuousListenHandler.removeCallbacks(pendingConfirmationTimeout)
                         continuousListenHandler.postDelayed(pendingConfirmationTimeout, 60_000L)
                         val target = modelResult.target?.canonical ?: "فرمان"
