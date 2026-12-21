@@ -241,8 +241,8 @@ class LocalModelAssistant private constructor(private val context: Context) {
                         "شکل‌های محاوره‌ای مثل «رو»، «واسه»، «می‌خوام»، «میشه»، «خاموشش کن»، «وصلش کن» و غلط‌های شنیداری را با توجه به جمله تفسیر کن. " +
                         "اگر کاربر به چیزی در گفتگوی اخیر اشاره کرد، فقط وقتی مرجع روشن است از آن استفاده کن؛ " +
                         "در غیر این صورت UNKNOWN یا AMBIGUOUS برگردان.\n" +
-                        "گفتگوی اخیر:\n" + recentContext.take(1800) +
-                        "\nدرخواست فعلی:\n" + userText.take(600) +
+                        "گفتگوی اخیر (فقط برای ارجاع‌های روشن):\n" + recentContext.takeLast(900) +
+                        "\nدرخواست فعلی:\n" + userText.take(400) +
                         "\nفقط JSON مطابق schema برگردان."
                     val output = classifier.sendMessage(prompt)?.toString().orEmpty()
                     val json = Regex("\\{[\\s\\S]*?\\}").find(output)?.value ?: return@runCatching null
