@@ -78,9 +78,6 @@ class PersianAssistantActivity : Activity() {
         }
     }
 
-    private fun isPackageInstalled(packageName: String): Boolean =
-        runCatching { packageManager.getPackageInfo(packageName, 0) }.isSuccess
-
     private fun isBubbleEnabled(): Boolean =
         getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE).getBoolean("enabled", true)
 
