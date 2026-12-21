@@ -468,6 +468,9 @@ class PersianAssistantCoreTest {
     }
 
     @Test fun extractsExplicitContactNamesFromPersianCallAndMessageCommands() {
+        val call = PersianCommandUnderstanding.understand("به علی زنگ بزن")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, call.kind)
+        assertEquals(PersianCommandUnderstanding.Target.PHONE, call.target)
         assertEquals("علی", PersianIntentEngine.extractContactName("به علی زنگ بزن"))
         assertEquals("مریم رضایی", PersianIntentEngine.extractContactName("با مریم رضایی تماس بگیر"))
         assertEquals("علی", PersianIntentEngine.extractContactName("به علی پیام بده با متن ممنون"))
