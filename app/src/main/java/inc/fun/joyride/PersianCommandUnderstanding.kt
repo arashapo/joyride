@@ -257,7 +257,8 @@ object PersianCommandUnderstanding {
         val phoneHead = explicitPhoneCommandHead(text)
         if (phoneHead != null &&
             !PersianIntentEngine.isInformationRequest(phoneHead) &&
-            !PersianIntentEngine.isExplicitlyNegated(phoneHead)
+            !PersianIntentEngine.isExplicitlyNegated(phoneHead) &&
+            !hasReminderPrefix(phoneHead)
         ) {
             return Result(
                 Kind.ACTION,
