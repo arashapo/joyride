@@ -3,6 +3,8 @@ package inc.`fun`.joyride
 import android.Manifest
 import android.provider.AlarmClock
 import android.provider.ContactsContract
+import android.provider.MediaStore
+import android.content.ContentUris
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -14,6 +16,8 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.AudioAttributes
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.telephony.SmsManager
@@ -58,6 +62,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private var bubbleParams: WindowManager.LayoutParams? = null
     private var offlineAsr: OfflinePersianAsr? = null
     private var tts: TextToSpeech? = null
+    private var localMusicPlayer: MediaPlayer? = null
     private lateinit var memory: ConversationMemory
     private lateinit var localModel: LocalModelAssistant
     private var bubbleState = STATE_IDLE
@@ -720,16 +725,12 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun startMusicPlayback() {
-        val controllers = runCatching {
+        val controller = runCatching {
             val manager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
             manager.getActiveSessions(ComponentName(this, MediaControlNotificationListener::class.java))
-        }.getOrElse {
-            reply("برای کنترل پخش موسیقی، یک‌بار اجازه «کنترل پخش موسیقی» را در دسترسی‌های دستیار فعال کنید.")
-            return
-        }
-        val controller = controllers.firstOrNull {
-            it.playbackState?.state != PlaybackState.STATE_PLAYING
-        } ?: controllers.firstOrNull()
+                .firstOrNull { it.playbackState?.state != PlaybackState.STATE_PLAYING }
+                ?: manager.getActiveSessions(ComponentName(this, MediaControlNotificationListener::class.java)).firstOrNull()
+        }.getOrNull()
         if (controller != null) {
             runCatching { controller.transportControls.play() }
                 .onSuccess {
@@ -746,11 +747,75 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 .onFailure { reply("کنترل پخش در برنامه موسیقی در دسترس نیست.") }
             return
         }
+
+        if (checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            if (playNewestLocalTrack()) return
+        } else {
+            open(
+                Intent(this, AssistantPermissionActivity::class.java),
+                "برای پخش خودکار آهنگ‌های ذخیره‌شده، یک‌بار اجازه دسترسی به فایل‌های صوتی را فعال کنید."
+            )
+            return
+        }
+
         val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC)
         if (launch.resolveActivity(packageManager) != null) {
-            open(launch, "برنامه موسیقی باز شد؛ برای پخش خودکار، یک آهنگ یا فهرست پخش فعال لازم است.")
+            open(launch, "فایل موسیقی پیدا نشد؛ برنامه پخش موسیقی باز شد.")
         } else {
-            reply("برنامه موسیقی سازگار روی گوشی پیدا نشد.")
+            reply("آهنگ ذخیره‌شده یا برنامه موسیقی سازگار پیدا نشد.")
+        }
+    }
+
+    private fun playNewestLocalTrack(): Boolean {
+        val track = runCatching {
+            contentResolver.query(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE),
+                "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+                null,
+                "${MediaStore.Audio.Media.DATE_ADDED} DESC"
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) null
+                else {
+                    val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID))
+                    val title = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)).orEmpty()
+                    ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id) to title
+                }
+            }
+        }.getOrNull() ?: return false
+
+        return runCatching {
+            localMusicPlayer?.runCatching { stop(); release() }
+            val player = MediaPlayer()
+            localMusicPlayer = player
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            player.setDataSource(this, track.first)
+            player.setOnPreparedListener { prepared ->
+                if (serviceDestroyed) {
+                    prepared.release()
+                    return@setOnPreparedListener
+                }
+                prepared.start()
+                reply("در حال پخش ${track.second.ifBlank { "آهنگ ذخیره‌شده" }}.")
+            }
+            player.setOnErrorListener { failed, _, _ ->
+                runCatching { failed.release() }
+                if (localMusicPlayer === failed) localMusicPlayer = null
+                reply("پخش این فایل موسیقی ناموفق بود.")
+                true
+            }
+            player.prepareAsync()
+            showStatus("در حال آماده‌سازی آهنگ…", STATE_WORKING)
+            true
+        }.getOrElse {
+            localMusicPlayer?.runCatching { release() }
+            localMusicPlayer = null
+            false
         }
     }
 
@@ -971,6 +1036,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         listening = false
         runCatching { offlineAsr?.close() }
         offlineAsr = null
+        runCatching { localMusicPlayer?.stop(); localMusicPlayer?.release() }
+        localMusicPlayer = null
         runCatching { tts?.stop(); tts?.shutdown() }
         tts = null
         runCatching { localModel.close() }
