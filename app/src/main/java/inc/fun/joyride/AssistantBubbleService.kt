@@ -27,6 +27,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import android.provider.CalendarContract
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
@@ -782,7 +783,13 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     else -> reply("نام مخاطب یا شماره را برای پیامک مشخص کنید.")
                 }
             }
-            target == PersianCommandUnderstanding.Target.CALENDAR -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "تقویم باز شد.")
+            target == PersianCommandUnderstanding.Target.CALENDAR -> {
+                if (operation == PersianCommandUnderstanding.Operation.SET) {
+                    createCalendarEvent(command)
+                } else {
+                    open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "تقویم باز شد.")
+                }
+            }
             target == PersianCommandUnderstanding.Target.CONTACTS -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS), "مخاطبین باز شد.")
             target == PersianCommandUnderstanding.Target.FILES -> open(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, "انتخاب‌گر فایل باز شد.")
             target == PersianCommandUnderstanding.Target.TIMER -> {
@@ -963,6 +970,49 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         } else if (Build.VERSION.SDK_INT >= 29) {
             runCatching { startForeground(NOTIFICATION_ID, lastNotification) }
         }
+    }
+
+    private fun createCalendarEvent(command: String) {
+        val details = PersianCommandParameters.parseCalendarEvent(command)
+        if (details == null) {
+            reply("عنوان رویداد را مشخص کنید؛ مثلاً «جلسه با علی فردا ساعت ۱۵ را در تقویم ثبت کن».")
+            return
+        }
+        val now = java.util.Calendar.getInstance()
+        details.dayOffset?.let { now.add(java.util.Calendar.DAY_OF_YEAR, it) }
+        val eventIntent = Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI)
+            .putExtra(CalendarContract.Events.TITLE, details.title)
+        if (details.time != null) {
+            val (spokenHour, minute) = details.time
+            val hasDayPeriod = PersianIntentEngine.matchesAny(command, "صبح", "شب", "عصر", "ظهر")
+            if (spokenHour in 1..12 && !hasDayPeriod) {
+                reply("برای زمان جلسه، صبح یا عصر بودن ساعت را هم مشخص کنید؛ مثلاً ساعت ۳ عصر.")
+                return
+            }
+            val hour = when {
+                spokenHour == 12 && (PersianIntentEngine.matchesAny(command, "شب", "صبح")) -> 0
+                spokenHour in 1..11 && PersianIntentEngine.matchesAny(command, "شب", "عصر") -> spokenHour + 12
+                else -> spokenHour
+            }
+            now.set(java.util.Calendar.HOUR_OF_DAY, hour)
+            now.set(java.util.Calendar.MINUTE, minute)
+            now.set(java.util.Calendar.SECOND, 0)
+            now.set(java.util.Calendar.MILLISECOND, 0)
+            val begin = now.timeInMillis
+            eventIntent.putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
+                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, begin + 60L * 60L * 1000L)
+        } else if (details.dayOffset != null) {
+            now.set(java.util.Calendar.HOUR_OF_DAY, 0)
+            now.set(java.util.Calendar.MINUTE, 0)
+            now.set(java.util.Calendar.SECOND, 0)
+            now.set(java.util.Calendar.MILLISECOND, 0)
+            val begin = now.timeInMillis
+            now.add(java.util.Calendar.DAY_OF_YEAR, 1)
+            eventIntent.putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
+                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, now.timeInMillis)
+                .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+        }
+        open(eventIntent, "فرم رویداد «${details.title}» آماده شد؛ زمان و جزئیات را بررسی و خودتان ذخیره کنید.")
     }
 
     private fun controlMusic(operation: PersianCommandUnderstanding.Operation) {
