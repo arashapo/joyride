@@ -233,7 +233,7 @@ class LocalModelAssistant private constructor(private val context: Context) {
                                 "«وای فای رو خاموش نکن» یعنی NEGATED. این نمونه‌ها فقط الگو هستند و باید کل جمله بررسی شود. " +
                                 "«صدای گوشی را نمی‌شنوم» فرمان افزایش صدا نیست. " +
                                 "«میشه اینترنت رو برام قطع کنی؟» فقط وقتی ACTION و DISABLE است که درخواست روشن باشد. " +
-                                "«نمی‌خوام بلوتوث روشن بشه» حتماً NEGATED است. " +
+                                "«نمی‌خوام بلوتوث روشن بشه» یعنی ACTION/BLUETOOTH/DISABLE؛ اما «بلوتوث رو روشن نکن» یعنی NEGATED. " +
                                 "«همونو انجام بده» یا «مثل قبلی» فقط وقتی قابل تفسیر است که در متن گفتگو دقیقاً یک مرجع روشن وجود داشته باشد؛ وگرنه AMBIGUOUS بده. " +
                                 "سؤال درباره روش تغییر تنظیمات QUESTION است، نه ACTION. " +
                                 "JSON schema: {\"kind\":\"UNKNOWN\",\"target\":\"\",\"operation\":\"UNSPECIFIED\",\"confidence\":0.0}"
@@ -247,7 +247,7 @@ class LocalModelAssistant private constructor(private val context: Context) {
                         «وای فای رو خاموشش کن» => {"kind":"ACTION","target":"WIFI","operation":"DISABLE","confidence":0.95}
                         «نت رو وصل کن» => {"kind":"AMBIGUOUS","target":"","operation":"UNSPECIFIED","confidence":0.90}
                         «بلوتوثو روشن کن لطفا» => {"kind":"ACTION","target":"BLUETOOTH","operation":"ENABLE","confidence":0.94}
-                        «نمیخوام وای فای روشن بشه» => {"kind":"NEGATED","target":"WIFI","operation":"ENABLE","confidence":0.96}
+                        «نمیخوام وای فای روشن بشه» => {"kind":"ACTION","target":"WIFI","operation":"DISABLE","confidence":0.96}
                         «وای فای رو خاموش نکن» => {"kind":"NEGATED","target":"WIFI","operation":"DISABLE","confidence":0.96}
                         «چطوری صدای گوشی رو بیشتر کنم؟» => {"kind":"QUESTION","target":"VOLUME","operation":"INCREASE","confidence":0.94}
                         «صدای گوشی خیلی کمه، بیشترش کن» => {"kind":"ACTION","target":"VOLUME","operation":"INCREASE","confidence":0.94}
