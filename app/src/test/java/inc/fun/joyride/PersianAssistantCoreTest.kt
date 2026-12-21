@@ -998,4 +998,46 @@ class PersianAssistantCoreTest {
         assertEquals(null, AssistantCommandPlanner.createPlan("باز کن دوربین و سپس شماره بگیر برای ۱۲۳"))
         assertEquals(null, AssistantCommandPlanner.createPlan("باز کن دوربین و بعدش اس ام اس بفرست به علی"))
     }
+
+    @Test fun recognizesExpandedAndroidSettingsNavigationCommands() {
+        val cases = listOf(
+            "اعلان‌های گوشی رو باز کن" to PersianCommandUnderstanding.Target.NOTIFICATIONS,
+            "تنظیمات صفحه نمایش رو باز کن" to PersianCommandUnderstanding.Target.DISPLAY,
+            "تنظیمات صدا رو باز کن" to PersianCommandUnderstanding.Target.SOUND,
+            "فضای ذخیره سازی گوشی رو باز کن" to PersianCommandUnderstanding.Target.STORAGE,
+            "تنظیمات امنیت گوشی رو باز کن" to PersianCommandUnderstanding.Target.SECURITY,
+            "مدیریت حساب‌ها رو باز کن" to PersianCommandUnderstanding.Target.ACCOUNTS,
+            "مصرف اینترنت رو نشون بده" to PersianCommandUnderstanding.Target.DATA_USAGE
+        )
+        cases.forEach { (phrase, expectedTarget) ->
+            val result = PersianCommandUnderstanding.understand(phrase)
+            assertEquals("phrase=$phrase", PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertEquals("phrase=$phrase", expectedTarget, result.target)
+            assertEquals("phrase=$phrase", PersianCommandUnderstanding.Operation.OPEN, result.operation)
+            assertTrue("phrase=$phrase", PersianCommandUnderstanding.isCompatibleAction(result))
+        }
+    }
+
+    @Test fun rejectsUnsupportedOperationsForNewSettingsTargets() {
+        val targets = listOf(
+            PersianCommandUnderstanding.Target.NOTIFICATIONS,
+            PersianCommandUnderstanding.Target.DISPLAY,
+            PersianCommandUnderstanding.Target.SOUND,
+            PersianCommandUnderstanding.Target.STORAGE,
+            PersianCommandUnderstanding.Target.SECURITY,
+            PersianCommandUnderstanding.Target.ACCOUNTS,
+            PersianCommandUnderstanding.Target.DATA_USAGE
+        )
+        targets.forEach { target ->
+            assertFalse(
+                PersianCommandUnderstanding.isCompatibleAction(
+                    PersianCommandUnderstanding.Result(
+                        PersianCommandUnderstanding.Kind.ACTION,
+                        target,
+                        PersianCommandUnderstanding.Operation.DISABLE
+                    )
+                )
+            )
+        }
+    }
 }
