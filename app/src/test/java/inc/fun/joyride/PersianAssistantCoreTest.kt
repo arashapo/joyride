@@ -1068,4 +1068,21 @@ class PersianAssistantCoreTest {
         assertEquals(PersianCommandUnderstanding.Operation.SET, result.operation)
         assertTrue(PersianCommandUnderstanding.isCompatibleAction(result))
     }
+    @Test fun recognizesMusicPlaybackTransportCommands() {
+        val cases = listOf(
+            "موسیقی رو متوقف کن" to PersianCommandUnderstanding.Operation.PAUSE,
+            "آهنگ بعدی" to PersianCommandUnderstanding.Operation.NEXT,
+            "آهنگ قبلی" to PersianCommandUnderstanding.Operation.PREVIOUS,
+            "موسیقی رو ادامه بده" to PersianCommandUnderstanding.Operation.PLAY
+        )
+        cases.forEach { (phrase, operation) ->
+            val result = PersianCommandUnderstanding.understand(phrase)
+            assertEquals("phrase=$phrase", PersianCommandUnderstanding.Kind.ACTION, result.kind)
+            assertEquals("phrase=$phrase", PersianCommandUnderstanding.Target.MUSIC, result.target)
+            assertEquals("phrase=$phrase", operation, result.operation)
+            assertTrue("phrase=$phrase", PersianCommandUnderstanding.isCompatibleAction(result))
+        }
+    }
+
+
 }
