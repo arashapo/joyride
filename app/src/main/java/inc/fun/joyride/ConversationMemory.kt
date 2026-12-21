@@ -4,6 +4,29 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * Prevents private direct-communication content from entering conversational context.
+ * Contact names, phone numbers and message bodies are not needed for ordinary follow-up intent.
+ */
+object ConversationPrivacyPolicy {
+    fun shouldStore(role: String, text: String): Boolean {
+        if (text.isBlank()) return false
+        val normalized = PersianIntentEngine.canonicalize(text)
+        if (role == "user" && (
+                PersianCommandUnderstanding.isExplicitPhoneCommand(normalized) ||
+                    PersianCommandUnderstanding.isExplicitMessageCommand(normalized)
+                )
+        ) return false
+        if (role == "assistant" && listOf(
+                "درخواست تماس با",
+                "این پیامک ارسال شود",
+                "درخواست ارسال پیامک ثبت شد"
+            ).any { normalized.contains(it) }
+        ) return false
+        return true
+    }
+}
+
 /** Small, bounded, on-device conversation history. No network access. */
 class ConversationMemory(context: Context) {
     private val prefs = context.getSharedPreferences("assistant_memory", Context.MODE_PRIVATE)
@@ -43,7 +66,7 @@ class ConversationMemory(context: Context) {
 
     @Synchronized
     fun add(role: String, text: String) {
-        if (text.isBlank()) return
+        if (!ConversationPrivacyPolicy.shouldStore(role, text)) return
         val turns = read()
         turns.put(JSONObject().put("role", role).put("text", text.take(1200))
             .put("time", System.currentTimeMillis()))
