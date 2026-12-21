@@ -273,6 +273,17 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         runCatching { windowManager?.updateViewLayout(status, statusParams) }
     }
 
+    private fun isContinuousListeningEnabled(): Boolean =
+        getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE)
+            .getBoolean("continuous_listening", false)
+
+    private fun scheduleContinuousListening(delayMillis: Long = 450L) {
+        if (!isContinuousListeningEnabled() || serviceDestroyed) return
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (!serviceDestroyed && !listening && isContinuousListeningEnabled()) beginListening()
+        }, delayMillis)
+    }
+
     private fun stopListening(message: String = "شنیدن متوقف شد.") {
         listening = false
         recognitionGeneration++
@@ -315,11 +326,13 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 if (serviceDestroyed || sessionId != recognitionGeneration || !listening) return@start
                 listening = false
                 recognitionGeneration++
-                demoteFromMicrophone()
+                if (!isContinuousListeningEnabled()) demoteFromMicrophone()
                 if (error != null) {
                     showStatus(error, STATE_IDLE)
+                    scheduleContinuousListening(900)
                 } else if (phrase.isNullOrBlank()) {
                     showStatus("فرمان واضح نبود؛ لطفاً دوباره بگویید.", STATE_IDLE)
+                    scheduleContinuousListening(700)
                 } else {
                     handleRecognizedPhrase(phrase)
                 }
@@ -328,6 +341,21 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun handleRecognizedPhrase(phrase: String) {
+        val normalized = PersianIntentEngine.canonicalize(phrase)
+        if (PersianIntentEngine.matchesAny(normalized,
+                "شنیدن پیوسته رو خاموش کن",
+                "شنیدن پیوسته را خاموش کن",
+                "گوش دادن پیوسته رو متوقف کن",
+                "دیگه گوش نده",
+                "دستیار دیگه گوش نده"
+            )
+        ) {
+            getSharedPreferences("assistant_bubble_settings", MODE_PRIVATE)
+                .edit().putBoolean("continuous_listening", false).apply()
+            stopListening("شنیدن پیوسته خاموش شد.")
+            reply("شنیدن پیوسته خاموش شد.")
+            return
+        }
         memory.add("user", phrase)
         showStatus(phrase, STATE_WORKING)
         if (pendingPlan.isNotEmpty()) {
@@ -390,7 +418,11 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         var spokenMessage = message
         if (planExecutionActive && !planAwaitingStart) {
             if (pendingPlanIndex < pendingPlan.size) {
-                spokenMessage += " برای گام بعد، گوی را لمس کنید و بگویید ادامه بده."
+                spokenMessage += if (isContinuousListeningEnabled()) {
+                    " برای گام بعد بگویید ادامه بده؛ برای لغو بگویید نه."
+                } else {
+                    " برای گام بعد، گوی را لمس کنید و بگویید ادامه بده."
+                }
             } else {
                 spokenMessage += " اجرای مراحل برنامه‌ریزی‌شده به پایان رسید."
                 clearPendingPlan()
@@ -399,7 +431,10 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         memory.add("assistant", spokenMessage)
         showStatus(spokenMessage, STATE_WORKING)
         if (speechReady) tts?.speak(spokenMessage, TextToSpeech.QUEUE_FLUSH, null, "bubble_reply")
-        else setBubbleState(STATE_IDLE, spokenMessage)
+        else {
+            setBubbleState(STATE_IDLE, spokenMessage)
+            scheduleContinuousListening()
+        }
     }
 
     private fun clearPendingPlan() {
@@ -447,7 +482,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             override fun onDone(utteranceId: String?) {
                 if (!listening) {
-                    setBubbleState(STATE_IDLE, lastReplyMessage.ifBlank { "آماده‌ام؛ برای فرمان بعدی لمس کنید." })
+                    setBubbleState(STATE_IDLE, lastReplyMessage.ifBlank { "آماده‌ام." })
+                    scheduleContinuousListening()
                 }
             }
             override fun onError(utteranceId: String?) {
@@ -455,6 +491,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 // Keep the selected offline voice usable after an interrupted utterance.
                 if (!listening) {
                     showStatus("پخش این پاسخ صوتی ناموفق بود؛ متن پاسخ روی حباب نمایش داده می‌شود.", STATE_IDLE)
+                    scheduleContinuousListening(900)
                 }
             }
         })
@@ -503,7 +540,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             pendingPlanIndex = 0
             planAwaitingStart = true
             planExecutionActive = true
-            reply("این درخواست شامل ${plan.size} مرحله است: " + plan.joinToString("؛ ") + ". برای شروع، گوی را لمس کنید و بگویید بله؛ برای لغو بگویید نه.")
+            val startHint = if (isContinuousListeningEnabled()) "برای شروع بگویید بله؛ برای لغو بگویید نه." else "برای شروع گوی را لمس کنید و بگویید بله؛ برای لغو بگویید نه."
+            reply("این درخواست شامل ${plan.size} مرحله است: " + plan.joinToString("؛ ") + ". " + startHint)
             return
         }
         val understood = interpreted ?: PersianCommandUnderstanding.understand(raw)
