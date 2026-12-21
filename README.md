@@ -82,3 +82,7 @@ The floating bubble is enabled by default on first launch. The app requests the 
 - The floating bubble stores its position and clamps it to the current screen bounds when recreated. Drag behavior, reboot restoration, and persistence across display sizes and OEM power-management settings still require physical-device testing.
 
 Protected Wi-Fi, Bluetooth, location, airplane-mode and hotspot controls are attempted through the official settings UI using the explicitly enabled Accessibility service; success is reported only when the target switch state is observed. Speakerphone is attempted only against a matching checkable control in a recognized in-call UI. Android/OEM versions may use inaccessible or differently labelled controls, so these actions still require real-device verification. CI unit tests pass, but no physical-device test has yet verified call placement, SMS carrier callbacks, speakerphone, music playback, search-result reading, continuous microphone re-arming, overlay persistence, or Gemma quality.
+
+### Focus-safe accessibility actions
+
+Automatic settings toggles and post-call keypad entry only inspect the currently focused Android accessibility window. Background Settings or Phone windows are ignored, preventing stale hidden screens from receiving clicks. If the intended screen is not focused or its controls cannot be identified, the action remains unconfirmed and the assistant reports that it could not complete it rather than interacting with another window.
