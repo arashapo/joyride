@@ -3,6 +3,7 @@ package inc.`fun`.joyride
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.provider.OpenableColumns
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -16,6 +17,7 @@ import android.widget.TextView
 
 class AssistantPermissionActivity : Activity() {
     private lateinit var status: TextView
+    private val requestPickMusic = 510
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,7 +44,8 @@ class AssistantPermissionActivity : Activity() {
         addAction(root, "اجازه دسترسی به مخاطبین برای تماس و پیام", ::requestContacts)
         addAction(root, "اجازه برقراری تماس مستقیم", ::requestCalls)
         addAction(root, "اجازه ارسال پیامک", ::requestSms)
-        addAction(root, "اجازه دسترسی به آهنگ‌های ذخیره‌شده", ::requestAudioFiles)
+        addAction(root, "انتخاب یک آهنگ برای پخش خودکار", ::pickMusicFile)
+        addAction(root, "اجازه دسترسی به همه آهنگ‌های ذخیره‌شده", ::requestAudioFiles)
         addAction(root, "اجازه کنترل پخش موسیقی", {
             openSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         })
@@ -96,6 +99,34 @@ class AssistantPermissionActivity : Activity() {
         if (checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.SEND_SMS), 505)
         } else refreshStatus()
+    }
+
+    private fun pickMusicFile() {
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        runCatching { startActivityForResult(picker, requestPickMusic) }
+            .onFailure { status.text = "انتخاب‌گر آهنگ در این دستگاه در دسترس نیست." }
+    }
+
+    @Deprecated("Deprecated in Android API; retained for broad device compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != requestPickMusic || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        runCatching {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+            getSharedPreferences("assistant_music", MODE_PRIVATE)
+                .edit().putString("selected_uri", uri.toString()).apply()
+            status.text = "آهنگ انتخاب شد؛ از این پس با فرمان «آهنگ بزار» پخش می‌شود."
+        }.onFailure {
+            status.text = "ذخیره دسترسی این آهنگ ممکن نشد؛ دوباره آن را انتخاب کنید."
+        }
     }
 
     private fun requestAudioFiles() {
