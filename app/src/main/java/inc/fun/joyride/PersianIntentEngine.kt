@@ -133,8 +133,12 @@ object PersianIntentEngine {
         return query.trim()
     }
 
-    fun normalizePhoneNumber(raw: String): String =
-        raw.filterIndexed { index, char -> char.isDigit() || (char == '+' && index == 0) }
+    fun normalizePhoneNumber(raw: String): String {
+        val normalized = PersianTextNormalizer.normalize(raw)
+        return normalized.filterIndexed { index, char ->
+            char in '0'..'9' || (char == '+' && index == 0)
+        }
+    }
 
     fun extractPhoneNumber(input: String): String? {
         val normalized = PersianTextNormalizer.normalize(input)
