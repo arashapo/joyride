@@ -560,7 +560,12 @@ class PersianAssistantActivity : Activity(), TextToSpeech.OnInitListener {
             }
             return
         }
+        val hasSequence = AssistantCommandPlanner.hasExplicitSequence(raw)
         val plan = AssistantCommandPlanner.createPlan(raw)
+        if (hasSequence && plan == null) {
+            say("این درخواست چندمرحله‌ای است، اما یکی از مراحل معتبر یا قابل‌تأیید نیست. لطفاً مراحل را جداگانه بگویید؛ هیچ مرحله‌ای اجرا نشد.")
+            return
+        }
         if (plan != null) {
             plannedSteps = plan
             plannedStepIndex = 0
