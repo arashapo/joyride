@@ -947,6 +947,7 @@ class PersianAssistantCoreTest {
         assertTrue(!AssistantCommandPlanner.hasExplicitSequence("با ۱۲۵ تماس بگیر و بعدش کد ۱۲ را وارد کن"))
         assertEquals("12", PersianIntentEngine.extractPostCallDtmf("با ۱۲۵ تماس بگیر و بعدش کد ۱۲ را وارد کن"))
         assertEquals(null, AssistantCommandPlanner.createPlan("با ۱۲۵ تماس بگیر و بعد از تماس اعداد ۱، ۲، ۵ را بزن"))
+        assertTrue(AssistantCommandPlanner.hasExplicitSequence("وای فای رو روشن کن و بعدش کد ۱۲ را وارد کن"))
         assertTrue(!AssistantCommandPlanner.hasExplicitSequence("وای فای رو روشن کن"))
     }
 
