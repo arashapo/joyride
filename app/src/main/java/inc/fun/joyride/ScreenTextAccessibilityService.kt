@@ -99,7 +99,9 @@ class ScreenTextAccessibilityService : AccessibilityService() {
                 node.text?.toString(),
                 node.contentDescription?.toString(),
                 node.parent?.text?.toString(),
-                node.parent?.contentDescription?.toString()
+                node.parent?.contentDescription?.toString(),
+                node.parent?.parent?.text?.toString(),
+                node.parent?.parent?.contentDescription?.toString()
             ).joinToString(" ").lowercase()
             if (aliases.any { ownText.contains(it) }) return node
         }
