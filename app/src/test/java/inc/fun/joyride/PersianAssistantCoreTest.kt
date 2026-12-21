@@ -1054,6 +1054,7 @@ class PersianAssistantCoreTest {
 
     @Test fun parsesExplicitPersianVolumePercentagesSafely() {
         assertEquals(50, PersianCommandParameters.parsePercentage("صدا را روی ۵۰ درصد بگذار"))
+        assertEquals(50, PersianCommandParameters.parsePercentage("صدا را روی پنجاه درصد بگذار"))
         assertEquals(0, PersianCommandParameters.parsePercentage("صدا را روی ۰ درصد بگذار"))
         assertEquals(100, PersianCommandParameters.parsePercentage("صدا را روی 100% بگذار"))
         assertEquals(null, PersianCommandParameters.parsePercentage("صدا را روی ۱۵۰ درصد بگذار"))
