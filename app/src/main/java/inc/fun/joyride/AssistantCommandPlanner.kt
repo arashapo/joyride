@@ -24,6 +24,11 @@ object AssistantCommandPlanner {
 
     private fun isSupportedStep(raw: String): Boolean {
         val q = PersianIntentEngine.canonicalize(raw)
+        // Keep calls and SMS out of plans even when the local parser cannot
+        // classify their wording; the direct-command detectors are broader.
+        if (PersianCommandUnderstanding.isExplicitPhoneCommand(raw) ||
+            PersianCommandUnderstanding.isExplicitMessageCommand(raw)
+        ) return false
         // Calls and SMS have their own recipient/confirmation state machines.
         // Nesting them inside a plan would let a generic plan "yes" bypass or
         // consume the separate confirmation, so require those actions standalone.
