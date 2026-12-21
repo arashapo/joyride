@@ -7,7 +7,7 @@ package inc.`fun`.joyride
  */
 object PersianCommandUnderstanding {
     enum class Kind { ACTION, QUESTION, SEARCH, APP_LAUNCH, NEGATED, AMBIGUOUS, UNKNOWN }
-    enum class Operation { ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, PLAY, ASK, UNSPECIFIED }
+    enum class Operation { ENABLE, DISABLE, OPEN, INCREASE, DECREASE, SET, PLAY, PAUSE, NEXT, PREVIOUS, ASK, UNSPECIFIED }
 
     enum class Target(val canonical: String, val phrases: List<String>) {
         WIFI("وای فای", listOf("وای فای", "وایفای", "wifi", "wi fi", "وایرلس", "اینترنت بی سیم", "شبکه بی سیم", "شبکه اینترنت بی سیم", "دیتای وای فای")),
@@ -25,7 +25,7 @@ object PersianCommandUnderstanding {
         SPEAKERPHONE("بلندگوی تماس", listOf("بلندگو", "بلندگوی تماس", "اسپیکر تماس", "اسپیکر", "حالت بلندگو", "روی بلندگو", "بلندگوی گوشی", "speakerphone")),
         BRIGHTNESS("روشنایی", listOf("روشنایی", "نور صفحه", "نور نمایشگر")),
         CAMERA("دوربین", listOf("دوربین", "کمرا", "camera")),
-        MUSIC("موسیقی", listOf("آهنگ", "موسیقی", "موزیک", "ترانه")),
+        MUSIC("موسیقی", listOf("آهنگ", "موسیقی", "موزیک", "ترانه", "آهنگ بعدی", "آهنگ قبلی")),
         READ_TEXT("خواندن متن صفحه", listOf("متن رو بخون", "متن را بخوان", "متن صفحه رو بخون", "متن صفحه را بخوان", "این صفحه رو بخون", "صفحه رو بخون", "محتوای صفحه رو بخون", "متن این صفحه رو بخون", "متن این صفحه رو برام بخون", "این متن رو بخون", "متن رو برام بخون", "بلند بخون")),
         MAPS("نقشه", listOf("نقشه", "مسیریاب", "مسیریابی", "مسیر به", "مپ", "گوگل مپس")),
         ALARM("آلارم", listOf("آلارم", "زنگ بیدارباش", "زنگ هشدار", "ساعت زنگ دار")),
@@ -103,7 +103,7 @@ object PersianCommandUnderstanding {
             Target.MESSAGES, Target.CALENDAR, Target.CONTACTS, Target.FILES -> result.operation in setOf(
                 Operation.OPEN, Operation.UNSPECIFIED
             )
-            Target.MUSIC -> result.operation in setOf(Operation.OPEN, Operation.PLAY, Operation.UNSPECIFIED)
+            Target.MUSIC -> result.operation in setOf(Operation.OPEN, Operation.PLAY, Operation.PAUSE, Operation.NEXT, Operation.PREVIOUS, Operation.UNSPECIFIED)
             Target.TIMER -> result.operation in setOf(
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
             )
@@ -341,7 +341,16 @@ object PersianCommandUnderstanding {
             Result(Kind.APP_LAUNCH, normalizedCommand = text, confidence = 0.90f)
         } else Result(Kind.UNKNOWN, normalizedCommand = text)
         val operation = when {
-            target == Target.MUSIC && listOf("پخش کن", "پخش", "بذار", "بزار", "راه بنداز").any {
+            target == Target.MUSIC && listOf("مکث کن", "پاز کن", "متوقف کن", "توقف کن", "قطع پخش").any {
+                PersianIntentEngine.containsPhrase(commandText, it)
+            } -> Operation.PAUSE
+            target == Target.MUSIC && listOf("آهنگ بعدی", "ترانه بعدی", "بعدی رو پخش کن", "برو بعدی").any {
+                PersianIntentEngine.containsPhrase(commandText, it)
+            } -> Operation.NEXT
+            target == Target.MUSIC && listOf("آهنگ قبلی", "ترانه قبلی", "قبلی رو پخش کن", "برو قبلی").any {
+                PersianIntentEngine.containsPhrase(commandText, it)
+            } -> Operation.PREVIOUS
+            target == Target.MUSIC && listOf("پخش کن", "پخش", "بذار", "بزار", "راه بنداز", "ادامه پخش", "ادامه بده").any {
                 PersianIntentEngine.containsPhrase(commandText, it)
             } -> Operation.PLAY
             enablePhrases.any { PersianIntentEngine.containsPhrase(commandText, it) } -> Operation.ENABLE
