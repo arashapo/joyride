@@ -312,7 +312,23 @@ object PersianCommandUnderstanding {
         val relevantMatches = if (hasSpeakerRouting) {
             matches.filter { it.first != Target.PHONE && it.first != Target.VOLUME }
         } else matches
-        val matchedTargets = relevantMatches.map { it.first }.distinct()
+        // Generic category words must not compete with a more specific settings target:
+        // "تنظیمات بلوتوث" means the Bluetooth panel, not two separate targets.
+        val hasSpecificSettingsTarget = relevantMatches.any {
+            it.first in setOf(
+                Target.WIFI, Target.BLUETOOTH, Target.AIRPLANE, Target.LOCATION,
+                Target.BATTERY, Target.HOTSPOT, Target.LANGUAGE, Target.DATE_TIME,
+                Target.ACCESSIBILITY, Target.APPS, Target.PRIVACY, Target.NOTIFICATIONS,
+                Target.DISPLAY, Target.SOUND, Target.STORAGE, Target.SECURITY,
+                Target.ACCOUNTS, Target.DATA_USAGE
+            )
+        }
+        val refinedMatches = relevantMatches.filterNot { (target, phrase) ->
+            (target == Target.SETTINGS && hasSpecificSettingsTarget) ||
+                (target == Target.VOLUME && phrase == "صدا" &&
+                    relevantMatches.any { it.first == Target.SOUND })
+        }
+        val matchedTargets = refinedMatches.map { it.first }.distinct()
         if (matchedTargets.size > 1) {
             return Result(
                 Kind.AMBIGUOUS,
