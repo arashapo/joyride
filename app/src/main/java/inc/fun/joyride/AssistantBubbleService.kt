@@ -77,7 +77,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     override fun onCreate() {
         super.onCreate()
         memory = ConversationMemory(this)
-        localModel = LocalModelAssistant(this)
+        localModel = LocalModelAssistant.acquire(this)
         createNotificationChannel()
         startBubbleForeground()
         showBubble()
