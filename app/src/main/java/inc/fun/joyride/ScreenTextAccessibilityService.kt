@@ -3,6 +3,8 @@ package inc.`fun`.joyride
 import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.os.Handler
+import android.os.Looper
 
 /**
  * User-enabled accessibility bridge. It reads visible text only on request
@@ -12,11 +14,15 @@ import android.view.accessibility.AccessibilityNodeInfo
 class ScreenTextAccessibilityService : AccessibilityService() {
     companion object {
         private data class ToggleRequest(val aliases: List<String>, val enable: Boolean, val packageHints: List<String>)
+        private data class DtmfRequest(val digits: String, var index: Int = 0)
 
         @Volatile private var activeService: ScreenTextAccessibilityService? = null
         @Volatile private var pendingToggle: ToggleRequest? = null
         @Volatile private var toggleResult: Boolean? = null
         @Volatile private var clickAttempted = false
+        @Volatile private var pendingDtmf: DtmfRequest? = null
+        @Volatile private var dtmfResult: Boolean? = null
+        private val mainHandler = Handler(Looper.getMainLooper())
 
         fun isConnected(): Boolean = activeService != null
 
@@ -49,6 +55,26 @@ class ScreenTextAccessibilityService : AccessibilityService() {
             return true
         }
 
+        fun requestDtmf(digits: String): Boolean {
+            val safeDigits = digits.filter { it in '0'..'9' || it == '*' || it == '#' }
+            if (activeService == null || safeDigits.isEmpty() || safeDigits.length > 16) return false
+            pendingDtmf = DtmfRequest(safeDigits)
+            dtmfResult = null
+            activeService?.processPendingDtmf()
+            return true
+        }
+
+        fun consumeDtmfResult(): Boolean? {
+            val result = dtmfResult
+            dtmfResult = null
+            return result
+        }
+
+        fun cancelDtmf() {
+            pendingDtmf = null
+            dtmfResult = null
+        }
+
         fun consumeToggleResult(): Boolean? {
             val result = toggleResult
             toggleResult = null
@@ -69,6 +95,7 @@ class ScreenTextAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         processPendingToggle()
+        processPendingDtmf()
     }
 
     private fun processPendingToggle() {
@@ -92,11 +119,55 @@ class ScreenTextAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun processPendingDtmf() {
+        val request = pendingDtmf ?: return
+        val root = windows.asSequence().mapNotNull { it.root }.firstOrNull { window ->
+            val pkg = window.packageName?.toString().orEmpty().lowercase()
+            listOf("incallui", "dialer", "com.android.phone", "phone").any(pkg::contains)
+        } ?: return
+        if (request.index >= request.digits.length) {
+            dtmfResult = true
+            pendingDtmf = null
+            return
+        }
+        val digit = request.digits[request.index].toString()
+        val button = findDigitButton(root, digit) ?: return
+        val clicked = button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        if (!clicked) return
+        request.index += 1
+        if (request.index >= request.digits.length) {
+            dtmfResult = true
+            pendingDtmf = null
+        } else {
+            mainHandler.postDelayed({ processPendingDtmf() }, 350)
+        }
+    }
+
+    private fun findDigitButton(node: AccessibilityNodeInfo, digit: String): AccessibilityNodeInfo? {
+        if (!node.isVisibleToUser || node.isPassword) return null
+        val text = node.text?.toString()?.trim()
+        val description = node.contentDescription?.toString()?.trim()
+        val matches = text == digit || description == digit ||
+            (digit == "*" && description?.contains("star", true) == true) ||
+            (digit == "#" && description?.contains("pound", true) == true)
+        if (matches && node.isEnabled) {
+            if (node.isClickable) return node
+            node.parent?.takeIf { it.isClickable && it.isEnabled }?.let { return it }
+        }
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            val found = findDigitButton(child, digit)
+            if (found != null) return found
+        }
+        return null
+    }
+
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
         if (activeService === this) activeService = null
         cancelToggle()
+        cancelDtmf()
         super.onDestroy()
     }
 
