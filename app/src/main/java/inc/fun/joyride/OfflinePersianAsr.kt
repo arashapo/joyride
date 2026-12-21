@@ -225,20 +225,23 @@ class OfflinePersianAsr(context: Context) {
                 val read = recorder.read(buffer, 0, buffer.size)
                 if (read < 0) throw IllegalStateException("خواندن صدای میکروفون ناموفق بود: $read")
                 if (read == 0) continue
+                // AudioRecord may return a full buffer when fewer samples remain
+                // before the utterance cap. Never write past the fixed output array.
+                val accepted = minOf(read, capacity - count)
                 var energy = 0.0
-                for (i in 0 until read) {
+                for (i in 0 until accepted) {
                     val value = buffer[i].toInt()
                     energy += value.toDouble() * value.toDouble()
                 }
-                val rms = sqrt(energy / read).toInt()
+                val rms = sqrt(energy / accepted).toInt()
                 if (rms >= 300) {
                     speechStarted = true
                     silenceSamples = 0
                 } else if (speechStarted) {
-                    silenceSamples += read
+                    silenceSamples += accepted
                 }
-                for (i in 0 until read) output[count + i] = buffer[i] / 32768.0f
-                count += read
+                for (i in 0 until accepted) output[count + i] = buffer[i] / 32768.0f
+                count += accepted
                 if (speechStarted && silenceSamples >= silenceLimit) break
                 if (!speechStarted && count >= startLimit) break
             }
