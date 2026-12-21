@@ -26,7 +26,7 @@ import kotlin.math.sqrt
 class OfflinePersianAsr(context: Context) {
     companion object {
         private const val SAMPLE_RATE = 16_000
-        private const val MAX_SECONDS = 15
+        private const val MAX_SECONDS = 30
         private const val MODEL_REPO =
             "https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.0-sherpa-onnx/resolve/main/"
     }
@@ -223,7 +223,7 @@ class OfflinePersianAsr(context: Context) {
                     energy += value.toDouble() * value.toDouble()
                 }
                 val rms = sqrt(energy / read).toInt()
-                if (rms >= 430) {
+                if (rms >= 300) {
                     speechStarted = true
                     silenceSamples = 0
                 } else if (speechStarted) {
