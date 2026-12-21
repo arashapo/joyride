@@ -1085,4 +1085,35 @@ class PersianAssistantCoreTest {
     }
 
 
+    @Test fun parsesPersianCalendarEventTitleDateAndTime() {
+        val numeric = PersianCommandParameters.parseCalendarEvent(
+            "فردا ساعت ۱۵ جلسه با علی رو تو تقویم ثبت کن"
+        )
+        assertEquals("جلسه با علی", numeric?.title)
+        assertEquals(1, numeric?.dayOffset)
+        assertEquals(15 to 0, numeric?.time)
+
+        val spoken = PersianCommandParameters.parseCalendarEvent(
+            "پس فردا ساعت سه عصر برای جلسه کاری رویداد ثبت کن"
+        )
+        assertEquals("جلسه کاری", spoken?.title)
+        assertEquals(2, spoken?.dayOffset)
+        assertEquals(3 to 0, spoken?.time)
+    }
+
+    @Test fun recognizesCalendarEventCreationSeparatelyFromOpeningCalendar() {
+        val create = PersianCommandUnderstanding.understand(
+            "فردا ساعت ۱۵ جلسه با علی رو تو تقویم ثبت کن"
+        )
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, create.kind)
+        assertEquals(PersianCommandUnderstanding.Target.CALENDAR, create.target)
+        assertEquals(PersianCommandUnderstanding.Operation.SET, create.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(create))
+
+        val open = PersianCommandUnderstanding.understand("تقویم رو باز کن")
+        assertEquals(PersianCommandUnderstanding.Target.CALENDAR, open.target)
+        assertEquals(PersianCommandUnderstanding.Operation.OPEN, open.operation)
+    }
+
+
 }
