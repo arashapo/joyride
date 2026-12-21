@@ -11,7 +11,7 @@ on:
         description: "Build and upload a debug APK after tests pass"
         required: false
         type: boolean
-        default: false
+        default: true
 
 concurrency:
   group: android-tests-${{ github.ref }}
