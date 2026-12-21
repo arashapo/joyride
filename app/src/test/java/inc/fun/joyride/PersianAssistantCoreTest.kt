@@ -304,6 +304,25 @@ class PersianAssistantCoreTest {
         assertEquals("", PersianIntentEngine.extractExplicitMessageBody("به علی پیام بده"))
     }
 
+    @Test fun recognizesTheCoreHandsFreePhoneCommands() {
+        val call = PersianCommandUnderstanding.understand("به علی زنگ بزن")
+        assertEquals(PersianCommandUnderstanding.Target.PHONE, call.target)
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, call.kind)
+
+        val sms = PersianCommandUnderstanding.understand("به علی پیام بده: سلام حالت چطوره؟")
+        assertEquals(PersianCommandUnderstanding.Target.MESSAGES, sms.target)
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, sms.kind)
+
+        val read = PersianCommandUnderstanding.understand("متن رو بخون")
+        assertEquals(PersianCommandUnderstanding.Target.READ_TEXT, read.target)
+
+        val music = PersianCommandUnderstanding.understand("آهنگ بزار")
+        assertEquals(PersianCommandUnderstanding.Target.MUSIC, music.target)
+        assertEquals(PersianCommandUnderstanding.Operation.PLAY, music.operation)
+
+        assertEquals("هوش مصنوعی", PersianIntentEngine.extractSearchQuery("در اینترنت درباره هوش مصنوعی بگرد"))
+    }
+
     @Test fun recognizesNaturalPhoneDialingAndScreenReadingAliases() {
         assertEquals(
             PersianCommandUnderstanding.Target.PHONE,
