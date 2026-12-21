@@ -114,12 +114,6 @@ class ConversationMemory(context: Context) {
     }
 
     @Synchronized
-    fun lastUserMessage(): String? = recent().lastOrNull { it.first == "user" }?.second
-
-    @Synchronized
-    fun lastAssistantMessage(): String? = recent().lastOrNull { it.first == "assistant" }?.second
-
-    @Synchronized
     fun clear() {
         prefs.edit().remove(key).apply()
     }
