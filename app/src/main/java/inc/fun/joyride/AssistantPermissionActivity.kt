@@ -39,6 +39,7 @@ class AssistantPermissionActivity : Activity() {
         root.addView(title)
         root.addView(status)
         addAction(root, "فعال‌سازی میکروفون", ::requestMicrophone)
+        addAction(root, "اجازه دسترسی به مخاطبین برای تماس و پیام", ::requestContacts)
         addAction(root, "اجازه نمایش حباب روی برنامه‌ها", {
             if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
                 openSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -70,6 +71,12 @@ class AssistantPermissionActivity : Activity() {
         } else refreshStatus()
     }
 
+    private fun requestContacts() {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 503)
+        } else refreshStatus()
+    }
+
     private fun requestNotifications() {
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -84,6 +91,7 @@ class AssistantPermissionActivity : Activity() {
 
     private fun refreshStatus() {
         val mic = if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
+        val contacts = if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) "فعال" else "نیازمند اجازه"
         val overlay = if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) "فعال" else "نیازمند اجازه"
         val write = if (Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(this)) "فعال" else "نیازمند اجازه"
         val notifications = if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) "فعال" else "خاموش"
