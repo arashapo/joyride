@@ -60,8 +60,8 @@ object PersianCommandParameters {
         val compoundNumber = "(?:$tensWords)\\s+و\\s+(?:$unitWords)"
         val simpleNumbers = numbers.keys.sortedByDescending { it.length }
             .joinToString("|") { Regex.escape(it) }
-        val numberPattern = "(\\\\d+|نیم|$compoundNumber|$simpleNumbers)"
-        val durationPattern = Regex(numberPattern + "\\\\s*(ساعت|دقیقه|ثانیه)")
+        val numberPattern = "(\\d+|نیم|$compoundNumber|$simpleNumbers)"
+        val durationPattern = Regex(numberPattern + "\\s*(ساعت|دقیقه|ثانیه)")
         var total = 0L
         var found = false
         durationPattern.findAll(text).forEach { match ->
