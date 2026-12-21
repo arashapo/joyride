@@ -97,6 +97,10 @@
             android:enabled="true"
             android:exported="false" />
         <receiver
+            android:name=".ReminderReceiver"
+            android:enabled="true"
+            android:exported="false" />
+        <receiver
             android:name=".AssistantBootReceiver"
             android:enabled="true"
             android:exported="true">
