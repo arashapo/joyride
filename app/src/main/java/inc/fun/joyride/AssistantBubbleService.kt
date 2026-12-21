@@ -13,6 +13,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
+import android.telephony.SmsManager
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
@@ -63,6 +64,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private var speechReady = false
     private var pendingConfirmation: PersianCommandUnderstanding.Result? = null
     private var pendingConfirmationText: String = ""
+    private var pendingSmsDestination: String? = null
+    private var pendingSmsBody: String = ""
     private var pendingPlan: List<String> = emptyList()
     private var pendingPlanIndex = 0
     private var planAwaitingStart = false
@@ -330,6 +333,29 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             return
         }
+        if (pendingSmsDestination != null) {
+            val answer = PersianIntentEngine.canonicalize(phrase)
+            val destination = pendingSmsDestination!!
+            if (pendingSmsBody.isBlank()) {
+                if (PersianIntentEngine.matchesAny(answer, "نه", "خیر", "لغو", "انصراف")) {
+                    clearPendingSms()
+                    reply("آماده‌سازی پیامک لغو شد.")
+                } else {
+                    pendingSmsBody = phrase.trim()
+                    reply("این پیامک ارسال شود؟ متن: $pendingSmsBody . برای ارسال بگویید بله؛ برای لغو بگویید نه.")
+                }
+            } else if (PersianIntentEngine.matchesAny(answer, "بله", "آره", "تأیید", "تایید", "ارسال کن", "انجام بده")) {
+                val body = pendingSmsBody
+                clearPendingSms()
+                sendSms(destination, body)
+            } else if (PersianIntentEngine.matchesAny(answer, "نه", "خیر", "لغو", "انصراف")) {
+                clearPendingSms()
+                reply("ارسال پیامک لغو شد.")
+            } else {
+                reply("برای ارسال پیامک بگویید بله؛ برای لغو بگویید نه.")
+            }
+            return
+        }
         val pending = pendingConfirmation
         if (pending != null) {
             val answer = PersianIntentEngine.canonicalize(phrase)
@@ -573,9 +599,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 val number = PersianIntentEngine.extractPhoneNumber(command)
                 val contact = PersianIntentEngine.extractContactName(raw)
                 when {
-                    !number.isNullOrBlank() -> open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")), "شماره‌گیر باز شد؛ تماس را خودتان تأیید کنید.")
-                    !contact.isNullOrBlank() -> openContactAction(contact, isMessage = false)
-                    else -> open(Intent(Intent.ACTION_DIAL), "شماره‌گیر باز شد؛ شماره یا مخاطب را انتخاب کنید.")
+                    !number.isNullOrBlank() -> placeCall(number)
+                    !contact.isNullOrBlank() -> placeCallToContact(contact)
+                    else -> reply("نام مخاطب یا شماره تلفن را بگویید تا تماس برقرار کنم.")
                 }
             }
             target == PersianCommandUnderstanding.Target.MESSAGES -> {
@@ -583,17 +609,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 val contact = PersianIntentEngine.extractContactName(raw)
                 val body = PersianIntentEngine.extractExplicitMessageBody(raw)
                 when {
-                    !number.isNullOrBlank() -> {
-                        val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number"))
-                        if (body.isNotBlank()) sms.putExtra("sms_body", body)
-                        open(sms, "صفحه پیامک باز شد؛ متن را بررسی و خودتان ارسال کنید.")
-                    }
-                    !contact.isNullOrBlank() -> openContactAction(contact, isMessage = true, body = body)
-                    else -> {
-                        val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))
-                        if (body.isNotBlank()) sms.putExtra("sms_body", body)
-                        open(sms, "صفحه پیامک باز شد؛ مخاطب و متن را بررسی و خودتان ارسال کنید.")
-                    }
+                    !number.isNullOrBlank() -> prepareSms(number, body)
+                    !contact.isNullOrBlank() -> prepareSmsToContact(contact, body)
+                    else -> reply("نام مخاطب یا شماره را برای پیامک مشخص کنید.")
                 }
             }
             target == PersianCommandUnderstanding.Target.CALENDAR -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "تقویم باز شد.")
@@ -645,19 +663,18 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
-    /**
-     * Looks up a contact only after the user has granted READ_CONTACTS.
-     * Calls always open the dialer; messages always open the SMS composer.
-     */
-    private fun openContactAction(name: String, isMessage: Boolean, body: String = "") {
-        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            open(
-                Intent(this, AssistantPermissionActivity::class.java),
-                "برای پیدا کردن شماره مخاطب، اجازه مخاطبین لازم است؛ پس از فعال‌سازی دوباره فرمان را بگویید."
-            )
-            return
-        }
-        val numbers = runCatching {
+    private fun requireContactsPermission(): Boolean {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) return true
+        open(
+            Intent(this, AssistantPermissionActivity::class.java),
+            "برای یافتن مخاطب، یک‌بار اجازه مخاطبین را فعال کنید و سپس فرمان را تکرار کنید."
+        )
+        return false
+    }
+
+    private fun findContactNumbers(name: String): List<String>? {
+        if (!requireContactsPermission()) return null
+        return runCatching {
             val filterUri = Uri.withAppendedPath(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI,
                 Uri.encode(name)
@@ -673,27 +690,88 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                     while (cursor.moveToNext()) {
                         val displayName = cursor.getString(nameIndex).orEmpty()
                         val number = PersianIntentEngine.normalizePhoneNumber(cursor.getString(numberIndex).orEmpty())
-                        if (number.isNotBlank() && PersianIntentEngine.contactNameMatches(displayName, name)) {
-                            add(number)
-                        }
+                        if (number.isNotBlank() && PersianIntentEngine.contactNameMatches(displayName, name)) add(number)
                     }
                 }.distinct()
-            }.orEmpty()
+            } ?: emptyList()
         }.getOrElse {
             reply("خواندن مخاطبین ممکن نشد؛ مجوز مخاطبین را بررسی کنید.")
-            return
-        }
-        when (numbers.size) {
-            0 -> reply("مخاطبی با نام «$name» پیدا نشد؛ نام را بررسی کنید یا مخاطبین را باز کنید.")
-            1 -> {
-                val uri = if (isMessage) Uri.parse("smsto:${numbers.single()}") else Uri.parse("tel:${numbers.single()}")
-                val intent = Intent(if (isMessage) Intent.ACTION_SENDTO else Intent.ACTION_DIAL, uri)
-                if (isMessage && body.isNotBlank()) intent.putExtra("sms_body", body)
-                open(intent, if (isMessage) "پیام برای $name آماده شد؛ متن را بررسی و خودتان ارسال کنید." else "شماره $name در شماره‌گیر آماده شد؛ تماس را خودتان تأیید کنید.")
-            }
-            else -> reply("برای «$name» چند شماره پیدا شد؛ لطفاً از برنامه مخاطبین شماره درست را انتخاب کنید.")
+            null
         }
     }
+
+    private fun placeCall(number: String) {
+        if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+            open(
+                Intent(this, AssistantPermissionActivity::class.java),
+                "برای تماس مستقیم، یک‌بار اجازه برقراری تماس را فعال کنید؛ سپس فرمان تماس را تکرار کنید."
+            )
+            return
+        }
+        open(Intent(Intent.ACTION_CALL, Uri.parse("tel:$number")), "در حال برقراری تماس…")
+    }
+
+    private fun placeCallToContact(name: String) {
+        val numbers = findContactNumbers(name) ?: return
+        when (numbers.size) {
+            0 -> reply("مخاطبی با نام «$name» پیدا نشد.")
+            1 -> placeCall(numbers.single())
+            else -> reply("برای «$name» چند شماره پیدا شد؛ ابتدا شماره اصلی را در مخاطبین مشخص کنید.")
+        }
+    }
+
+    private fun prepareSmsToContact(name: String, body: String) {
+        val numbers = findContactNumbers(name) ?: return
+        when (numbers.size) {
+            0 -> reply("مخاطبی با نام «$name» پیدا نشد.")
+            1 -> prepareSms(numbers.single(), body)
+            else -> reply("برای «$name» چند شماره پیدا شد؛ ابتدا شماره موردنظر را در مخاطبین مشخص کنید.")
+        }
+    }
+
+    private fun prepareSms(destination: String, body: String) {
+        if (body.isBlank()) {
+            pendingSmsDestination = destination
+            pendingSmsBody = ""
+            reply("متن پیامک را بگویید.")
+            return
+        }
+        pendingSmsDestination = destination
+        pendingSmsBody = body.trim()
+        reply("این پیامک ارسال شود؟ متن: ${pendingSmsBody}. برای ارسال بگویید بله؛ برای لغو بگویید نه.")
+    }
+
+    private fun clearPendingSms() {
+        pendingSmsDestination = null
+        pendingSmsBody = ""
+    }
+
+    @Suppress("DEPRECATION")
+    private fun sendSms(destination: String, body: String) {
+        if (checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
+            pendingSmsDestination = destination
+            pendingSmsBody = body
+            open(
+                Intent(this, AssistantPermissionActivity::class.java),
+                "برای ارسال پیامک، یک‌بار اجازه پیامک را فعال کنید؛ سپس به حباب برگردید و بگویید بله."
+            )
+            return
+        }
+        try {
+            val manager = SmsManager.getDefault()
+            val parts = manager.divideMessage(body)
+            if (parts.size <= 1) manager.sendTextMessage(destination, null, body, null, null)
+            else manager.sendMultipartTextMessage(destination, null, parts, null, null)
+            reply("درخواست ارسال پیامک به شماره ${destination} به سرویس پیامک گوشی سپرده شد؛ تحویل پیام به گیرنده هنوز تأیید نشده است.")
+        } catch (_: SecurityException) {
+            pendingSmsDestination = destination
+            pendingSmsBody = body
+            reply("اندروید اجازه ارسال پیامک نداد؛ مجوز پیامک را در دسترسی‌های دستیار فعال کنید.")
+        } catch (_: Exception) {
+            reply("ارسال پیامک از طریق سرویس گوشی ناموفق بود.")
+        }
+    }
+
     private fun answerDateTimeIfRequested(raw: String): Boolean {
         val text = PersianIntentEngine.canonicalize(raw)
         val asksDate = PersianDateTimeIntent.isDateQuestion(text)
