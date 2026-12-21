@@ -17,16 +17,28 @@ import java.util.concurrent.Executors
  * Optional local text model. The model is selected by the user and stored only
  * in app-private storage. All engine/conversation operations share one worker.
  */
-class LocalModelAssistant(private val context: Context) {
+class LocalModelAssistant private constructor(private val context: Context) {
+    companion object {
+        private val instanceLock = Any()
+        private var sharedInstance: LocalModelAssistant? = null
+        private var leaseCount = 0
+
+        fun acquire(context: Context): LocalModelAssistant = synchronized(instanceLock) {
+            val instance = sharedInstance ?: LocalModelAssistant(context.applicationContext).also {
+                sharedInstance = it
+            }
+            leaseCount++
+            instance
+        }
+    }
+
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var engine: Engine? = null
     private var conversation: Conversation? = null
-    private var closed = false
     private val maxModelBytes = 500_000_000L
 
     fun loadExisting(onState: (String) -> Unit) {
-        if (closed) return
         worker.execute { loadExistingOnWorker(onState) }
     }
 
@@ -193,7 +205,6 @@ class LocalModelAssistant(private val context: Context) {
         recentContext: String = "",
         onResult: (PersianCommandUnderstanding.Result?) -> Unit
     ) {
-        if (closed) { onResult(null); return }
         worker.execute {
             if (engine == null) loadExistingOnWorker()
             val parsed = runCatching {
@@ -276,7 +287,6 @@ class LocalModelAssistant(private val context: Context) {
     }
 
     fun ask(prompt: String, onReply: (String?) -> Unit) {
-        if (closed) { onReply(null); return }
         worker.execute {
             if (engine == null) loadExistingOnWorker()
             val answer = runCatching {
@@ -293,10 +303,15 @@ class LocalModelAssistant(private val context: Context) {
         engine = null
     }
 
+    /** Release this Activity/Service lease; keep one shared engine while another owner is alive. */
     fun close() {
-        if (closed) return
-        closed = true
-        worker.execute { releaseLoadedModel() }
-        worker.shutdown()
+        val shouldUnload = synchronized(instanceLock) {
+            if (sharedInstance !== this || leaseCount <= 0) false
+            else {
+                leaseCount--
+                leaseCount == 0
+            }
+        }
+        if (shouldUnload) worker.execute { releaseLoadedModel() }
     }
 }
