@@ -8,11 +8,14 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.telephony.SmsManager
 import android.net.Uri
 import android.os.Build
@@ -651,7 +654,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             target == PersianCommandUnderstanding.Target.READ_TEXT -> readVisibleScreenText()
             target == PersianCommandUnderstanding.Target.CAMERA -> open(Intent("android.media.action.IMAGE_CAPTURE"), "دوربین باز شد.")
-            target == PersianCommandUnderstanding.Target.MUSIC -> open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), "برنامه موسیقی باز شد.")
+            target == PersianCommandUnderstanding.Target.MUSIC -> startMusicPlayback()
             target == PersianCommandUnderstanding.Target.MAPS -> {
                 val destination = PersianIntentEngine.extractMapDestination(raw)
                 val query = URLEncoder.encode(destination, "UTF-8")
@@ -661,6 +664,41 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             }
             target == PersianCommandUnderstanding.Target.SETTINGS -> openSettings(Settings.ACTION_SETTINGS, "تنظیمات باز شد.")
             else -> reply("این فرمان در فهرست دستورات قابل اجرای فعلی حباب پشتیبانی نمی‌شود؛ لطفاً درخواست را دقیق‌تر بیان کنید.")
+        }
+    }
+
+    private fun startMusicPlayback() {
+        val controllers = runCatching {
+            val manager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
+            manager.getActiveSessions(ComponentName(this, MediaControlNotificationListener::class.java))
+        }.getOrElse {
+            reply("برای کنترل پخش موسیقی، یک‌بار اجازه «کنترل پخش موسیقی» را در دسترسی‌های دستیار فعال کنید.")
+            return
+        }
+        val controller = controllers.firstOrNull {
+            it.playbackState?.state != PlaybackState.STATE_PLAYING
+        } ?: controllers.firstOrNull()
+        if (controller != null) {
+            runCatching { controller.transportControls.play() }
+                .onSuccess {
+                    showStatus("درخواست پخش به برنامه موسیقی ارسال شد.", STATE_WORKING)
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                        if (serviceDestroyed) return@postDelayed
+                        if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) {
+                            reply("موسیقی در حال پخش است.")
+                        } else {
+                            reply("درخواست پخش ارسال شد؛ برنامه موسیقی هنوز شروع پخش را تأیید نکرده است.")
+                        }
+                    }, 700)
+                }
+                .onFailure { reply("کنترل پخش در برنامه موسیقی در دسترس نیست.") }
+            return
+        }
+        val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC)
+        if (launch.resolveActivity(packageManager) != null) {
+            open(launch, "برنامه موسیقی باز شد؛ برای پخش خودکار، یک آهنگ یا فهرست پخش فعال لازم است.")
+        } else {
+            reply("برنامه موسیقی سازگار روی گوشی پیدا نشد.")
         }
     }
 
