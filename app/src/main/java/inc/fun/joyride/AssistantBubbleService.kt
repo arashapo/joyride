@@ -547,6 +547,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
             val context = memory.recent().takeLast(8).joinToString("\n") { "${it.first}: ${it.second}" }
             showStatus("در حال بررسی معنای جمله…", STATE_WORKING)
             localModel.interpretCommand(raw, context) { modelResult ->
+                if (serviceDestroyed) return@interpretCommand
                 when (modelResult?.kind) {
                     PersianCommandUnderstanding.Kind.ACTION -> {
                         pendingConfirmation = modelResult
@@ -777,6 +778,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun askLocalQuestion(raw: String) {
+        if (serviceDestroyed) return
         val context = memory.recent().takeLast(8).joinToString("\n") { "${it.first}: ${it.second}" }
         val preferences = memory.savedPreferences()
         val preferenceContext = if (preferences.isEmpty()) "" else
