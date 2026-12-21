@@ -16,7 +16,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
-import android.provider.ContactsContract
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -572,7 +571,6 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 audio().adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); reply("صدای رسانه کاهش یافت.")
             }
             target == PersianCommandUnderstanding.Target.VOLUME -> openSettings(Settings.Panel.ACTION_VOLUME, "تنظیمات صدا باز شد.")
-            target == PersianCommandUnderstanding.Target.BRIGHTNESS -> openSettings(Settings.ACTION_DISPLAY_SETTINGS, "تنظیمات روشنایی باز شد.")
             target == PersianCommandUnderstanding.Target.PHONE -> {
                 val number = PersianIntentEngine.extractPhoneNumber(command)
                 if (number.isNullOrBlank()) open(Intent(Intent.ACTION_DIAL), "شماره‌گیر باز شد؛ شماره یا مخاطب را انتخاب کنید.")
@@ -678,7 +676,9 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         runCatching {
             val current = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
             val updated = (current + delta).coerceIn(10, 255)
-            Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, updated)
+            check(Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, updated)) {
+                "Android rejected the brightness setting"
+            }
         }.onSuccess {
             reply(if (delta > 0) "روشنایی صفحه افزایش یافت." else "روشنایی صفحه کاهش یافت.")
         }.onFailure {
