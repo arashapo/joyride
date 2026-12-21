@@ -1749,8 +1749,6 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         return START_STICKY
     }
 
-    override fun onTaskRemoved(rootIntent: Intent?) { super.onTaskRemoved(rootIntent) }
-
     override fun onDestroy() {
         // Ignore asynchronous recognizer/model/TTS callbacks after service teardown begins.
         serviceDestroyed = true
