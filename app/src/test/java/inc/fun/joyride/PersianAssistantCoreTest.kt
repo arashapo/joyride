@@ -1176,4 +1176,12 @@ class PersianAssistantCoreTest {
         assertTrue(ConversationPrivacyPolicy.shouldStore("user", "فردا ساعت ۹ یادم بنداز جلسه دارم"))
     }
 
+    @Test fun recognizesEmailDraftRequestsWithoutSendingAutomatically() {
+        val result = PersianCommandUnderstanding.understand("به ali@example.com ایمیل بزن")
+        assertEquals(PersianCommandUnderstanding.Kind.ACTION, result.kind)
+        assertEquals(PersianCommandUnderstanding.Target.EMAIL, result.target)
+        assertEquals(PersianCommandUnderstanding.Operation.OPEN, result.operation)
+        assertTrue(PersianCommandUnderstanding.isCompatibleAction(result))
+    }
+
 }
