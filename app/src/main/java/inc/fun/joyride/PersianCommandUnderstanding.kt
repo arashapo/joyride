@@ -83,6 +83,10 @@ object PersianCommandUnderstanding {
     private val openPhrases = listOf("باز کن", "بازش کن", "باز کنی", "بازش کنی", "اجرا کن", "نشون بده", "برو به",
         "واردش شو", "برو داخلش", "برنامه رو بیار بالا", "صفحه اش رو باز کن")
 
+    /** Direct communication must be confirmed separately from intent recognition. */
+    fun requiresExplicitConfirmation(result: Result): Boolean =
+        result.kind == Kind.ACTION && result.target in setOf(Target.PHONE, Target.MESSAGES)
+
     fun isCompatibleAction(result: Result): Boolean {
         if (result.kind != Kind.ACTION) return false
         val target = result.target ?: return false
