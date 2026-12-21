@@ -261,10 +261,13 @@ class PersianAssistantCoreTest {
     }
 
     @Test fun rejectsConflictingSearchSpeechHypotheses() {
-        assertEquals(
-            null,
-            PersianTranscriptSelector.select(listOf("جستجو کن درباره آب و هوا", "جستجو کن درباره قیمت دلار"))
-        )
+        val first = "جستجو کن درباره آب و هوا"
+        val second = "جستجو کن درباره قیمت دلار"
+        assertEquals(PersianCommandUnderstanding.Kind.SEARCH, PersianCommandUnderstanding.understand(first).kind)
+        assertEquals(PersianCommandUnderstanding.Kind.SEARCH, PersianCommandUnderstanding.understand(second).kind)
+        assertEquals("آب و هوا", PersianIntentEngine.extractSearchQuery(first))
+        assertEquals("قیمت دلار", PersianIntentEngine.extractSearchQuery(second))
+        assertEquals(null, PersianTranscriptSelector.select(listOf(first, second)))
     }
 
     @Test fun keepsFirstHypothesisForGeneralConversation() {
