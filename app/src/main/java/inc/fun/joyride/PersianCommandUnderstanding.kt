@@ -89,7 +89,7 @@ object PersianCommandUnderstanding {
             Target.ALARM -> result.operation in setOf(
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
             )
-            Target.CAMERA, Target.MUSIC, Target.READ_TEXT, Target.MAPS, Target.PHONE,
+            Target.CAMERA, Target.READ_TEXT, Target.MAPS, Target.PHONE,
             Target.MESSAGES, Target.CALENDAR, Target.CONTACTS, Target.FILES -> result.operation in setOf(
                 Operation.OPEN, Operation.UNSPECIFIED
             )
