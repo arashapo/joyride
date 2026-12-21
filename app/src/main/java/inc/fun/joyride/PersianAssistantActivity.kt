@@ -351,12 +351,7 @@ class PersianAssistantActivity : Activity() {
         }
     }
 
-    override fun onPause() {
-        super.onPause()
-    }
-
     override fun onDestroy() {
-        continuousConversationEnabled = false
         localModel.close()
         super.onDestroy()
     }
