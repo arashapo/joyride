@@ -1172,6 +1172,7 @@ class PersianAssistantCoreTest {
         assertFalse(ConversationPrivacyPolicy.shouldStore("user", "به علی پیام بده: شماره حساب من ..."))
         assertFalse(ConversationPrivacyPolicy.shouldStore("assistant", "این پیامک ارسال شود؟ متن: سلام علی"))
         assertFalse(ConversationPrivacyPolicy.shouldStore("assistant", "درخواست تماس با علی ثبت شد"))
+        assertFalse(ConversationPrivacyPolicy.shouldStore("user", "به ali@example.com ایمیل بزن موضوع سلام متن اطلاعات خصوصی"))
         assertTrue(ConversationPrivacyPolicy.shouldStore("user", "تفاوت وای فای و بلوتوث چیه؟"))
         assertTrue(ConversationPrivacyPolicy.shouldStore("user", "فردا ساعت ۹ یادم بنداز جلسه دارم"))
     }
