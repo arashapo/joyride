@@ -26,7 +26,7 @@ object PersianCommandParameters {
     /** Parses an explicit media-volume percentage; values outside 0..100 are rejected. */
     fun parsePercentage(input: String): Int? {
         val text = PersianTextNormalizer.normalize(input)
-        val match = Regex("""(?<![\\p{L}\\d])(\\d{1,3})\\s*(?:درصد|%)(?![\\p{L}])""")
+        val match = Regex("""(?<![\p{L}\d])(\d{1,3})\s*(?:درصد|%)(?![\p{L}])""")
             .find(text) ?: return null
         return match.groupValues[1].toIntOrNull()?.takeIf { it in 0..100 }
     }
