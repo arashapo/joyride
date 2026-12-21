@@ -42,6 +42,9 @@ class AssistantPermissionActivity : Activity() {
         addAction(root, "اجازه دسترسی به مخاطبین برای تماس و پیام", ::requestContacts)
         addAction(root, "اجازه برقراری تماس مستقیم", ::requestCalls)
         addAction(root, "اجازه ارسال پیامک", ::requestSms)
+        addAction(root, "فعال‌سازی خواندن متن صفحه", {
+            openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        })
         addAction(root, "اجازه نمایش حباب روی برنامه‌ها", {
             if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
                 openSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
