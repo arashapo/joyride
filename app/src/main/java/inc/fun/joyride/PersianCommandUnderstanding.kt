@@ -31,7 +31,7 @@ object PersianCommandUnderstanding {
         ALARM("آلارم", listOf("آلارم", "زنگ بیدارباش", "زنگ هشدار", "ساعت زنگ دار")),
         PHONE("تلفن", listOf("تلفن", "تماس", "شماره گیر", "شماره گیری", "تماس تلفنی", "شماره بگیر", "شماره رو بگیر", "شماره گیری کن", "تماس برقرار کن", "زنگ بزن", "زنگ بزنم", "زنگ بزنید", "زنگ بزن به", "تماس بگیر", "تماس بگیرم", "تماس بگیرید", "بهش زنگ بزن")),
         MESSAGES("پیامک", listOf("پیامک", "اس ام اس", "sms", "پیام ها", "پیام بده", "پیام بدهم", "پیام بدهید", "پیامک بده", "پیامک بدهم", "پیام بفرست", "پیام بفرستم", "پیام بفرستید", "پیامک بفرست", "پیامک بفرستم", "اس ام اس بده", "اس ام اس بفرست", "متن پیام")),
-        CALENDAR("تقویم", listOf("تقویم", "رویداد", "قرار ملاقات")),
+        CALENDAR("تقویم", listOf("تقویم", "رویداد", "قرار ملاقات", "جلسه")),
         CONTACTS("مخاطبین", listOf("مخاطبین", "مخاطب", "دفترچه تلفن")),
         FILES("فایل ها", listOf("فایل ها", "فایل های من", "مدیریت فایل", "فایل من")),
         TIMER("تایمر", listOf("تایمر", "زمان سنج", "شمارش معکوس")),
@@ -100,9 +100,10 @@ object PersianCommandUnderstanding {
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
             )
             Target.CAMERA, Target.READ_TEXT, Target.MAPS, Target.PHONE,
-            Target.MESSAGES, Target.CALENDAR, Target.CONTACTS, Target.FILES -> result.operation in setOf(
+            Target.MESSAGES, Target.CONTACTS, Target.FILES -> result.operation in setOf(
                 Operation.OPEN, Operation.UNSPECIFIED
             )
+            Target.CALENDAR -> result.operation in setOf(Operation.OPEN, Operation.SET, Operation.UNSPECIFIED)
             Target.MUSIC -> result.operation in setOf(Operation.OPEN, Operation.PLAY, Operation.PAUSE, Operation.NEXT, Operation.PREVIOUS, Operation.UNSPECIFIED)
             Target.TIMER -> result.operation in setOf(
                 Operation.OPEN, Operation.SET, Operation.UNSPECIFIED
