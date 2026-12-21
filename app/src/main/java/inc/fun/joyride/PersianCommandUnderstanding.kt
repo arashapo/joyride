@@ -135,24 +135,6 @@ object PersianCommandUnderstanding {
         }
     }
 
-    /** Honest feedback: protected Android toggles are changed by the user in Settings. */
-    fun settingsActionMessage(target: Target, operation: Operation): String {
-        val (page, option) = when (target) {
-            Target.WIFI -> "تنظیمات اتصال" to "وای فای"
-            Target.BLUETOOTH -> "تنظیمات بلوتوث" to "بلوتوث"
-            Target.AIRPLANE -> "تنظیمات حالت پرواز" to "حالت پرواز"
-            Target.LOCATION -> "تنظیمات موقعیت مکانی" to "موقعیت مکانی"
-            Target.BATTERY -> "تنظیمات باتری" to "حالت ذخیره انرژی"
-            Target.HOTSPOT -> "تنظیمات شبکه" to "نقطه اتصال"
-            else -> return "تنظیمات باز شد."
-        }
-        if (operation == Operation.ENABLE || operation == Operation.DISABLE) {
-            val requested = if (operation == Operation.ENABLE) "روشن" else "خاموش"
-            return "$page باز شد؛ برای $requested کردن $option، گزینه آن را در همان صفحه خودتان تغییر دهید."
-        }
-        return "$page باز شد."
-    }
-
     fun isExplicitEmailCommand(input: String): Boolean {
         val text = PersianIntentEngine.canonicalize(input)
         return listOf("ایمیل بزن", "ایمیل بفرست", "نامه الکترونیکی بفرست", "ایمیل جدید").any {
