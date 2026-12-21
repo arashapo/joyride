@@ -1049,6 +1049,7 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
 
     private fun placeCall(number: String) {
         if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+            pendingDtmfDigits = null
             open(
                 Intent(this, AssistantPermissionActivity::class.java),
                 "برای تماس مستقیم، یک‌بار اجازه برقراری تماس را فعال کنید؛ سپس فرمان تماس را تکرار کنید."
@@ -1288,6 +1289,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
         serviceDestroyed = true
         listening = false
         ScreenTextAccessibilityService.cancelToggle()
+        ScreenTextAccessibilityService.cancelDtmf()
+        pendingDtmfDigits = null
         runCatching { offlineAsr?.close() }
         offlineAsr = null
         runCatching { localMusicPlayer?.release() }
