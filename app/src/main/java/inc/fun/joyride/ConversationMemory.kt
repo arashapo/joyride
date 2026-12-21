@@ -15,6 +15,7 @@ object ConversationPrivacyPolicy {
         if (role == "user" && (
                 PersianCommandUnderstanding.isExplicitPhoneCommand(normalized) ||
                     PersianCommandUnderstanding.isExplicitMessageCommand(normalized)
+                    || PersianCommandUnderstanding.isExplicitEmailCommand(normalized)
                 )
         ) return false
         if (role == "assistant" && listOf(
