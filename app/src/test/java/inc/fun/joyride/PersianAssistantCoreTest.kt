@@ -1224,6 +1224,13 @@ class PersianAssistantCoreTest {
         }
     }
 
+    @Test fun credentialsAndFinancialSecretsNeverEnterConversationMemory() {
+        assertFalse(ConversationPrivacyPolicy.shouldStore("user", "رمز عبور من 123456 است"))
+        assertFalse(ConversationPrivacyPolicy.shouldStore("user", "شماره کارت من را یادت باشه"))
+        assertFalse(ConversationPrivacyPolicy.shouldStore("assistant", "رمز یکبار مصرف شما دریافت شد"))
+        assertTrue(ConversationPrivacyPolicy.shouldStore("user", "ترجیح می‌دهم پاسخ‌ها کوتاه باشند"))
+    }
+
     @Test fun rawPhoneNumbersAndEmailAddressesNeverEnterUserMemory() {
         assertFalse(ConversationPrivacyPolicy.shouldStore("user", "شماره من ۰۹۱۲۳۴۵۶۷۸۹ است"))
         assertFalse(ConversationPrivacyPolicy.shouldStore("user", "ایمیل من ali@example.com است"))
