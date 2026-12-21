@@ -28,10 +28,10 @@ object ConversationPrivacyPolicy {
                     "شماره ثبت‌شده برای",
                     "چند شماره ثبت شده است"
                 ).any { normalized.contains(it) } ||
-                    Regex("""(?<![\\w])\\+?\\d[\\d\\s()\\-]{5,}\\d(?![\\w])""").containsMatchIn(
+                    Regex("""(?<![\w])\+?\d[\d\s()\-]{5,}\d(?![\w])""").containsMatchIn(
                         PersianTextNormalizer.normalize(text)
                     ) ||
-                    Regex("""[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}""", RegexOption.IGNORE_CASE)
+                    Regex("""[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}""", RegexOption.IGNORE_CASE)
                         .containsMatchIn(text)
                 )
         ) return false
