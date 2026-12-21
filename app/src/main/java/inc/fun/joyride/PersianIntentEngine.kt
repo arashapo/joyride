@@ -129,6 +129,7 @@ object PersianIntentEngine {
         val after = text.substring(marker.range.last + 1).trim()
         var query = if (after.isNotBlank()) after else before
         query = query.replace(Regex("""^(?:درباره|در مورد|برای|تو اینترنت|در اینترنت|توی اینترنت)\s+"""), "")
+        query = query.replace(Regex("""^درباره\s+"""), "")
         query = query.replace(Regex("""\s+(?:درباره|در مورد|برای|تو اینترنت|در اینترنت|توی اینترنت)$"""), "")
         return query.trim()
     }
