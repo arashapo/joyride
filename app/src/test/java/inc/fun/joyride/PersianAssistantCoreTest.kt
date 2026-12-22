@@ -1372,6 +1372,12 @@ class PersianAssistantCoreTest {
             ReminderCommandParser.parse("یادآوری جلسه فردا رو لغو کن").titleQuery)
         assertEquals(ReminderCommandParser.Action.CANCEL_ALL,
             ReminderCommandParser.parse("همه یادآوری‌ها رو لغو کن").action)
+        assertEquals(ReminderCommandParser.Action.CANCEL_ALL,
+            ReminderCommandParser.parse("همگی یادآوری‌ها رو پاک کن").action)
+        assertEquals(ReminderCommandParser.Action.CANCEL_MATCHING,
+            ReminderCommandParser.parse("لغو یادآوری جلسه فردا").action)
+        assertEquals("جلسه فردا",
+            ReminderCommandParser.parse("لغو یادآوری جلسه فردا").titleQuery)
         assertEquals(ReminderCommandParser.Action.CANCEL_NEEDS_TITLE,
             ReminderCommandParser.parse("یادآوری رو حذف کن").action)
         assertEquals(ReminderCommandParser.Action.NONE,
