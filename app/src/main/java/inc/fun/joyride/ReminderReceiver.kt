@@ -31,6 +31,7 @@ object ReminderScheduler {
     private const val KEY = "scheduled"
     private const val CHANNEL = "joyride_reminders"
 
+    @Synchronized
     fun schedule(context: Context, title: String, triggerAtMillis: Long): Int {
         require(title.isNotBlank() && triggerAtMillis > System.currentTimeMillis())
         val items = read(context)
@@ -60,6 +61,7 @@ object ReminderScheduler {
      * Restores future alarms and retries due reminders that could not be shown
      * earlier because notification permission or notifications were disabled.
      */
+    @Synchronized
     fun rescheduleAll(context: Context) {
         val items = read(context)
         val remaining = JSONArray()
@@ -84,6 +86,7 @@ object ReminderScheduler {
             .edit().putString(KEY, remaining.toString()).apply()
     }
 
+    @Synchronized
     fun list(context: Context): List<ScheduledReminder> {
         val items = read(context)
         return (0 until items.length()).mapNotNull { index ->
@@ -96,6 +99,7 @@ object ReminderScheduler {
         }.sortedBy { it.triggerAtMillis }
     }
 
+    @Synchronized
     fun cancelByTitle(context: Context, query: String): ReminderCancelResult {
         val normalizedQuery = PersianIntentEngine.canonicalize(query).trim()
         if (normalizedQuery.isBlank()) return ReminderCancelResult.NotFound
@@ -110,6 +114,7 @@ object ReminderScheduler {
         return ReminderCancelResult.Cancelled(reminder)
     }
 
+    @Synchronized
     fun cancelAll(context: Context): Int {
         val reminders = list(context)
         reminders.forEach { cancelAlarm(context, it) }
@@ -131,6 +136,7 @@ object ReminderScheduler {
         pending.cancel()
     }
 
+    @Synchronized
     fun complete(context: Context, id: Int) {
         val current = read(context)
         val remaining = JSONArray()
@@ -142,6 +148,7 @@ object ReminderScheduler {
     }
 
     /** Retries pending alarms and overdue notifications without dropping failures. */
+    @Synchronized
     fun retryDueReminders(context: Context) {
         val current = read(context)
         val remaining = JSONArray()
