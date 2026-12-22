@@ -965,6 +965,10 @@ class PersianAssistantCoreTest {
         assertEquals(null, AssistantCommandPlanner.createPlan("باز کن دوربین و بعد به علی پیامک بده"))
         assertEquals(null, AssistantCommandPlanner.createPlan("باز کن دوربین و سپس شماره بگیر برای ۱۲۳"))
         assertEquals(null, AssistantCommandPlanner.createPlan("باز کن دوربین و بعدش اس ام اس بفرست به علی"))
+        assertEquals(
+            null,
+            AssistantCommandPlanner.createPlan("دوربین رو باز کن و بعد یادآوری جلسه فردا رو لغو کن")
+        )
     }
 
     @Test fun recognizesExpandedAndroidSettingsNavigationCommands() {
