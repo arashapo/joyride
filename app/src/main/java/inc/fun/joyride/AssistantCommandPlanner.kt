@@ -39,6 +39,11 @@ object AssistantCommandPlanner {
                 PersianCommandUnderstanding.Target.MESSAGES
             )
         ) return false
+        // Destructive reminder cancellation always gets its own spoken confirmation.
+        if (understood.kind == PersianCommandUnderstanding.Kind.ACTION &&
+            understood.target == PersianCommandUnderstanding.Target.REMINDER &&
+            understood.operation == PersianCommandUnderstanding.Operation.CANCEL
+        ) return false
         val isExplicitAction = PersianIntentEngine.isAppLaunchRequest(q) ||
             (understood.kind == PersianCommandUnderstanding.Kind.SEARCH ||
                 (understood.kind == PersianCommandUnderstanding.Kind.ACTION &&
