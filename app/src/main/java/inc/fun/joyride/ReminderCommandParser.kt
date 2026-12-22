@@ -24,7 +24,7 @@ object ReminderCommandParser {
             return Request(Action.CANCEL_ALL)
         }
         val title = text
-            .replace(Regex("""^(?:لطفا\s+)?(?:لغو|حذف|کنسل|پاک)\s+یادآوری\s*"""), "")
+            .replace(Regex("""^(?:لطفا\s+)?(?:لغو|حذف|کنسل|پاک)\s+یاداوری\s*"""), "")
             .replace(Regex("""^یادآوری\s*"""), "")
             .replace(Regex("""\s*(?:را|رو)\s*(?:لغو|حذف|کنسل|پاک)\s*کن$"""), "")
             .replace(Regex("""\s*(?:لغو|حذف|کنسل|پاک)\s*کن$"""), "")
