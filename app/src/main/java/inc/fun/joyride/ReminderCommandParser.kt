@@ -18,7 +18,7 @@ object ReminderCommandParser {
         val hasReminder = PersianIntentEngine.containsPhrase(text, "یادآوری")
         val hasCancel = listOf("لغو کن", "حذف کن", "کنسل کن", "پاک کن").any {
             PersianIntentEngine.containsPhrase(text, it)
-        } || Regex("""^(?:لطفا\\s+)?(?:لغو|حذف|کنسل|پاک)\\s+یاداوری(?:\\s|$)""")
+        } || Regex("""^(?:لطفا\s+)?(?:لغو|حذف|کنسل|پاک)\s+یاداوری(?:\s|$)""")
             .containsMatchIn(text)
         if (!hasReminder || !hasCancel) return Request(Action.NONE)
         if (PersianIntentEngine.matchesAny(text, "همه", "تمام", "همگی", "همه یادآوری ها", "تمام یادآوری ها")) {
