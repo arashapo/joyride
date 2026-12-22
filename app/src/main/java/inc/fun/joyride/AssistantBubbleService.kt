@@ -508,7 +508,14 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 if (externalPackage != null) {
                     openExternalMessageDraft(externalPackage, externalBody, externalLabel)
                 } else {
-                    executeCommand(original, pending, confirmedDirectCall = callConfirmed)
+                    executeCommand(
+                        original,
+                        pending,
+                        confirmedDirectCall = callConfirmed,
+                        confirmedReminderCancellation =
+                            pending.target == PersianCommandUnderstanding.Target.REMINDER &&
+                                pending.operation == PersianCommandUnderstanding.Operation.CANCEL
+                    )
                 }
             } else if (PersianIntentEngine.matchesAny(answer, "نه", "خیر", "لغو", "انصراف")) {
                 pendingDtmfDigits = null
@@ -634,7 +641,8 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
     private fun executeCommand(
         raw: String,
         interpreted: PersianCommandUnderstanding.Result? = null,
-        confirmedDirectCall: Boolean = false
+        confirmedDirectCall: Boolean = false,
+        confirmedReminderCancellation: Boolean = false
     ) {
         val commandGenerationForInterpretation = commandGeneration
         val explicitMessageCommand = PersianCommandUnderstanding.isExplicitMessageCommand(raw)
@@ -890,22 +898,43 @@ class AssistantBubbleService : Service(), TextToSpeech.OnInitListener {
                 when (request.action) {
                     ReminderCommandParser.Action.LIST -> listReminders()
                     ReminderCommandParser.Action.CANCEL_ALL -> {
-                        val count = ReminderScheduler.cancelAll(this)
-                        replyTransient(if (count == 0) "یادآوری فعالی وجود ندارد." else "$count یادآوری لغو شد.")
+                        if (!confirmedReminderCancellation) {
+                            pendingConfirmation = understood
+                            pendingConfirmationText = raw
+                            pendingCallConfirmation = false
+                            refreshPendingInteractionTimeout()
+                            reply("آیا همه یادآوری‌های فعال لغو شوند؟ برای تأیید بگویید بله؛ برای لغو بگویید نه.")
+                        } else {
+                            val count = ReminderScheduler.cancelAll(this)
+                            replyTransient(if (count == 0) "یادآوری فعالی وجود ندارد." else "$count یادآوری لغو شد.")
+                        }
                     }
                     ReminderCommandParser.Action.CANCEL_MATCHING -> {
-                        when (val result = ReminderScheduler.cancelByTitle(this, request.titleQuery)) {
-                            is ReminderCancelResult.Cancelled ->
-                                replyTransient("یادآوری «${result.reminder.title}» لغو شد.")
-                            ReminderCancelResult.NotFound ->
-                                replyTransient("یادآوری مطابق «${request.titleQuery}» پیدا نشد.")
-                            ReminderCancelResult.Ambiguous ->
-                                replyTransient("چند یادآوری با این عنوان پیدا شد؛ عنوان دقیق‌تری بگویید.")
+                        if (!confirmedReminderCancellation) {
+                            pendingConfirmation = understood
+                            pendingConfirmationText = raw
+                            pendingCallConfirmation = false
+                            refreshPendingInteractionTimeout()
+                            reply("آیا یادآوری «${request.titleQuery}» لغو شود؟ برای تأیید بگویید بله؛ برای لغو بگویید نه.")
+                        } else {
+                            when (val result = ReminderScheduler.cancelByTitle(this, request.titleQuery)) {
+                                is ReminderCancelResult.Cancelled ->
+                                    replyTransient("یادآوری «${result.reminder.title}» لغو شد.")
+                                ReminderCancelResult.NotFound ->
+                                    replyTransient("یادآوری مطابق «${request.titleQuery}» پیدا نشد.")
+                                ReminderCancelResult.Ambiguous ->
+                                    replyTransient("چند یادآوری با این عنوان پیدا شد؛ عنوان دقیق‌تری بگویید.")
+                            }
                         }
                     }
                     ReminderCommandParser.Action.CANCEL_NEEDS_TITLE ->
                         replyTransient("عنوان یادآوری را مشخص کنید؛ یا بگویید «همه یادآوری‌ها را لغو کن».")
-                    ReminderCommandParser.Action.NONE -> createReminder(command)
+                    ReminderCommandParser.Action.NONE -> when (operation) {
+                        PersianCommandUnderstanding.Operation.LIST -> listReminders()
+                        PersianCommandUnderstanding.Operation.CANCEL ->
+                            reply("عنوان یادآوری را مشخص کنید؛ یا بگویید «همه یادآوری‌ها را لغو کن».")
+                        else -> createReminder(command)
+                    }
                 }
             }
             target == PersianCommandUnderstanding.Target.CONTACTS -> {
