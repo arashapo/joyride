@@ -331,7 +331,11 @@ object PersianCommandUnderstanding {
         val hasReminderCommand = matches.any { it.first == Target.REMINDER }
         val relevantMatches = when {
             hasSpeakerRouting -> matches.filter { it.first != Target.PHONE && it.first != Target.VOLUME }
-            hasReminderCommand -> matches.filter { it.first != Target.PHONE && it.first != Target.MESSAGES }
+            // A reminder may contain a calendar-like subject ("جلسه فردا"); it is
+            // reminder metadata, not a second calendar action.
+            hasReminderCommand -> matches.filter {
+                it.first !in setOf(Target.PHONE, Target.MESSAGES, Target.CALENDAR)
+            }
             else -> matches
         }
         // Generic category words must not compete with a more specific settings target:
